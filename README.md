@@ -8,10 +8,18 @@ Select two files in the Explorer and choose **Captain Grid: Compare Selected**. 
 
 ## Install
 
-Install Captain Grid from the VS Code Marketplace: search for **Captain Grid** in the Extensions view, or run:
+Install Captain Grid from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=gregkral.captain-grid): search for **Captain Grid** in the Extensions view, or run:
 
 ```bash
 code --install-extension gregkral.captain-grid
+```
+
+VS Code then updates Captain Grid for you.
+
+On a machine with no access to the Marketplace, download the `.vsix` file from the [latest release on GitHub](https://github.com/gregkral/captain-grid/releases/latest). Then run **Extensions: Install from VSIX...** in VS Code, or run:
+
+```bash
+code --install-extension captain-grid-<version>.vsix
 ```
 
 Tell us what works and what does not on [GitHub Issues](https://github.com/gregkral/captain-grid/issues).
