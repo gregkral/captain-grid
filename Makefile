@@ -142,26 +142,26 @@ FUZZED_PROPERTY := engine/tests/test_generated_values.py::test_a_generated_table
 
 # The property writes a generated table in every format and checks that each one
 # reads back the same. This runs it verbosely with Hypothesis's statistics; make ci
-# runs it too, on Linux.
+# FUZZ=1 runs it too, on Linux.
 fuzz: ## Search the generated-value properties hard, saving each failure as a specimen: make fuzz EXAMPLES=5000
 	CAPTAIN_GRID_HYPOTHESIS=fuzz CAPTAIN_GRID_FUZZ_SAVE=1 $(if $(EXAMPLES),CAPTAIN_GRID_FUZZ_EXAMPLES=$(EXAMPLES),) \
 	  uv run pytest -v -s --hypothesis-show-statistics "$(FUZZED_PROPERTY)"
 
 # .github/workflows/ci.yml, started on each PR to main and by hand: make check on
-# Linux and Windows, and make fuzz on Linux, whose specimens come back as the run's
-# fuzzed-specimens artifact. macOS is billed at ten times Linux and is what make
-# check runs here already, so it joins only when MACOS=1 asks. The branch must be
-# pushed, and GitHub dispatches only a workflow that main also holds; EXAMPLES
-# passes on to the fuzz job.
-ci: ## Run CI on the current branch, pushed, and follow it to its result: make ci EXAMPLES=5000 MACOS=1
-	EXAMPLES=$(EXAMPLES) MACOS=$(MACOS) GREP= scripts/ci.sh
+# Linux. The slow jobs run only when asked for: WINDOWS=1 adds make check on
+# Windows, MACOS=1 on macOS (billed at ten times Linux), and FUZZ=1 adds make fuzz
+# on Linux, whose specimens come back as the run's fuzzed-specimens artifact.
+# EXAMPLES passes on to the fuzz job and asks for it too. The branch must be
+# pushed, and GitHub dispatches only a workflow that main also holds.
+ci: ## Run CI on the current branch, pushed, and follow it to its result: make ci FUZZ=1 EXAMPLES=5000 WINDOWS=1 MACOS=1
+	EXAMPLES=$(EXAMPLES) FUZZ=$(FUZZ) WINDOWS=$(WINDOWS) MACOS=$(MACOS) GREP= scripts/ci.sh
 
 # .github/workflows/e2e.yml, started only by hand (ADR-0050): make test-e2e on a
 # Windows runner, against the portable VS Code, its report back as the run's
 # e2e-report artifact. Like make ci, the branch must be pushed and main must hold
 # the workflow.
 ci-e2e: ## Run the UI suite on a GitHub Windows runner, pushed, and follow it to its result: make ci-e2e GREP=viewer
-	WORKFLOW=e2e.yml GREP="$(GREP)" EXAMPLES= MACOS= scripts/ci.sh
+	WORKFLOW=e2e.yml GREP="$(GREP)" EXAMPLES= FUZZ= WINDOWS= MACOS= scripts/ci.sh
 
 test-ts: ## node --test, over the extension host, the comparison tab and the corpus export
 	npm test

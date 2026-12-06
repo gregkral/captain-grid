@@ -1,8 +1,8 @@
 # Starts on each pull request to main, and by hand: `make ci` dispatches it on the
 # current branch and follows it. A PR from a fork gets no secrets. The
-# workflow uses no secrets. Every gate `make check` runs on Linux and Windows, and on macOS when
-# asked for, and `make fuzz` on Linux. The ui-* targets drive a local VS Code window
-# and stay local.
+# workflow uses no secrets. Every gate `make check` runs on Linux. Windows, macOS and
+# `make fuzz` (on Linux) are slow, so they run only when a dispatch asks for them.
+# The ui-* targets drive a local VS Code window and stay local.
 name: ci
 
 on:
@@ -10,10 +10,18 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
+      fuzz:
+        description: Run make fuzz on Linux too
+        type: boolean
+        default: false
       examples:
         description: Examples per property for make fuzz (blank keeps its default)
         required: false
         default: ""
+      windows:
+        description: Run make check on Windows too
+        type: boolean
+        default: false
       macos:
         # A macOS minute costs ten Linux minutes, and every `make check` on the
         # developer's Mac already runs what this would.
@@ -37,7 +45,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.macos && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
+        os: ${{ fromJSON(format('["ubuntu-latest"{0}{1}]', inputs.windows && ', "windows-latest"' || '', inputs.macos && ', "macos-latest"' || '')) }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -60,6 +68,7 @@ jobs:
 
   fuzz:
     name: make fuzz
+    if: inputs.fuzz
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
