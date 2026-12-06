@@ -27,7 +27,12 @@ fi
 
 fields=()
 if [[ -n "${EXAMPLES:-}" ]]; then
-  fields+=(-f "examples=$EXAMPLES")
+  fields+=(-f "examples=$EXAMPLES" -f fuzz=true)
+elif [[ "${FUZZ:-}" == 1 ]]; then
+  fields+=(-f fuzz=true)
+fi
+if [[ "${WINDOWS:-}" == 1 ]]; then
+  fields+=(-f windows=true)
 fi
 if [[ "${MACOS:-}" == 1 ]]; then
   fields+=(-f macos=true)

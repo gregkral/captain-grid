@@ -142,26 +142,26 @@ FUZZED_PROPERTY := engine/tests/test_generated_values.py::test_a_generated_table
 
 # The property writes a generated table in every format and checks that each one
 # reads back the same. This runs it verbosely with Hypothesis's statistics; make ci
-# runs it too, on Linux.
+# FUZZ=1 runs it too, on Linux.
 fuzz: ## Search the generated-value properties hard, saving each failure as a specimen: make fuzz EXAMPLES=5000
 	CAPTAIN_GRID_HYPOTHESIS=fuzz CAPTAIN_GRID_FUZZ_SAVE=1 $(if $(EXAMPLES),CAPTAIN_GRID_FUZZ_EXAMPLES=$(EXAMPLES),) \
 	  uv run pytest -v -s --hypothesis-show-statistics "$(FUZZED_PROPERTY)"
 
-# .github/workflows/ci.yml, started by hand and never on push: make check on
-# Linux and Windows, and make fuzz on Linux, whose specimens come back as the run's
-# fuzzed-specimens artifact. macOS is billed at ten times Linux and is what make
-# check runs here already, so it joins only when MACOS=1 asks. The branch must be
-# pushed, and GitHub dispatches only a workflow that main also holds; EXAMPLES
-# passes on to the fuzz job.
-ci: ## Run CI on the current branch, pushed, and follow it to its result: make ci EXAMPLES=5000 MACOS=1
-	EXAMPLES=$(EXAMPLES) MACOS=$(MACOS) GREP= scripts/ci.sh
+# .github/workflows/ci.yml, started on each PR to main and by hand: make check on
+# Linux. The slow jobs run only when asked for: WINDOWS=1 adds make check on
+# Windows, MACOS=1 on macOS (billed at ten times Linux), and FUZZ=1 adds make fuzz
+# on Linux, whose specimens come back as the run's fuzzed-specimens artifact.
+# EXAMPLES passes on to the fuzz job and asks for it too. The branch must be
+# pushed, and GitHub dispatches only a workflow that main also holds.
+ci: ## Run CI on the current branch, pushed, and follow it to its result: make ci FUZZ=1 EXAMPLES=5000 WINDOWS=1 MACOS=1
+	EXAMPLES=$(EXAMPLES) FUZZ=$(FUZZ) WINDOWS=$(WINDOWS) MACOS=$(MACOS) GREP= scripts/ci.sh
 
-# .github/workflows/e2e.yml, started by hand like ci.yml: make test-e2e on a
+# .github/workflows/e2e.yml, started only by hand (ADR-0050): make test-e2e on a
 # Windows runner, against the portable VS Code, its report back as the run's
 # e2e-report artifact. Like make ci, the branch must be pushed and main must hold
 # the workflow.
 ci-e2e: ## Run the UI suite on a GitHub Windows runner, pushed, and follow it to its result: make ci-e2e GREP=viewer
-	WORKFLOW=e2e.yml GREP="$(GREP)" EXAMPLES= MACOS= scripts/ci.sh
+	WORKFLOW=e2e.yml GREP="$(GREP)" EXAMPLES= FUZZ= WINDOWS= MACOS= scripts/ci.sh
 
 test-ts: ## node --test, over the extension host, the comparison tab and the corpus export
 	npm test
@@ -200,25 +200,38 @@ prototype: ## Open the interaction prototype in a browser
 PACKAGE_VERSION := $(shell node -p "require('./package.json').version")
 EXTENSION_ID := $(shell node -p "p = require('./package.json'); p.publisher + '.' + p.name")
 VSIX = captain-grid-$(PACKAGE_VERSION).vsix
+VSCE := npx --yes @vscode/vsce
 
 package: ## Build a .vsix, for installing without the Development Host
-	npx --yes @vscode/vsce package --out $(VSIX)
+	$(VSCE) package --out $(VSIX)
 
-# Every release is a new patch version, so an install over an older one is an
-# update VS Code knows to restart for, not the same build swapped under it.
+# Each release is a new version, so VS Code restarts for the update.
+# BUMP= is the npm version part: patch, minor or major.
+# GitHub and the Marketplace get the same .vsix.
+# The Marketplace token stays in `vsce login` on this machine. It is never in
+# the repo or in CI. The Marketplace cannot use a version two times, even after
+# an unpublish.
 # PACKAGE_VERSION was read before the bump, so the recipe reads it again.
 RELEASE_REPO := gregkral/captain-grid
+PUBLISHER := $(shell node -p "require('./package.json').publisher")
+BUMP ?= patch
 
-## leak-check, Bump the patch version, build the .vsix, publish it as a new GitHub release and commit the bump
-publish: leak-check
+publish: leak-check ## Bump the version (BUMP=patch|minor|major, default patch), build the .vsix, publish it to GitHub and the Marketplace, commit the bump
 	gh auth status >/dev/null
-	npm version patch --no-git-tag-version
+	@$(VSCE) verify-pat $(PUBLISHER) >/dev/null \
+	  || { echo "Cannot verify the Marketplace login of $(PUBLISHER). If you are not logged in, run: npx @vscode/vsce login $(PUBLISHER)" >&2; exit 2; }
+	npm version $(BUMP) --no-git-tag-version
 	$(MAKE) package
-	v=$$(node -p "require('./package.json').version"); \
-	gh release create v$$v captain-grid-$$v.vsix --repo $(RELEASE_REPO) --target main --prerelease \
+	v=$$(node -p "require('./package.json').version"); vsix=captain-grid-$$v.vsix; \
+	files="package.json $$(git ls-files package-lock.json)"; \
+	gh release create v$$v $$vsix --repo $(RELEASE_REPO) --target main \
 	  --title "Captain Grid extension for Visual Studio Code" \
-	  --notes "Install: code --install-extension captain-grid-$$v.vsix" && \
-	git commit -m "Release v$$v" -- package.json $$(git ls-files package-lock.json)
+	  --notes "Install: code --install-extension $$vsix" && \
+	{ $(VSCE) publish --packagePath $$vsix \
+	  || { echo "The GitHub release v$$v is up. The Marketplace publish failed." >&2; \
+	       echo "To publish the same .vsix again, run: $(VSCE) publish --packagePath $$vsix" >&2; \
+	       echo "Then commit the bump: git commit -m 'Release v$$v' -- $$files" >&2; exit 1; }; } && \
+	git commit -m "Release v$$v" -- $$files
 
 install: package ## Build the .vsix and install it into the VS Code on this machine
 	code --install-extension $(VSIX) --force
