@@ -22,6 +22,8 @@ On a machine with no access to the Marketplace, download the `.vsix` file from t
 code --install-extension captain-grid-<version>.vsix
 ```
 
+Use the name of the file that you downloaded. A `.vsix` install does not update by itself: install each new release again.
+
 Tell us what works and what does not on [GitHub Issues](https://github.com/gregkral/captain-grid/issues).
 
 ## Compare
