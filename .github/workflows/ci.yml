@@ -1,10 +1,13 @@
-# Started by hand, never on push: `make ci` dispatches it on the current branch and
-# follows it. Every gate `make check` runs on Linux and Windows, and on macOS when
+# Starts on each pull request to main, and by hand: `make ci` dispatches it on the
+# current branch and follows it. A PR from a fork gets no secrets. The
+# workflow uses no secrets. Every gate `make check` runs on Linux and Windows, and on macOS when
 # asked for, and `make fuzz` on Linux. The ui-* targets drive a local VS Code window
 # and stay local.
 name: ci
 
 on:
+  pull_request:
+    branches: [main]
   workflow_dispatch:
     inputs:
       examples:

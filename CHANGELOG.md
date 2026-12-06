@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.62
+## 1.0.0
 
 The first release on the VS Code Marketplace.
 
