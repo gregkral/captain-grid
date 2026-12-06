@@ -1,0 +1,107 @@
+[project]
+name = "captain-grid-engine"
+version = "0.1.0"
+description = "Captain Grid's polars diff engine: reads CSV/Excel/Parquet and serves aligned windows over stdio."
+# The Python the managed environment is built on, and so the only one the engine
+# runs on (ADR-0034): a version, not a floor. .python-version names it for uv and
+# for scripts/pins.py; keep the two in step.
+requires-python = "==3.14.*"
+# Pins, not floors: Captain Grid owns the environment the engine runs in (ADR-0034),
+# so these are the versions it is tested on and the only ones it runs on. They
+# are the whole runtime set - pyarrow is not here because nothing imports it and
+# it publishes no win_arm64 wheel. `make lock` resolves them, for every platform
+# below, into pylock.engine.toml, which ships in the .vsix.
+dependencies = [
+    "polars==1.44.2",
+    "fastexcel==0.21.0",
+    # Polars writes a workbook through it (Save as, ADR-0091).
+    "xlsxwriter==3.2.9",
+]
+
+[project.scripts]
+captain-grid-engine = "captain_grid_engine.__main__:main"
+# The same engine over two paths and a profile, with no protocol in the way.
+captain-grid = "captain_grid_engine.cli:main"
+
+[dependency-groups]
+dev = [
+    "ruff>=0.6",
+    # The lint gate's type checker. A dev tool, so it stays out of the runtime
+    # dependencies the managed environment is built from (ADR-0034).
+    "ty>=0.0.80",
+    "pytest>=8.0",
+    # The generated-value tests (test_generated_values.py) and `make fuzz`. A
+    # dev tool, like the rest of this group.
+    "hypothesis>=6.100",
+    # A second workbook writer for test_workbook_structures.py, whose layout
+    # is not xlsxwriter's. A dev tool, like the rest of this group.
+    "openpyxl>=3.1",
+    # A pandas-written parquet for test_parquet_types.py, with pandas' index
+    # column in it. A dev tool, like the rest of this group.
+    "pandas>=2.2",
+]
+# The engine pandas writes a parquet through, and the only one that names its
+# index `__index_level_0__`; test_parquet_types.py also reads a written
+# parquet's codecs and row groups back with it. A group of its own
+# because it publishes no win_arm64 wheel: it is left out there, and the test
+# that needs it skips, rather than the platform check below being weakened.
+pandas-parquet = [
+    "pyarrow>=21; sys_platform != 'win32' or platform_machine != 'ARM64'",
+]
+
+[tool.uv]
+default-groups = ["dev", "pandas-parquet"]
+# Wheels only. The managed environment is built on the user's machine, which has
+# no compiler to build an sdist with; and without this, a package that ships an
+# sdist counts as installable everywhere and `required-environments` below
+# passes for a platform it has no wheel for - which is how pyarrow would have
+# slipped through on win32-arm64.
+no-build = true
+# Every platform a Captain Grid package is built for (ADR-0034): the lock fails to
+# resolve rather than ship a set with no wheel for one of them. Markers cannot
+# tell musl from glibc, so the alpine targets ride on the two linux lines.
+required-environments = [
+    "sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "sys_platform == 'darwin' and platform_machine == 'x86_64'",
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "sys_platform == 'linux' and platform_machine == 'aarch64'",
+    "sys_platform == 'win32' and platform_machine == 'AMD64'",
+    "sys_platform == 'win32' and platform_machine == 'ARM64'",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["engine/captain_grid_engine"]
+
+[tool.ruff]
+line-length = 100
+src = ["engine", "scripts"]
+exclude = [".venv", "node_modules", "dist", ".scratch"]
+
+[tool.ruff.lint]
+select = [
+    "E", "F", "W",   # pycodestyle + pyflakes
+    "I",             # import sorting
+    "UP",            # pyupgrade
+    "B",             # bugbear
+    "SIM",           # simplify
+    "RUF",           # ruff-specific
+    "S",             # flake8-bandit (security)
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests assert, run the engine and fixtures in a subprocess, exec the code they
+# check, seed a shuffle and download pinned fixtures: each is the point there.
+"engine/tests/**" = ["S101", "S102", "S307", "S310", "S311", "S603"]
+# The supervisor's tests run git, and the fake terminal runs the run hooks' shell commands.
+"scripts/tests/**" = ["S101", "S602", "S603", "S607"]
+
+[tool.pytest.ini_options]
+testpaths = ["engine/tests", "scripts/tests"]
+# Raised inside polars' own read_excel, which hands fastexcel's arrow stream to
+# from_arrow: nothing the engine calls can avoid it, and a fuzz run repeats it
+# thousands of times.
+filterwarnings = ["ignore:from_arrow.*ArrowStreamExportable:FutureWarning"]

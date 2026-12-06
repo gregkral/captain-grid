@@ -1,0 +1,39 @@
+{
+  "origin": {
+    "producer": "Apache Arrow C++ (pyarrow)",
+    "version": "parquet-cpp-arrow 14.0.2, in created_by",
+    "made": "Taken unchanged from https://github.com/apache/parquet-testing at 56653c437c8092f704a092d0d1d4e600124cd49f, data/byte_stream_split.zstd.parquet (engine/tests/vendored.py)",
+    "license": "Apache-2.0, as parquet-testing's test files; LICENSE.txt reproduced beside it",
+    "why": "BYTE_STREAM_SPLIT, the encoding for floats pyarrow offers, over a float and a double column, compressed with zstd.",
+    "source": {
+      "repository": "https://github.com/apache/parquet-testing",
+      "commit": "56653c437c8092f704a092d0d1d4e600124cd49f",
+      "path": "data/byte_stream_split.zstd.parquet",
+      "sha256": "64df58cf9a13672749cf8c852840553301f48cc45604c68b62ea8dc9437671b5"
+    }
+  },
+  "reading": {
+    "comparison": {
+      "headers": ["f32", "f64"],
+      "header_row": ["f32", "f64"],
+      "rows": {
+        "count": 300,
+        "sha256": "f1da680d071d6b6448ada7dd76592e46a022830a21fdaaa358f591b10ab36985"
+      },
+      "sheets": [],
+      "sheet": null,
+      "encoding": null,
+      "delimiter": null
+    },
+    "viewer": {
+      "schema": [
+        ["f32", "Float32"],
+        ["f64", "Float64"]
+      ],
+      "missing": {
+        "count": 300,
+        "sha256": "8a39fe186d3e4082d5725615aaada3cd94f282ad2534cdc259f4a92c0be67c7c"
+      }
+    }
+  }
+}

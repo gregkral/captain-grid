@@ -1,0 +1,36 @@
+{
+  "fixture": "case-only",
+  "title": "Case differs, nothing else",
+  "question": "Is the text comparison case-sensitive by default? Our design says it is.",
+  "format": "csv",
+  "session": "defaults",
+  "keyColumns": [],
+  "rows": [
+    {
+      "status": "changed",
+      "changedColumns": [
+        "customer"
+      ],
+      "left": [
+        "A-1001",
+        "Acme Metals"
+      ],
+      "right": [
+        "A-1001",
+        "ACME METALS"
+      ]
+    },
+    {
+      "status": "unchanged",
+      "changedColumns": [],
+      "left": [
+        "A-1002",
+        "Borel Ltd"
+      ],
+      "right": [
+        "A-1002",
+        "Borel Ltd"
+      ]
+    }
+  ]
+}

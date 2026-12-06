@@ -1,0 +1,44 @@
+{
+  "origin": {
+    "producer": "Gnumeric",
+    "version": "AppVersion 1.1247 (1.12.47)",
+    "made": "Taken unchanged from https://github.com/tafia/calamine at 0af05f4f6030351e3b8a999ea0810c8618368776, tests/issue_174.xlsx (engine/tests/vendored.py)",
+    "license": "MIT, as calamine's test files; LICENSE-MIT.md reproduced beside it",
+    "why": "A Gnumeric workbook that declares its sheet as the whole grid, `A1:XFD1048576`, and holds two rows: a real producer's case of the declared-range shape.",
+    "source": {
+      "repository": "https://github.com/tafia/calamine",
+      "commit": "0af05f4f6030351e3b8a999ea0810c8618368776",
+      "path": "tests/issue_174.xlsx",
+      "sha256": "6bcfec7da59c0ba9fdaef1f9835c51bb48c84e83a47e2009753a4339fab8d0e2"
+    }
+  },
+  "reading": {
+    "comparison": {
+      "headers": ["Your Ref #", "Contact Name", "Contact Number", "Address", "City", "Weight", "Pieces", "Material Cost", "SPL Instruction", "Remarks", "Your Company"],
+      "header_row": ["Your Ref #", "Contact Name", "Contact Number", "Address", "City", "Weight", "Pieces", "Material Cost", "SPL Instruction", "Remarks", "Your Company"],
+      "rows": [
+        ["123", "Test Contact Name", "Test Contact Number", "Hello Address", "My City", "1.5", "1", "1.201", "Nothing SPL", "No Remarks", "My Company?"]
+      ],
+      "sheets": ["Sheet1"],
+      "sheet": "Sheet1",
+      "encoding": null,
+      "delimiter": null
+    },
+    "viewer": {
+      "schema": [
+        ["Your Ref #", "Int64"],
+        ["Contact Name", "String"],
+        ["Contact Number", "String"],
+        ["Address", "String"],
+        ["City", "String"],
+        ["Weight", "Float64"],
+        ["Pieces", "Int64"],
+        ["Material Cost", "Float64"],
+        ["SPL Instruction", "String"],
+        ["Remarks", "String"],
+        ["Your Company", "String"]
+      ],
+      "missing": ["vvvvvvvvvvv"]
+    }
+  }
+}

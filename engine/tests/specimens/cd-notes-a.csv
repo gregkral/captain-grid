@@ -1,0 +1,401 @@
+order_id,customer,qty,amount,zip_code,ship_date,status,currency,comment,discount,is_priority
+A-1000,Acme Metals,42,325.92,1791,2026-02-27,shipped,EUR,,,True
+A-1001,Borel Ltd,117,224.2,9313,2026-04-11,shipped,EUR,,0.02,False
+A-1002,Dunmore Bros,71,116.71,3028,2026-04-28,shipped,EUR,,0.12,True
+A-1003,Iver Chemical,6,318.42,3181,2026-05-23,shipped,EUR,,0.17,False
+A-1004,Jessop Freight,105,234.54,4078,2026-06-13,cancelled,EUR,,0.17,True
+A-1005,Jessop Freight,880005,216.04,9133,2026-09-23,x,EUR,,,False
+A-1006,Harrow Textiles,119,185.36,3945,2026-04-12,cancelled,EUR,,,True
+A-1007,Glenn & Sons,113,269.58,6627,2026-08-19,cancelled,EUR,,0.04,False
+A-1008,Iver Chemical,22,252.06,9011,2026-07-11,returned,EUR,,,True
+A-1009,Borel Ltd,74,NaN,6140,2026-06-21,cancelled,EUR,,0.24,False
+A-1010,Harrow Textiles,108,NaN,2064,2026-01-19,returned,EUR,,0.2,True
+A-1011,Jessop Freight,37,inf,7320,2026-06-10,pending,EUR,,,False
+A-1012,Borel Ltd,15,193.91,5709,2026-03-17,pending,EUR,,0.26,True
+A-1013,Iver Chemical,22,252.22,8359,2026-07-27,shipped,EUR,,0.25,False
+A-1014,Dunmore Bros,36,186.51,7233,2026-04-14,shipped,EUR,,,True
+A-1015,Eastly Group,85,24.07,4822,2026-01-25,cancelled,EUR,,,False
+A-1016,Harrow Textiles,1,310.31,6220,2026-03-26,cancelled,EUR,,0.22,True
+A-1017,Kestrel Marine,116,328.44,7428,2026-07-22,pending,EUR,,,False
+A-1018,Acme Metals,52,277.62,4420,2026-08-15,shipped,EUR,,,True
+A-1019,Borel Ltd,14,261.39,1003,2026-03-27,shipped,EUR,,0.18,False
+A-1020,Harrow Textiles,112,270.3,5132,2026-06-21,pending,EUR,,,True
+A-1021,Lowell Paper,60,325.03,8870,2026-08-19,shipped,EUR,,,False
+A-1022,Corvid Foods,44,244.47,3645,2026-09-10,shipped,EUR,,0.16,True
+A-1023,Lowell Paper,89,158.86,9899,2026-01-26,shipped,EUR,,0.26,False
+A-1024,Kestrel Marine,109,244.66,3736,2026-06-17,pending,EUR,,0.15,True
+A-1025,Harrow Textiles,29,326.28,4197,2026-04-22,lost in transit at the regional distribution hub,EUR,,0.06,False
+A-1026,Harrow Textiles,46,221.21,5577,2026-08-18,shipped,EUR,,0.29,True
+A-1027,Harrow Textiles,104,9.96,6726,2026-06-12,shipped,EUR,,,False
+A-1028,Kestrel Marine,26,201.89,1031,2026-08-21,returned,EUR,,,True
+A-1029,Borel Ltd,16,328.24,7365,2026-04-25,shipped,EUR,,0.19,False
+A-1030,Corvid Foods,103,370.72,8588,2026-07-12,on hold,EUR,,,True
+A-1031,Kestrel Marine,4,207.53,3476,2026-08-14,cancelled,EUR,,0.29,False
+A-1032,Corvid Foods,120,190.48,3146,2026-01-10,on hold,EUR,,0.16,True
+A-1033,Iver Chemical,56,331.49,4191,2026-04-10,shipped,EUR,,,False
+A-1034,Harrow Textiles,31,256.1,9918,2026-07-14,shipped,EUR,,0.11,True
+A-1035,Acme Metals,85,179.2,9466,2026-07-26,shipped,EUR,,0.16,False
+A-1036,Iver Chemical,112,202.68,1064,2026-03-15,shipped,EUR,,0.22,True
+A-1037,Iver Chemical,8,268.69,6340,2026-09-26,cancelled,EUR,,0.23,False
+A-1038,Borel Ltd,8,250.61,2601,2026-09-24,cancelled,EUR,,,True
+A-1039,Iver Chemical,57,314.42,6334,2026-09-26,shipped,EUR,,0.14,False
+A-1040,Borel Ltd,104,61.19,9572,2026-05-27,shipped,EUR,,0.04,True
+A-1041,Borel Ltd,51,276.22,8243,2026-06-12,returned,EUR,,,False
+A-1042,Corvid Foods,28,182.13,n/a,2026-03-21,shipped,EUR,,,True
+A-1043,Kestrel Marine,60,127.5,4597,2026-02-22,pending,EUR,,,False
+A-1044,Fenwick Supply,107,270.59,9447,2026-07-20,pending,EUR,,,True
+A-1045,Glenn & Sons,12,373.53,6995,2026-01-20,cancelled,EUR,,0.21,False
+A-1046,Eastly Group,43,183.45,2053,2026-02-17,shipped,EUR,,,True
+A-1047,Eastly Group,6,242.68,3974,2026-05-14,pending,EUR,,0.2,False
+A-1048,Lowell Paper,52,356.05,9103,2026-06-12,shipped,EUR,,,True
+A-1049,Borel Ltd,24,394.75,7968,2026-02-18,shipped,EUR,,0.24,False
+A-1050,Eastly Group,78,268.39,2993,2026-08-10,shipped,EUR,,0.13,True
+A-1051,Borel Ltd,80,226.67,3117,2026-01-26,on hold,EUR,,,False
+A-1052,Harrow Textiles,21,246.22,6111,2026-05-26,lost in transit at the regional distribution hub,EUR,,,True
+A-1053,Acme Metals,65,300.44,3914,2026-05-21,shipped,EUR,,0.01,False
+A-1054,Kestrel Marine,94,29.04,9425,2026-08-17,pending,EUR,,,True
+A-1055,Dunmore Bros,56,242.15,9110,2026-09-22,pending,EUR,,,False
+A-1056,Kestrel Marine,30,166.84,3289,2026-07-21,shipped,EUR,,0.0,True
+A-1057,Glenn & Sons,95,376.25,5187,2026-07-15,shipped,EUR,,,False
+A-1058,Eastly Group,112,37.34,4968,2026-05-11,pending,EUR,,,True
+A-1059,Dunmore Bros,58,242.06,1059,2026-05-21,shipped,EUR,,0.16,False
+A-1060,Iver Chemical,5,317.26,6842,2026-03-10,shipped,EUR,,0.14,True
+A-1061,Eastly Group,84,235.26,4292,2026-04-26,x,EUR,,,False
+A-1062,Dunmore Bros,105,318.29,1682,2026-07-10,shipped,EUR,,,True
+A-1063,Harrow Textiles,11,293.19,9670,2026-03-22,lost in transit at the regional distribution hub,EUR,,,False
+A-1064,Iver Chemical,20,226.33,3371,2026-01-26,returned,EUR,,0.21,True
+A-1065,Lowell Paper,18,358.54,9581,2026-09-28,shipped,EUR,,0.18,False
+A-1066,Glenn & Sons,88,360.46,2394,2026-01-11,shipped,EUR,,0.29,True
+A-1067,Iver Chemical,107,218.72,8395,2026-09-11,returned,EUR,,,False
+A-1068,Iver Chemical,88,252.14,8486,2026-02-26,pending,EUR,,,True
+A-1069,Dunmore Bros,9,312.57,8763,2026-05-12,shipped,EUR,,,False
+A-1070,Acme Metals,30,236.07,9092,2026-07-12,pending,EUR,,0.09,True
+A-1071,Lowell Paper,79,32.27,4248,2026-02-14,shipped,EUR,,,False
+A-1072,Kestrel Marine,89,215.26,1204,2026-08-11,pending,EUR,,,True
+A-1073,Harrow Textiles,13,347.62,4566,2026-08-19,on hold,EUR,,0.14,False
+A-1074,Harrow Textiles,99,374.55,4264,2026-05-12,pending,EUR,,,True
+A-1075,Dunmore Bros,10,364.78,9300,2026-08-18,shipped,EUR,,,False
+A-1076,Eastly Group,10,211.44,9586,2026-05-21,shipped,EUR,,0.19,True
+A-1077,Acme Metals,880077,228.33,2846,2026-06-17,pending,EUR,,0.15,False
+A-1078,Fenwick Supply,21,343.04,8385,2026-07-19,on hold,EUR,,,True
+A-1079,Fenwick Supply,49,252.1,6178,2026-02-20,shipped,EUR,,,False
+A-1080,Glenn & Sons,108,97.76,4207,2026-01-19,shipped,EUR,,,True
+A-1081,Acme Metals,50,363.17,2251,2026-06-23,lost in transit at the regional distribution hub,EUR,,,False
+A-1082,Fenwick Supply,36,371.83,5679,2026-03-17,shipped,EUR,,0.09,True
+A-1083,Acme Metals,101,340.53,8008,2026-01-22,cancelled,EUR,,0.22,False
+A-1084,Corvid Foods,120,240.31,3270,2026-05-25,shipped,EUR,,0.17,True
+A-1085,Lowell Paper,61,162.95,7797,2026-06-19,shipped,EUR,,,False
+A-1086,Corvid Foods,84,242.54,5928,2026-08-27,returned,EUR,,0.05,True
+A-1087,Fenwick Supply,10,366.63,4405,2026-09-25,cancelled,EUR,,,False
+A-1088,Borel Ltd,98,208.28,4152,2026-04-12,shipped,EUR,,,True
+A-1089,Acme Metals,41,263.57,4917,2026-06-18,cancelled,EUR,,,False
+A-1090,Acme Metals,96,304.02,9587,2026-04-22,shipped,EUR,,,True
+A-1091,Dunmore Bros,64,192.91,5546,2026-06-14,returned,EUR,,0.19,False
+A-1092,Acme Metals,12,242.04,7549,2026-08-23,shipped,EUR,,0.26,True
+A-1093,Iver Chemical,17,309.94,1528,2026-07-25,cancelled,EUR,,0.02,False
+A-1094,Lowell Paper,110,164.4,2786,2026-04-14,shipped,EUR,,0.2,True
+A-1095,Corvid Foods,90,267.36,8492,2026-02-27,x,EUR,,,False
+A-1096,Borel Ltd,30,229.93,5977,2026-03-18,pending,EUR,,0.21,True
+A-1097,Eastly Group,13,240.65,2152,2026-05-26,cancelled,EUR,,,False
+A-1098,Dunmore Bros,29,250.97,9806,2026-05-24,shipped,EUR,,0.19,True
+A-1099,Glenn & Sons,61,246.28,9622,2026-04-27,shipped,EUR,,,False
+A-1100,Kestrel Marine,91,234.09,4180,2026-08-23,shipped,EUR,,,True
+A-1101,Fenwick Supply,55,228.2,7065,2026-04-25,shipped,EUR,,0.22,False
+A-1102,Dunmore Bros,88,242.59,5785,2026-09-12,shipped,EUR,,0.06,True
+A-1103,Jessop Freight,30,255.65,8620,2026-04-18,lost in transit at the regional distribution hub,EUR,,0.03,False
+A-1104,Glenn & Sons,64,118.79,8947,2026-07-11,cancelled,EUR,,,True
+A-1105,Acme Metals,7,141.31,4488,2026-01-14,pending,EUR,,,False
+A-1106,Corvid Foods,24,116.0,6147,2026-02-12,shipped,EUR,,,True
+A-1107,Fenwick Supply,84,356.23,9598,2026-08-11,shipped,EUR,,0.11,False
+A-1108,Iver Chemical,43,214.06,2281,2026-05-12,shipped,EUR,,0.27,True
+A-1109,Glenn & Sons,98,263.6,4398,2026-07-21,x,EUR,,0.25,False
+A-1110,Lowell Paper,12,336.31,7106,2026-09-24,shipped,EUR,,,True
+A-1111,Acme Metals,115,277.6,8774,2026-01-23,shipped,EUR,,0.23,False
+A-1112,Jessop Freight,49,278.07,2015,2026-05-16,lost in transit at the regional distribution hub,EUR,,,True
+A-1113,Lowell Paper,44,256.25,6946,2026-05-20,cancelled,EUR,,,False
+A-1114,Lowell Paper,92,182.65,5872,2026-01-12,shipped,EUR,,0.03,True
+A-1115,Harrow Textiles,60,81.21,7332,2026-05-23,pending,EUR,,,False
+A-1116,Jessop Freight,24,434.75,5969,2026-03-17,shipped,EUR,,0.14,True
+A-1117,Glenn & Sons,11,260.11,9386,2026-04-22,lost in transit at the regional distribution hub,EUR,,,False
+A-1118,Eastly Group,9,195.88,9922,2026-06-15,pending,EUR,,0.3,True
+A-1119,Harrow Textiles,80,175.95,2377,2026-04-13,pending,EUR,,0.21,False
+A-1120,Jessop Freight,23,258.24,4849,2026-09-13,x,EUR,,0.09,True
+A-1121,Dunmore Bros,35,332.67,7110,2026-05-18,shipped,EUR,,0.06,False
+A-1122,Dunmore Bros,20,215.83,4084,2026-06-12,pending,EUR,,,True
+A-1123,Acme Metals,65,421.21,9623,2026-04-13,returned,EUR,,0.01,False
+A-1124,Acme Metals,61,292.98,8344,2026-06-11,shipped,EUR,,,True
+A-1125,Eastly Group,25,211.05,4181,2026-02-21,pending,EUR,,0.13,False
+A-1126,Corvid Foods,100,283.53,2733,2026-06-16,shipped,EUR,,,True
+A-1127,Acme Metals,6,59.83,4341,2026-05-11,cancelled,EUR,,0.27,False
+A-1128,Harrow Textiles,105,193.79,4033,2026-05-12,shipped,EUR,,,True
+A-1129,Corvid Foods,71,356.57,8921,2026-02-23,shipped,EUR,,0.2,False
+A-1130,Acme Metals,82,136.24,7517,2026-05-23,shipped,EUR,,0.13,True
+A-1131,Fenwick Supply,40,225.32,6852,2026-07-23,shipped,EUR,,0.3,False
+A-1132,Glenn & Sons,83,292.05,4336,2026-01-23,shipped,EUR,,0.25,True
+A-1133,Iver Chemical,74,372.06,6975,2026-08-15,shipped,EUR,,,False
+A-1134,Eastly Group,19,138.71,2458,2026-06-26,shipped,EUR,,,True
+A-1135,Dunmore Bros,21,114.32,9538,2026-03-12,shipped,EUR,,0.23,False
+A-1136,Lowell Paper,39,384.02,8909,2026-06-11,cancelled,EUR,,0.12,True
+A-1137,Corvid Foods,80,386.83,3625,2026-04-22,cancelled,EUR,,0.25,False
+A-1138,Dunmore Bros,73,266.07,9485,2026-03-22,shipped,EUR,,,True
+A-1139,Fenwick Supply,93,329.21,4155,2026-01-27,lost in transit at the regional distribution hub,EUR,,0.2,False
+A-1140,Glenn & Sons,16,182.07,6017,2026-07-19,cancelled,EUR,,,True
+A-1141,Acme Metals,85,306.32,7020,2026-08-26,pending,EUR,,,False
+A-1142,Fenwick Supply,80,339.17,8320,2026-08-15,pending,EUR,,0.02,True
+A-1143,Kestrel Marine,56,242.21,6985,2026-02-24,pending,EUR,,0.01,False
+A-1144,Corvid Foods,17,363.11,9380,2026-02-11,lost in transit at the regional distribution hub,EUR,,0.11,True
+A-1145,Corvid Foods,4,314.27,2087,2026-02-16,shipped,EUR,,0.15,False
+A-1146,Jessop Freight,88,294.13,2073,2026-06-18,shipped,EUR,,,True
+A-1147,Jessop Freight,36,70.56,8477,2026-03-18,pending,EUR,,0.14,False
+A-1148,Eastly Group,34,206.03,7099,2026-01-16,shipped,EUR,,0.19,True
+A-1149,Iver Chemical,87,210.81,6371,2026-07-15,shipped,EUR,,,False
+A-1150,Eastly Group,7,200.51,8422,2026-09-26,cancelled,EUR,,0.27,True
+A-1151,Fenwick Supply,69,192.92,7459,2026-06-18,shipped,EUR,,0.17,False
+A-1152,Kestrel Marine,43,257.94,3895,2026-01-19,pending,EUR,,,True
+A-1153,Jessop Freight,112,163.91,6122,2026-01-11,shipped,EUR,,,False
+A-1154,Acme Metals,81,162.64,1782,2026-03-25,shipped,EUR,,0.01,True
+A-1155,Dunmore Bros,1,289.62,6815,2026-05-13,pending,EUR,,,False
+A-1156,Dunmore Bros,53,157.68,4345,2026-06-25,shipped,EUR,,,True
+A-1157,Eastly Group,91,196.5,3446,2026-08-13,shipped,EUR,,0.26,False
+A-1158,Iver Chemical,52,328.88,1919,2026-09-21,cancelled,EUR,,0.13,True
+A-1159,Iver Chemical,94,56.37,9074,2026-04-15,shipped,EUR,,,False
+A-1160,Corvid Foods,4,201.05,1956,2026-02-10,cancelled,EUR,,0.28,True
+A-1161,Corvid Foods,53,282.82,4268,2026-09-26,returned,EUR,,0.24,False
+A-1162,Glenn & Sons,66,225.36,1794,2026-08-27,shipped,EUR,,,True
+A-1163,Borel Ltd,96,312.95,8622,2026-02-24,shipped,EUR,,,False
+A-1164,Kestrel Marine,34,252.5,6497,2026-05-11,shipped,EUR,,0.2,True
+A-1165,Borel Ltd,101,272.37,9572,2026-05-19,returned,EUR,,0.27,False
+A-1166,Glenn & Sons,113,201.25,4868,2026-04-15,lost in transit at the regional distribution hub,EUR,,0.06,True
+A-1167,Acme Metals,43,247.72,4918,2026-07-27,pending,EUR,,0.16,False
+A-1168,Corvid Foods,110,446.97,4831,2026-05-16,pending,EUR,,0.02,True
+A-1169,Corvid Foods,19,283.12,1539,2026-01-13,shipped,EUR,,0.05,False
+A-1170,Dunmore Bros,90,272.96,1698,2026-02-11,shipped,EUR,,0.23,True
+A-1171,Dunmore Bros,105,254.19,9747,2026-02-22,shipped,EUR,,,False
+A-1172,Kestrel Marine,15,440.93,2433,2026-05-25,shipped,EUR,,,True
+A-1173,Fenwick Supply,27,291.24,5824,2026-06-20,pending,EUR,,,False
+A-1174,Acme Metals,33,272.81,7029,2026-06-26,pending,EUR,,0.19,True
+A-1175,Lowell Paper,101,239.28,7765,2026-01-23,pending,EUR,,0.1,False
+A-1176,Dunmore Bros,7,195.68,2489,2026-05-15,pending,EUR,,,True
+A-1177,Lowell Paper,37,236.82,1884,2026-01-21,pending,EUR,,,False
+A-1178,Dunmore Bros,102,345.33,6688,2026-09-18,cancelled,EUR,,0.09,True
+A-1179,Harrow Textiles,90,63.89,4793,2026-08-15,shipped,EUR,,0.23,False
+A-1180,Lowell Paper,101,352.53,2713,2026-06-21,shipped,EUR,,0.12,True
+A-1181,Glenn & Sons,12,244.27,7916,2026-01-21,shipped,EUR,,,False
+A-1182,Jessop Freight,116,202.93,4826,2026-08-14,pending,EUR,,0.21,True
+A-1183,Harrow Textiles,83,236.35,1555,2026-06-28,shipped,EUR,,0.26,False
+A-1184,Fenwick Supply,85,183.29,8588,2026-08-18,cancelled,EUR,,,True
+A-1185,Lowell Paper,60,226.58,4898,2026-09-16,shipped,EUR,,,False
+A-1186,Fenwick Supply,106,275.74,3555,2026-04-20,cancelled,EUR,,0.05,True
+A-1187,Glenn & Sons,25,211.44,5238,2026-02-15,returned,EUR,,,False
+A-1188,Borel Ltd,20,391.67,5872,2026-07-18,shipped,EUR,,,True
+A-1189,Glenn & Sons,36,235.56,4382,2026-07-24,shipped,EUR,,,False
+A-1190,Lowell Paper,89,288.76,5853,2026-08-10,shipped,EUR,,,True
+A-1191,Glenn & Sons,52,471.69,1090,2026-04-23,on hold,EUR,,0.22,False
+A-1192,Lowell Paper,109,267.19,4745,2026-03-13,pending,EUR,,0.08,True
+A-1193,Glenn & Sons,13,376.89,7874,2026-04-22,on hold,EUR,,0.05,False
+A-1194,Acme Metals,62,142.86,7706,2026-09-15,returned,EUR,,,True
+A-1195,Dunmore Bros,50,280.98,9025,2026-02-11,shipped,EUR,,0.05,False
+A-1196,Fenwick Supply,67,160.28,8483,2026-09-16,on hold,EUR,,0.0,True
+A-1197,Iver Chemical,67,376.46,6617,2026-07-24,shipped,EUR,,0.06,False
+A-1198,Borel Ltd,98,367.9,6824,2026-01-18,shipped,EUR,,0.02,True
+A-1199,Eastly Group,54,196.94,7890,2026-06-28,shipped,EUR,,,False
+A-1200,Borel Ltd,880200,89.27,4586,2026-07-24,shipped,EUR,,,True
+A-1201,Corvid Foods,104,366.04,4164,2026-08-27,on hold,EUR,,,False
+A-1202,Harrow Textiles,46,174.1,7771,2026-08-19,lost in transit at the regional distribution hub,EUR,,0.04,True
+A-1203,Glenn & Sons,46,119.72,4775,2026-05-22,returned,EUR,,,False
+A-1204,Harrow Textiles,87,252.3,5607,2026-06-17,returned,EUR,,,True
+A-1205,Acme Metals,63,255.41,8020,2026-02-21,shipped,EUR,,0.26,False
+A-1206,Dunmore Bros,11,331.76,3300,2026-09-21,returned,EUR,,0.2,True
+A-1207,Dunmore Bros,10,96.52,5800,2026-05-13,cancelled,EUR,,,False
+A-1208,Lowell Paper,24,262.14,3501,2026-04-22,pending,EUR,,,True
+A-1209,Borel Ltd,78,177.22,2481,2026-09-19,shipped,EUR,,0.06,False
+A-1210,Harrow Textiles,95,313.48,2916,2026-09-13,shipped,EUR,,0.25,True
+A-1211,Corvid Foods,64,148.96,1957,2026-08-24,shipped,EUR,,0.07,False
+A-1212,Harrow Textiles,70,144.39,3627,2026-06-24,on hold,EUR,,0.2,True
+A-1213,Acme Metals,48,173.67,7976,2026-07-12,shipped,EUR,,0.19,False
+A-1214,Acme Metals,3,156.46,6414,2026-02-26,pending,EUR,,0.27,True
+A-1215,Harrow Textiles,28,172.94,7809,2026-03-20,shipped,EUR,,0.11,False
+A-1216,Eastly Group,100,114.49,4452,2026-05-23,shipped,EUR,,0.17,True
+A-1217,Iver Chemical,38,228.07,6819,2026-08-22,shipped,EUR,,0.08,False
+A-1218,Kestrel Marine,45,365.21,2932,2026-06-16,shipped,EUR,,0.04,True
+A-1219,Eastly Group,12,231.75,1656,2026-07-27,pending,EUR,,0.01,False
+A-1220,Kestrel Marine,14,301.89,8783,2026-01-26,pending,EUR,,0.19,True
+A-1221,Corvid Foods,87,252.03,2359,2026-04-11,returned,EUR,,0.19,False
+A-1222,Eastly Group,13,166.66,7907,2026-02-10,shipped,EUR,,0.04,True
+A-1223,Acme Metals,72,111.83,5227,2026-05-15,pending,EUR,,,False
+A-1224,Borel Ltd,56,153.87,1894,2026-08-28,pending,EUR,,,True
+A-1225,Glenn & Sons,100,207.44,7898,2026-07-24,shipped,EUR,,,False
+A-1226,Kestrel Marine,77,92.1,3544,2026-08-23,cancelled,EUR,,,True
+A-1227,Kestrel Marine,61,147.03,4477,2026-03-10,pending,EUR,,,False
+A-1228,Jessop Freight,86,400.38,2444,2026-04-13,shipped,EUR,,0.08,True
+A-1229,Corvid Foods,32,394.22,8385,2026-03-11,shipped,EUR,,0.21,False
+A-1230,Acme Metals,94,253.91,9160,2026-08-18,shipped,EUR,,0.0,True
+A-1231,Harrow Textiles,114,183.48,2305,2026-07-19,shipped,EUR,,0.05,False
+A-1232,Kestrel Marine,78,321.24,8188,2026-08-15,shipped,EUR,,0.04,True
+A-1233,Jessop Freight,21,278.09,7847,2026-08-22,x,EUR,,0.28,False
+A-1234,Dunmore Bros,43,242.55,6440,2026-01-14,cancelled,EUR,,0.18,True
+A-1235,Acme Metals,49,277.3,7346,2026-07-17,pending,EUR,,,False
+A-1236,Iver Chemical,42,243.14,1692,2026-05-14,cancelled,EUR,,,True
+A-1237,Glenn & Sons,88,333.55,9191,2026-06-27,shipped,EUR,,0.15,False
+A-1238,Eastly Group,26,280.04,4834,2026-05-11,returned,EUR,,0.21,True
+A-1239,Fenwick Supply,76,125.53,1153,2026-07-24,pending,EUR,,,False
+A-1240,Dunmore Bros,99,324.46,9536,2026-05-26,shipped,EUR,,0.18,True
+A-1241,Jessop Freight,28,280.91,4150,2026-02-15,on hold,EUR,,,False
+A-1242,Borel Ltd,73,162.06,3441,2026-04-11,pending,EUR,,,True
+A-1243,Iver Chemical,48,357.82,8592,2026-02-14,shipped,EUR,,0.1,False
+A-1244,Borel Ltd,78,270.73,8967,2026-04-18,x,EUR,,,True
+A-1245,Corvid Foods,58,252.69,3144,2026-05-11,shipped,EUR,,,False
+A-1246,Borel Ltd,49,272.39,7056,2026-08-25,shipped,EUR,,0.19,True
+A-1247,Borel Ltd,91,262.99,2473,2026-05-20,cancelled,EUR,,,False
+A-1248,Acme Metals,118,211.36,8345,2026-03-21,shipped,EUR,,0.07,True
+A-1249,Iver Chemical,33,180.0,6767,2026-01-27,shipped,EUR,,0.01,False
+A-1250,Acme Metals,91,241.13,8920,2026-01-13,shipped,EUR,,,True
+A-1251,Eastly Group,26,114.81,5895,2026-08-13,pending,EUR,,,False
+A-1252,Harrow Textiles,50,315.17,3761,2026-08-17,shipped,EUR,,0.27,True
+A-1253,Jessop Freight,92,314.47,4196,2026-01-15,shipped,EUR,,,False
+A-1254,Fenwick Supply,111,157.06,8327,2026-02-22,shipped,EUR,,0.14,True
+A-1255,Fenwick Supply,42,345.19,4831,2026-08-13,returned,EUR,,,False
+A-1256,Glenn & Sons,29,245.59,8395,2026-09-14,pending,EUR,,0.08,True
+A-1257,Corvid Foods,32,199.76,3550,2026-01-18,cancelled,EUR,,0.1,False
+A-1258,Kestrel Marine,34,180.11,8904,2026-02-14,pending,EUR,,,True
+A-1259,Dunmore Bros,119,253.95,4459,2026-09-25,shipped,EUR,,,False
+A-1260,Corvid Foods,47,193.3,4910,2026-04-13,shipped,EUR,,,True
+A-1261,Corvid Foods,8,275.79,5809,2026-03-10,pending,EUR,,0.1,False
+A-1262,Dunmore Bros,57,401.16,9627,2026-05-15,shipped,EUR,,0.27,True
+A-1263,Dunmore Bros,36,251.83,3960,2026-03-15,pending,EUR,,0.21,False
+A-1264,Kestrel Marine,77,280.06,9117,2026-05-15,shipped,EUR,,,True
+A-1265,Lowell Paper,91,266.35,4148,2026-05-16,shipped,EUR,,,False
+A-1266,Kestrel Marine,67,142.79,1907,2026-09-21,shipped,EUR,,,True
+A-1267,Kestrel Marine,111,319.83,9077,2026-02-10,pending,EUR,,0.14,False
+A-1268,Jessop Freight,35,251.07,7014,2026-01-15,on hold,EUR,,,True
+A-1269,Fenwick Supply,110,352.95,1076,2026-06-26,pending,EUR,,0.02,False
+A-1270,Borel Ltd,92,254.99,6258,2026-07-28,lost in transit at the regional distribution hub,EUR,,0.09,True
+A-1271,Acme Metals,94,400.53,9106,2026-08-26,shipped,EUR,,0.16,False
+A-1272,Acme Metals,32,305.74,3988,2026-03-13,shipped,EUR,,,True
+A-1273,Harrow Textiles,3,238.43,2580,2026-04-18,shipped,EUR,,0.19,False
+A-1274,Harrow Textiles,67,256.33,6745,2026-02-15,shipped,EUR,,,True
+A-1275,Corvid Foods,64,336.48,9204,2026-05-13,shipped,EUR,,,False
+A-1276,Kestrel Marine,70,116.77,3412,2026-08-22,shipped,EUR,,0.01,True
+A-1277,Fenwick Supply,50,163.31,7889,2026-09-11,pending,EUR,,0.02,False
+A-1278,Iver Chemical,44,126.0,8136,2026-06-22,cancelled,EUR,,,True
+A-1279,Iver Chemical,19,339.25,6790,2026-04-23,returned,EUR,,0.11,False
+A-1280,Harrow Textiles,24,327.28,9270,2026-01-17,shipped,EUR,,0.12,True
+A-1281,Jessop Freight,82,285.93,1766,2026-01-11,returned,EUR,,0.28,False
+A-1282,Acme Metals,35,149.61,1586,2026-02-18,shipped,EUR,,0.13,True
+A-1283,Acme Metals,37,145.43,2852,2026-05-21,returned,EUR,,,False
+A-1284,Borel Ltd,77,424.35,5397,2026-02-24,cancelled,EUR,,0.04,True
+A-1285,Dunmore Bros,66,204.16,3152,2026-05-23,cancelled,EUR,,,False
+A-1286,Iver Chemical,95,335.64,8440,2026-04-22,shipped,EUR,,0.11,True
+A-1287,Dunmore Bros,39,302.74,8829,2026-08-19,shipped,EUR,,,False
+A-1288,Iver Chemical,25,171.6,7495,2026-01-21,shipped,EUR,,0.07,True
+A-1289,Acme Metals,42,243.85,9051,2026-05-19,shipped,EUR,,,False
+A-1290,Lowell Paper,21,146.41,6701,2026-08-11,pending,EUR,,0.13,True
+A-1291,Fenwick Supply,98,215.53,2789,2026-09-17,returned,EUR,,0.05,False
+A-1292,Harrow Textiles,86,177.98,5534,2026-09-13,lost in transit at the regional distribution hub,EUR,,0.28,True
+A-1293,Borel Ltd,35,345.98,3085,2026-07-13,shipped,EUR,,0.16,False
+A-1294,Harrow Textiles,64,48.69,3451,2026-07-18,cancelled,EUR,,0.11,True
+A-1295,Iver Chemical,89,401.16,8502,2026-05-21,shipped,EUR,,,False
+A-1296,Iver Chemical,72,154.53,1110,2026-08-22,pending,EUR,,,True
+A-1297,Fenwick Supply,39,184.75,3375,2026-07-28,shipped,EUR,,0.03,False
+A-1298,Acme Metals,42,357.42,4975,2026-06-16,pending,EUR,,0.29,True
+A-1299,Glenn & Sons,7,228.77,5203,2026-08-19,pending,EUR,,0.16,False
+A-1300,Kestrel Marine,67,309.02,8046,2026-07-24,shipped,EUR,,,True
+A-1301,Glenn & Sons,45,135.37,8423,2026-01-12,pending,EUR,,,False
+A-1302,Jessop Freight,48,134.31,3526,2026-04-23,pending,EUR,,0.23,True
+A-1303,Borel Ltd,44,249.34,9685,2026-02-15,shipped,EUR,,,False
+A-1304,Iver Chemical,106,231.52,5831,2026-06-26,pending,EUR,,0.16,True
+A-1305,Jessop Freight,27,296.15,9272,2026-04-23,shipped,EUR,,,False
+A-1306,Lowell Paper,78,331.46,1693,2026-07-10,shipped,EUR,,,True
+A-1307,Dunmore Bros,71,314.52,1064,2026-05-22,shipped,EUR,,0.2,False
+A-1308,Borel Ltd,23,148.45,5358,2026-09-26,shipped,EUR,,0.12,True
+A-1309,Borel Ltd,19,251.36,3568,2026-09-26,shipped,EUR,,,False
+A-1310,Jessop Freight,22,337.95,8659,2026-07-11,returned,EUR,,,True
+A-1311,Eastly Group,42,220.1,3358,2026-04-21,shipped,EUR,,,False
+A-1312,Dunmore Bros,81,390.42,2032,2026-06-16,pending,EUR,,0.01,True
+A-1313,Acme Metals,114,351.29,7487,2026-01-24,shipped,EUR,,0.07,False
+A-1314,Harrow Textiles,21,392.53,6157,2026-01-24,shipped,EUR,,0.08,True
+A-1315,Lowell Paper,9,183.83,4980,2026-07-28,shipped,EUR,,0.12,False
+A-1316,Acme Metals,63,409.46,2433,2026-03-15,shipped,EUR,,,True
+A-1317,Iver Chemical,113,272.62,5762,2026-07-27,shipped,EUR,,,False
+A-1318,Harrow Textiles,112,188.83,2072,2026-02-23,shipped,EUR,,0.12,True
+A-1319,Acme Metals,37,303.52,6643,2026-04-23,shipped,EUR,,,False
+A-1320,Iver Chemical,44,270.12,3127,2026-02-16,shipped,EUR,,0.24,True
+A-1321,Lowell Paper,57,193.98,8652,2026-04-15,shipped,EUR,,,False
+A-1322,Harrow Textiles,52,105.66,4408,2026-05-25,pending,EUR,,,True
+A-1323,Glenn & Sons,87,390.95,3145,2026-05-24,cancelled,EUR,,0.16,False
+A-1324,Glenn & Sons,78,208.65,3011,2026-09-12,pending,EUR,,0.22,True
+A-1325,Dunmore Bros,4,247.35,3376,2026-05-10,shipped,EUR,,0.21,False
+A-1326,Lowell Paper,42,313.7,2115,2026-09-21,pending,EUR,,0.06,True
+A-1327,Fenwick Supply,40,406.04,2440,2026-04-19,shipped,EUR,,0.12,False
+A-1328,Kestrel Marine,52,299.96,3165,2026-05-15,shipped,EUR,,,True
+A-1329,Glenn & Sons,89,175.85,6757,2026-07-10,returned,EUR,,0.14,False
+A-1330,Acme Metals,46,280.14,5775,2026-02-18,cancelled,EUR,,0.21,True
+A-1331,Lowell Paper,52,229.81,1655,2026-03-23,shipped,EUR,,0.05,False
+A-1332,Glenn & Sons,6,143.31,3943,2026-04-28,pending,EUR,,0.08,True
+A-1333,Acme Metals,86,213.59,6718,2026-01-13,lost in transit at the regional distribution hub,EUR,,0.09,False
+A-1334,Fenwick Supply,113,316.58,1775,2026-04-13,shipped,EUR,,0.06,True
+A-1335,Iver Chemical,96,163.2,2411,2026-07-22,lost in transit at the regional distribution hub,EUR,,0.07,False
+A-1336,Kestrel Marine,12,136.01,8250,2026-06-26,lost in transit at the regional distribution hub,EUR,,0.25,True
+A-1337,Corvid Foods,58,408.91,9333,2026-01-16,pending,EUR,,0.25,False
+A-1338,Iver Chemical,63,251.79,5279,2026-03-27,shipped,EUR,,0.19,True
+A-1339,Borel Ltd,34,226.15,5090,2026-01-15,shipped,EUR,,,False
+A-1340,Iver Chemical,26,221.57,8969,2026-08-17,on hold,EUR,,,True
+A-1341,Lowell Paper,89,217.13,8291,2026-03-21,on hold,EUR,,,False
+A-1342,Corvid Foods,19,199.38,2932,2026-09-23,lost in transit at the regional distribution hub,EUR,,0.2,True
+A-1343,Harrow Textiles,77,218.96,8555,2026-07-16,shipped,EUR,,0.0,False
+A-1344,Borel Ltd,27,413.86,5979,2026-04-13,on hold,EUR,,,True
+A-1345,Corvid Foods,21,295.82,6316,2026-08-24,cancelled,EUR,,,False
+A-1346,Harrow Textiles,72,260.62,8954,2026-02-20,lost in transit at the regional distribution hub,EUR,,0.03,True
+A-1347,Borel Ltd,56,255.14,9001,2026-04-27,shipped,EUR,,,False
+A-1348,Glenn & Sons,83,225.28,5119,2026-04-12,shipped,EUR,,0.01,True
+A-1349,Kestrel Marine,108,357.48,3377,2026-05-21,shipped,EUR,,0.16,False
+A-1350,Dunmore Bros,22,352.07,6084,2026-06-22,shipped,EUR,,0.11,True
+A-1351,Acme Metals,48,326.31,3233,2026-09-21,shipped,EUR,,,False
+A-1352,Eastly Group,14,147.25,7606,2026-01-16,pending,EUR,,0.22,True
+A-1353,Kestrel Marine,78,204.1,2314,2026-03-17,shipped,EUR,,,False
+A-1354,Jessop Freight,52,269.31,8200,2026-08-16,shipped,EUR,,0.0,True
+A-1355,Acme Metals,110,262.2,9376,2026-07-14,shipped,EUR,,,False
+A-1356,Lowell Paper,66,208.94,2027,2026-08-10,returned,EUR,,0.05,True
+A-1357,Jessop Freight,22,86.78,7206,2026-05-10,pending,EUR,,0.2,False
+A-1358,Glenn & Sons,26,151.83,9466,2026-08-23,pending,EUR,,0.26,True
+A-1359,Glenn & Sons,78,269.47,2334,2026-01-20,cancelled,EUR,,0.17,False
+A-1360,Dunmore Bros,48,135.34,5903,2026-06-26,returned,EUR,,,True
+A-1361,Glenn & Sons,29,263.95,8329,2026-02-14,returned,EUR,,0.17,False
+A-1362,Dunmore Bros,47,148.63,7493,2026-05-13,shipped,EUR,,,True
+A-1363,Iver Chemical,71,230.68,2839,2026-04-18,returned,EUR,,,False
+A-1364,Jessop Freight,86,249.1,8506,2026-04-27,cancelled,EUR,,0.22,True
+A-1365,Iver Chemical,73,342.74,2314,2026-07-12,pending,EUR,,,False
+A-1366,Corvid Foods,71,97.38,2877,2026-09-13,pending,EUR,,0.12,True
+A-1367,Dunmore Bros,25,243.06,8784,2026-02-14,shipped,EUR,,0.02,False
+A-1368,Borel Ltd,7,240.27,4491,2026-08-19,shipped,EUR,,0.13,True
+A-1369,Fenwick Supply,80,260.05,4303,2026-02-21,shipped,EUR,,,False
+A-1370,Fenwick Supply,103,260.33,5188,2026-02-17,shipped,EUR,,0.16,True
+A-1371,Fenwick Supply,93,129.59,9011,2026-01-21,shipped,EUR,,,False
+A-1372,Jessop Freight,103,233.18,4972,2026-05-21,shipped,EUR,,0.01,True
+A-1373,Eastly Group,57,237.28,2860,2026-01-25,shipped,EUR,,,False
+A-1374,Eastly Group,24,358.54,7239,2026-03-28,shipped,EUR,,0.21,True
+A-1375,Acme Metals,57,399.87,1226,2026-01-20,shipped,EUR,,0.15,False
+A-1376,Jessop Freight,103,266.4,7431,2026-08-15,on hold,EUR,,0.12,True
+A-1377,Corvid Foods,67,223.1,2243,2026-06-20,pending,EUR,,,False
+A-1378,Fenwick Supply,76,210.92,6914,2026-08-20,cancelled,EUR,,0.28,True
+A-1379,Harrow Textiles,1,211.11,6496,2026-08-20,shipped,EUR,,,False
+A-1380,Iver Chemical,113,274.29,3389,2026-03-18,shipped,EUR,,,True
+A-1381,Iver Chemical,34,247.92,6846,2026-09-28,shipped,EUR,,0.01,False
+A-1382,Corvid Foods,116,271.27,7983,2026-02-21,shipped,EUR,,0.07,True
+A-1383,Kestrel Marine,88,89.07,2180,2026-05-20,lost in transit at the regional distribution hub,EUR,,,False
+A-1384,Fenwick Supply,32,190.29,7651,2026-06-11,on hold,EUR,,,True
+A-1385,Corvid Foods,114,331.71,8888,2026-09-21,shipped,EUR,,0.3,False
+A-1386,Corvid Foods,18,296.41,8424,2026-07-24,pending,EUR,,0.09,True
+A-1387,Lowell Paper,76,411.11,2086,2026-03-19,on hold,EUR,,,False
+A-1388,Eastly Group,74,71.34,6578,2026-02-16,cancelled,EUR,,0.18,True
+A-1389,Borel Ltd,75,190.37,6791,2026-08-21,x,EUR,,0.22,False
+A-1390,Dunmore Bros,108,79.47,5519,2026-05-27,shipped,EUR,,0.19,True
+A-1391,Eastly Group,91,266.64,1328,2026-04-11,pending,EUR,,0.27,False
+A-1392,Borel Ltd,111,213.36,4960,2026-01-14,cancelled,EUR,,,True
+A-1393,Kestrel Marine,104,249.56,6589,2026-03-10,shipped,EUR,,,False
+A-1394,Harrow Textiles,113,320.33,1451,2026-04-20,shipped,EUR,,0.01,True
+A-1395,Jessop Freight,52,256.65,6534,2026-03-11,pending,EUR,,0.03,False
+A-1396,Fenwick Supply,43,288.58,7546,2026-05-24,shipped,EUR,,,True
+A-1397,Corvid Foods,73,15.61,6135,2026-01-23,cancelled,EUR,,0.25,False
+A-1398,Jessop Freight,12,304.63,9675,2026-02-21,shipped,EUR,,0.16,True
+A-1399,Harrow Textiles,111,256.41,3513,2026-06-17,lost in transit at the regional distribution hub,EUR,,0.24,False

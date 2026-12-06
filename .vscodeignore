@@ -1,0 +1,58 @@
+# What ships is the bundle in dist/, the Python engine that runs off PYTHONPATH
+# (extension.ts asks for `context.asAbsolutePath("engine")`), and the lock the
+# engine's environment is built from. uv is not shipped: the first build
+# downloads it (ADR-0035).
+# Everything below is either source for those, or not the extension at all.
+
+# Sources — dist/ is the built form of these.
+src/**
+esbuild.js
+tsconfig.json
+node_modules/**
+
+# The engine ships, but only the package, and only its source.
+engine/tests/**
+**/__pycache__/**
+**/*.pyc
+
+# Python tooling and the local virtualenv. What ships of it is the one file the
+# managed environment is built from, pylock.engine.toml (ADR-0034), and it ships
+# by not being named here. uv.lock carries the dev group, which is not the
+# user's to carry, and pyproject.toml is only where the pins are written down.
+.venv/**
+uv.lock
+pyproject.toml
+.python-version
+.pytest_cache/**
+.ruff_cache/**
+**/.hypothesis/**
+
+# Repo furniture.
+.vscode/**
+.github/**
+.scratch/**
+.claude/**
+scripts/**
+e2e/**
+docs/**
+tmp/**
+Makefile
+CLAUDE.md
+CODING_STANDARDS.md
+CONTEXT.md
+TODO
+PRODUCT.md
+.oxfmtrc.json
+.oxlintrc.json
+.gitattributes
+.gitignore
+.gitleaksignore
+**/.DS_Store
+
+# Source maps double the size and point at files that are not shipped.
+**/*.map
+
+.impeccable/**
+
+# README images. The Marketplace loads them from the public repo.
+media/readme/**

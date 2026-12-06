@@ -1,0 +1,32 @@
+{
+  "origin": {
+    "producer": "LibreOffice",
+    "version": "6.4.3.2 (Linux)",
+    "made": "Taken unchanged from https://github.com/tafia/calamine at 0af05f4f6030351e3b8a999ea0810c8618368776, tests/rph.xlsx (engine/tests/vendored.py)",
+    "license": "MIT, as calamine's test files; LICENSE-MIT.md reproduced beside it",
+    "why": "Japanese text with its phonetic reading stored beside it, `<rPh>`, which is not part of the cell's text and must not be read as if it were.",
+    "source": {
+      "repository": "https://github.com/tafia/calamine",
+      "commit": "0af05f4f6030351e3b8a999ea0810c8618368776",
+      "path": "tests/rph.xlsx",
+      "sha256": "d08c63dcee4f6ecf2c600e237901e1bf6681f11410d8055c0e5580f30ee77604"
+    }
+  },
+  "reading": {
+    "comparison": {
+      "headers": ["課きく　毛こ"],
+      "header_row": ["課きく　毛こ"],
+      "rows": [],
+      "sheets": ["Sheet1"],
+      "sheet": "Sheet1",
+      "encoding": null,
+      "delimiter": null
+    },
+    "viewer": {
+      "schema": [
+        ["課きく　毛こ", "String"]
+      ],
+      "missing": []
+    }
+  }
+}

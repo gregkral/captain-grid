@@ -1,0 +1,33 @@
+{
+  "origin": {
+    "producer": "polars",
+    "version": "1.44.2",
+    "made": "pl.read_parquet('shared-rows.parquet').write_ndjson(...): the parquet specimen's frame, one JSON object a line, by polars' default writer settings, byte for byte shared-rows.jsonl",
+    "license": "MIT, as TabDiff",
+    "why": "The shared rows as an .ndjson: JSON lines under their other name, held to read as shared-rows.jsonl and the rest of the group do, so the extension stays read by the reader it names."
+  },
+  "agrees_with": "shared-rows",
+  "reading": {
+    "comparison": {
+      "headers": ["id", "name", "amount"],
+      "header_row": ["id", "name", "amount"],
+      "rows": [
+        ["1", "alice", "10"],
+        ["2", "bob", "20"],
+        ["3", "carol", "30"]
+      ],
+      "sheets": [],
+      "sheet": null,
+      "encoding": null,
+      "delimiter": null
+    },
+    "viewer": {
+      "schema": [
+        ["id", "Int64"],
+        ["name", "String"],
+        ["amount", "Int64"]
+      ],
+      "missing": ["vvv", "vvv", "vvv"]
+    }
+  }
+}

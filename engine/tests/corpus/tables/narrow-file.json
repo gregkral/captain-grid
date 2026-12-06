@@ -1,0 +1,106 @@
+{
+  "fixture": "narrow-file",
+  "title": "The same near-miss, two columns wide",
+  "question": "Does the pairing bar move with the file's width, as a percentage would?",
+  "format": "xlsx",
+  "left": {
+    "columns": [
+      "order_id",
+      "customer"
+    ],
+    "rows": [
+      [
+        "A-1001",
+        "Acme Metals"
+      ],
+      [
+        "A-1002",
+        "Borel Ltd"
+      ],
+      [
+        "A-1003",
+        "Corvid Foods"
+      ],
+      [
+        "A-1004",
+        "Dunmore Bros"
+      ],
+      [
+        "A-1005",
+        "Eastly Group"
+      ],
+      [
+        "A-1006",
+        "Fenwick Supply"
+      ],
+      [
+        "A-1007",
+        "Glenn & Sons"
+      ],
+      [
+        "A-1008",
+        "Harrow Textiles"
+      ],
+      [
+        "A-1009",
+        "Iver Chemical"
+      ],
+      [
+        "A-1010",
+        "Jessop Freight"
+      ]
+    ]
+  },
+  "right": {
+    "columns": [
+      "order_id",
+      "customer"
+    ],
+    "rows": [
+      [
+        "A-1001",
+        "Acme Metals"
+      ],
+      [
+        "A-1002",
+        "Borel Limited"
+      ],
+      [
+        "A-1099",
+        "New Vendor Co"
+      ],
+      [
+        "A-1003",
+        "Corvid Foods"
+      ],
+      [
+        "A-1004",
+        "Dunmore Bros"
+      ],
+      [
+        "A-1005",
+        "Eastly Group"
+      ],
+      [
+        "A-1006",
+        "Fenwick Supply"
+      ],
+      [
+        "A-1007",
+        "Glenn & Sons"
+      ],
+      [
+        "A-1008",
+        "Harrow Textiles"
+      ],
+      [
+        "A-1009",
+        "Iver Chemical"
+      ],
+      [
+        "A-1010",
+        "Jessop Freight"
+      ]
+    ]
+  }
+}

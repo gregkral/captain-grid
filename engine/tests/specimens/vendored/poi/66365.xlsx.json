@@ -1,0 +1,35 @@
+{
+  "origin": {
+    "producer": "Google Sheets",
+    "version": "not recorded: it writes no document properties; known by the workbook Google writes, as temperature.xlsx",
+    "made": "Taken unchanged from https://github.com/apache/poi at 942d95d85b15d0dfdb3bc9ba1b4f273f277757c8, test-data/spreadsheet/66365.xlsx (engine/tests/vendored.py)",
+    "license": "Apache-2.0, as poi's test files; LICENSE, NOTICE reproduced beside it",
+    "why": "An array formula Google Sheets saved with its cached text, `t=\"str\"`: reads as the value, and its header as a second column called what the first is.",
+    "source": {
+      "repository": "https://github.com/apache/poi",
+      "commit": "942d95d85b15d0dfdb3bc9ba1b4f273f277757c8",
+      "path": "test-data/spreadsheet/66365.xlsx",
+      "sha256": "244452f8198102b2191646cca864afdf243620c95988869f31c82ac2fc8be6b8"
+    }
+  },
+  "reading": {
+    "comparison": {
+      "headers": ["Alice", "column_2"],
+      "header_row": ["Alice", "Alice"],
+      "rows": [
+        ["Bob", "Bob"]
+      ],
+      "sheets": ["Sheet1"],
+      "sheet": "Sheet1",
+      "encoding": null,
+      "delimiter": null
+    },
+    "viewer": {
+      "schema": [
+        ["Alice", "String"],
+        ["column_2", "String"]
+      ],
+      "missing": ["vv"]
+    }
+  }
+}

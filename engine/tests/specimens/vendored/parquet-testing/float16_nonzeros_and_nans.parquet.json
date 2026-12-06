@@ -1,0 +1,37 @@
+{
+  "origin": {
+    "producer": "Apache Arrow C++ (pyarrow)",
+    "version": "parquet-cpp-arrow 15.0.0-SNAPSHOT, in created_by",
+    "made": "Taken unchanged from https://github.com/apache/parquet-testing at 56653c437c8092f704a092d0d1d4e600124cd49f, data/float16_nonzeros_and_nans.parquet (engine/tests/vendored.py)",
+    "license": "Apache-2.0, as parquet-testing's test files; LICENSE.txt reproduced beside it",
+    "why": "The Float16 logical type, two-byte floats polars does not write, with a missing value, NaN, and zero both ways round among them.",
+    "source": {
+      "repository": "https://github.com/apache/parquet-testing",
+      "commit": "56653c437c8092f704a092d0d1d4e600124cd49f",
+      "path": "data/float16_nonzeros_and_nans.parquet",
+      "sha256": "d0117dd9655992b869f8207235526a7d8931e079fd68d68c88c0170faa1f11ee"
+    }
+  },
+  "expects": {
+    "said_by": "the values parquet-testing's README writes it from",
+    "headers": ["x"],
+    "rows": [null, "1.0", "-2.0", "NaN", "0.0", "-1.0", "-0.0", "2.0"]
+  },
+  "reading": {
+    "comparison": {
+      "headers": ["x"],
+      "header_row": ["x"],
+      "rows": [null, "1.0", "-2.0", "NaN", "0.0", "-1.0", "-0.0", "2.0"],
+      "sheets": [],
+      "sheet": null,
+      "encoding": null,
+      "delimiter": null
+    },
+    "viewer": {
+      "schema": [
+        ["x", "Float16"]
+      ],
+      "missing": ["-", "v", "v", "v", "v", "v", "v", "v"]
+    }
+  }
+}

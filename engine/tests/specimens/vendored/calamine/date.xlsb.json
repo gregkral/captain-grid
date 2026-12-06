@@ -1,0 +1,41 @@
+{
+  "origin": {
+    "producer": "Microsoft Excel for Windows",
+    "version": "AppVersion 16.0300 (Excel 2016 or later), its sheets headed in Russian",
+    "made": "Taken unchanged from https://github.com/tafia/calamine at 0af05f4f6030351e3b8a999ea0810c8618368776, tests/date.xlsb (engine/tests/vendored.py)",
+    "license": "MIT, as calamine's test files; LICENSE-MIT.md reproduced beside it",
+    "why": "A binary workbook, which LibreOffice reads and cannot save: date.xlsx's dates, duration and whole numbers in the 1900 date system, stored as records rather than xml, which must read as date.xlsx does.",
+    "source": {
+      "repository": "https://github.com/tafia/calamine",
+      "commit": "0af05f4f6030351e3b8a999ea0810c8618368776",
+      "path": "tests/date.xlsb",
+      "sha256": "68d36adf4d4de3890209e786eeb89a98778d25158628f83e96587e652fbb4eca"
+    }
+  },
+  "agrees_with": "date-systems",
+  "expected_failure": {
+    "ticket": "README.md",
+    "why": "Its duration, 255:10:10, reads as a date counted from 1900, as date.xlsx reads it, where date_1904.xlsx reads the same duration counted from 1904."
+  },
+  "reading": {
+    "comparison": {
+      "headers": ["2021-01-01 00:00:00", "15"],
+      "header_row": ["2021-01-01 00:00:00", "15"],
+      "rows": [
+        ["2021-01-02 00:00:00", "16"],
+        ["1900-01-10 15:10:10", "17"]
+      ],
+      "sheets": ["Sheet1"],
+      "sheet": "Sheet1",
+      "encoding": null,
+      "delimiter": null
+    },
+    "viewer": {
+      "schema": [
+        ["2021-01-01 00:00:00", "Datetime(time_unit='us', time_zone=None)"],
+        ["15", "Int64"]
+      ],
+      "missing": ["vv", "vv"]
+    }
+  }
+}

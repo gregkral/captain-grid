@@ -1,0 +1,35 @@
+{
+  "origin": {
+    "producer": "Apache Spark",
+    "version": "3.4.3, with parquet-mr 1.13.1, in created_by and the footer's metadata",
+    "made": "Taken unchanged from https://github.com/apache/parquet-testing at 56653c437c8092f704a092d0d1d4e600124cd49f, data/int96_from_spark.parquet (engine/tests/vendored.py)",
+    "license": "Apache-2.0, as parquet-testing's test files; LICENSE.txt reproduced beside it",
+    "why": "INT96 timestamps as Spark writes them, at microseconds: two of them, 9999-12-31 and the year 290000, past what a timestamp at nanoseconds can hold. Refused by name, since polars would read both as 2262-04-11 (ticket 22).",
+    "source": {
+      "repository": "https://github.com/apache/parquet-testing",
+      "commit": "56653c437c8092f704a092d0d1d4e600124cd49f",
+      "path": "data/int96_from_spark.parquet",
+      "sha256": "e769aaa996dee57f1104470dcce16d6871cd720d314c13361db16bf9e49f5c97"
+    }
+  },
+  "expects": {
+    "said_by": "int96_from_spark.md's microseconds since the epoch, read as UTC",
+    "headers": ["a"],
+    "rows": ["2024-01-01 20:34:56.123456", "2024-01-01 01:00:00.000000", "9999-12-31 03:00:00.000000", "2024-12-30 23:00:00.000000", null, "290000-12-30 23:00:00.000000"],
+    "apart_from": "polars reads INT96 at nanoseconds, where 9999-12-31 and the year 290000 read as 2262-04-11, so the file is refused by name rather than misread"
+  },
+  "reading": {
+    "comparison": {
+      "error": {
+        "code": "unreadable_file",
+        "message": "int96_from_spark.parquet could not be read: its column a holds an INT96 timestamp before 1677 or after 2262, which polars reads as 2262-04-11"
+      }
+    },
+    "viewer": {
+      "error": {
+        "code": "unreadable_file",
+        "message": "int96_from_spark.parquet could not be read: its column a holds an INT96 timestamp before 1677 or after 2262, which polars reads as 2262-04-11"
+      }
+    }
+  }
+}

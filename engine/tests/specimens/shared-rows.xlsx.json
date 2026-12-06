@@ -1,0 +1,33 @@
+{
+  "origin": {
+    "producer": "engine/tests/xlsx_fixtures.py, literal sheet XML",
+    "version": "tabdiff at the commit this was added in",
+    "made": "test_readers.write_xlsx: inline-string headers and names, stored numbers for id and amount, dimension A1:C4",
+    "license": "MIT, as TabDiff",
+    "why": "The same three rows test_readers.py's shared_data fixture writes in each format, committed so the comparison and the viewer read a real file of each and the three readings are held to agree."
+  },
+  "agrees_with": "shared-rows",
+  "reading": {
+    "comparison": {
+      "headers": ["id", "name", "amount"],
+      "header_row": ["id", "name", "amount"],
+      "rows": [
+        ["1", "alice", "10"],
+        ["2", "bob", "20"],
+        ["3", "carol", "30"]
+      ],
+      "sheets": ["Sheet1"],
+      "sheet": "Sheet1",
+      "encoding": null,
+      "delimiter": null
+    },
+    "viewer": {
+      "schema": [
+        ["id", "Int64"],
+        ["name", "String"],
+        ["amount", "Int64"]
+      ],
+      "missing": ["vvv", "vvv", "vvv"]
+    }
+  }
+}

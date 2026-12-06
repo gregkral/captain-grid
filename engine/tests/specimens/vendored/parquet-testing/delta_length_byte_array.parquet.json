@@ -1,0 +1,38 @@
+{
+  "origin": {
+    "producer": "Unknown",
+    "version": "not recorded: its footer has no created_by",
+    "made": "Taken unchanged from https://github.com/apache/parquet-testing at 56653c437c8092f704a092d0d1d4e600124cd49f, data/delta_length_byte_array.parquet (engine/tests/vendored.py)",
+    "license": "Apache-2.0, as parquet-testing's test files; LICENSE.txt reproduced beside it",
+    "why": "DELTA_LENGTH_BYTE_ARRAY, the v2 string encoding that stores the lengths apart from the bytes: 1,000 strings.",
+    "source": {
+      "repository": "https://github.com/apache/parquet-testing",
+      "commit": "56653c437c8092f704a092d0d1d4e600124cd49f",
+      "path": "data/delta_length_byte_array.parquet",
+      "sha256": "efef768997748d27596a5c001ccd24eae42adf2825ca4d909e8fa8eb1d89f386"
+    }
+  },
+  "reading": {
+    "comparison": {
+      "headers": ["FRUIT"],
+      "header_row": ["FRUIT"],
+      "rows": {
+        "count": 1000,
+        "sha256": "23428434a5c992b7e8168077c5697c5974eb48f5fe77849ce392041ed603cd00"
+      },
+      "sheets": [],
+      "sheet": null,
+      "encoding": null,
+      "delimiter": null
+    },
+    "viewer": {
+      "schema": [
+        ["FRUIT", "String"]
+      ],
+      "missing": {
+        "count": 1000,
+        "sha256": "d8996a42fdf91b0275b2c2b2de9b5e90c6604bddccb79faa4ecfce793c8ae8fc"
+      }
+    }
+  }
+}

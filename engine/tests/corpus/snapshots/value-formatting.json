@@ -1,0 +1,84 @@
+{
+  "fixture": "value-formatting",
+  "title": "The same values, written differently",
+  "question": "Which of these are equal with no rule on - 007 vs 7, 5.00 vs 5, padded whitespace, case?",
+  "format": "csv",
+  "session": "defaults",
+  "keyColumns": [],
+  "rows": [
+    {
+      "status": "unchanged",
+      "changedColumns": [],
+      "left": [
+        "A-1001",
+        "Acme Metals",
+        "7",
+        "5.00",
+        "TRUE"
+      ],
+      "right": [
+        "A-1001",
+        "Acme Metals",
+        "007",
+        "5.00",
+        "TRUE"
+      ]
+    },
+    {
+      "status": "unchanged",
+      "changedColumns": [],
+      "left": [
+        "A-1002",
+        "Borel Ltd",
+        "007",
+        "12.50",
+        "true"
+      ],
+      "right": [
+        "A-1002",
+        "Borel Ltd",
+        "007",
+        "12.5",
+        "true"
+      ]
+    },
+    {
+      "status": "changed",
+      "changedColumns": [
+        "customer"
+      ],
+      "left": [
+        "A-1003",
+        "Corvid Foods",
+        "10",
+        "0.30",
+        "TRUE"
+      ],
+      "right": [
+        "A-1003",
+        " Corvid Foods ",
+        "10",
+        "0.30",
+        "TRUE"
+      ]
+    },
+    {
+      "status": "unchanged",
+      "changedColumns": [],
+      "left": [
+        "A-1004",
+        "Dunmore Bros",
+        "2",
+        "45",
+        "FALSE"
+      ],
+      "right": [
+        "A-1004",
+        "Dunmore Bros",
+        "2",
+        "45",
+        "false"
+      ]
+    }
+  ]
+}

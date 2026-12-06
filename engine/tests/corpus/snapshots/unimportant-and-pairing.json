@@ -1,0 +1,89 @@
+{
+  "fixture": "unimportant-and-pairing",
+  "title": "The only evidence about which rows pair sits in an unimportant column",
+  "question": "Does a column marked unimportant still count when the comparison decides WHICH rows to pair? Two left rows meet one right row in a block, and the right row resembles the second left row on customer and status - both marked unimportant in the `lenient_no_key` session - while matching neither on any column that counts. Paired with the second row, unimportance is a reporting rule and the column still carries evidence; paired with the first, the column is out of the pairing entirely, which is what ADR-0004 has us doing.",
+  "format": "xlsx",
+  "session": "defaults",
+  "keyColumns": [],
+  "insigColumns": [],
+  "rows": [
+    {
+      "status": "unchanged",
+      "changedColumns": [],
+      "left": [
+        "A-1001",
+        "Acme Metals",
+        "3",
+        "19.99",
+        "2026-08-03",
+        "shipped"
+      ],
+      "right": [
+        "A-1001",
+        "Acme Metals",
+        "3",
+        "19.99",
+        "2026-08-03",
+        "shipped"
+      ]
+    },
+    {
+      "status": "removed",
+      "changedColumns": [],
+      "left": [
+        "A-4001",
+        "Zenith Works",
+        "1",
+        "10",
+        "2026-08-06",
+        "shipped"
+      ],
+      "right": null
+    },
+    {
+      "status": "changed",
+      "changedColumns": [
+        "order_id",
+        "qty",
+        "price",
+        "ship_date"
+      ],
+      "left": [
+        "A-4002",
+        "Borel Ltd",
+        "2",
+        "20",
+        "2026-08-07",
+        "pending"
+      ],
+      "right": [
+        "A-4003",
+        "Borel Ltd",
+        "9",
+        "99",
+        "2026-08-19",
+        "pending"
+      ]
+    },
+    {
+      "status": "unchanged",
+      "changedColumns": [],
+      "left": [
+        "A-1002",
+        "Corvid Foods",
+        "7",
+        "12.5",
+        "2026-08-04",
+        "shipped"
+      ],
+      "right": [
+        "A-1002",
+        "Corvid Foods",
+        "7",
+        "12.5",
+        "2026-08-04",
+        "shipped"
+      ]
+    }
+  ]
+}

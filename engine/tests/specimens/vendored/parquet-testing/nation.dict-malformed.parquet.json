@@ -1,0 +1,29 @@
+{
+  "origin": {
+    "producer": "parquet-mr",
+    "version": "not recorded: its created_by says `parquet-mr` and no version",
+    "made": "Taken unchanged from https://github.com/apache/parquet-testing at 56653c437c8092f704a092d0d1d4e600124cd49f, data/nation.dict-malformed.parquet (engine/tests/vendored.py)",
+    "license": "Apache-2.0, as parquet-testing's test files; LICENSE.txt reproduced beside it",
+    "why": "A dictionary page whose header states the wrong size: a file that cannot be read, which must fail by name on both paths.",
+    "source": {
+      "repository": "https://github.com/apache/parquet-testing",
+      "commit": "56653c437c8092f704a092d0d1d4e600124cd49f",
+      "path": "data/nation.dict-malformed.parquet",
+      "sha256": "245c025fe866c7a55612bf0848034e6cb7b33965668e9244bc007ab0eb61034d"
+    }
+  },
+  "reading": {
+    "comparison": {
+      "error": {
+        "code": "unreadable_file",
+        "message": "nation.dict-malformed.parquet could not be read: parquet: File out of specification: The page header reported the wrong page size"
+      }
+    },
+    "viewer": {
+      "error": {
+        "code": "unreadable_file",
+        "message": "nation.dict-malformed.parquet could not be read: parquet: File out of specification: The page header reported the wrong page size"
+      }
+    }
+  }
+}

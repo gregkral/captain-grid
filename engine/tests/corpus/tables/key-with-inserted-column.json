@@ -1,0 +1,116 @@
+{
+  "fixture": "key-with-inserted-column",
+  "title": "A column is inserted before the key column",
+  "question": "Someone adds a row-number column at the front, so order_id sits at index 0 on the left and index 1 on the right. Position alignment would pair left[0] with right[0], and the key column would hold different data on each side. Does the key follow the position or the name?",
+  "format": "xlsx",
+  "left": {
+    "columns": [
+      "order_id",
+      "customer",
+      "qty",
+      "price",
+      "ship_date",
+      "status"
+    ],
+    "rows": [
+      [
+        "A-1001",
+        "Acme Metals",
+        3,
+        19.99,
+        "2026-08-03",
+        "shipped"
+      ],
+      [
+        "A-1002",
+        "Borel Ltd",
+        1,
+        5,
+        "2026-08-03",
+        "shipped"
+      ],
+      [
+        "A-1003",
+        "Corvid Foods",
+        7,
+        12.5,
+        "2026-08-04",
+        "shipped"
+      ],
+      [
+        "A-1004",
+        "Dunmore Bros",
+        2,
+        45,
+        "2026-08-04",
+        "pending"
+      ],
+      [
+        "A-1005",
+        "Eastly Group",
+        5,
+        8.75,
+        "2026-08-05",
+        "shipped"
+      ]
+    ]
+  },
+  "right": {
+    "columns": [
+      "row_no",
+      "order_id",
+      "customer",
+      "qty",
+      "price",
+      "ship_date",
+      "status"
+    ],
+    "rows": [
+      [
+        1,
+        "A-1001",
+        "Acme Metals",
+        3,
+        19.99,
+        "2026-08-03",
+        "shipped"
+      ],
+      [
+        2,
+        "A-1002",
+        "Borel Ltd",
+        1,
+        5,
+        "2026-08-03",
+        "shipped"
+      ],
+      [
+        3,
+        "A-1003",
+        "Corvid Foods",
+        7,
+        12.5,
+        "2026-08-04",
+        "shipped"
+      ],
+      [
+        4,
+        "A-1004",
+        "Dunmore Bros",
+        2,
+        45,
+        "2026-08-04",
+        "pending"
+      ],
+      [
+        5,
+        "A-1005",
+        "Eastly Group",
+        5,
+        8.75,
+        "2026-08-05",
+        "shipped"
+      ]
+    ]
+  }
+}

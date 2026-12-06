@@ -1,0 +1,32 @@
+{
+  "origin": {
+    "producer": "Unknown",
+    "version": "not recorded: its footer has no created_by",
+    "made": "Taken unchanged from https://github.com/apache/parquet-testing at 56653c437c8092f704a092d0d1d4e600124cd49f, data/rle_boolean_encoding.parquet (engine/tests/vendored.py)",
+    "license": "Apache-2.0, as parquet-testing's test files; LICENSE.txt reproduced beside it",
+    "why": "Booleans encoded RLE, with missing values among them.",
+    "source": {
+      "repository": "https://github.com/apache/parquet-testing",
+      "commit": "56653c437c8092f704a092d0d1d4e600124cd49f",
+      "path": "data/rle_boolean_encoding.parquet",
+      "sha256": "585e22b54c482befc54fc6caaea5efce788f1d0737505c2d8b121da8ac0c7d76"
+    }
+  },
+  "reading": {
+    "comparison": {
+      "headers": ["datatype_boolean"],
+      "header_row": ["datatype_boolean"],
+      "rows": ["true", "false", null, "true", "true", "false", "false", "true", "true", "true", "false", "false", "true", "true", "false", null, "true", "true", "false", "false", "true", "true", "false", null, "true", "true", "false", "false", "true", "true", "true", "false", "false", "false", "false", "true", "true", "false", null, "true", "true", "false", "false", "true", "true", "true", "false", "false", null, "true", "true", "false", "false", "true", "true", "true", "false", "true", "true", "false", null, "true", "true", "false", "false", "true", "true", "true"],
+      "sheets": [],
+      "sheet": null,
+      "encoding": null,
+      "delimiter": null
+    },
+    "viewer": {
+      "schema": [
+        ["datatype_boolean", "Boolean"]
+      ],
+      "missing": ["v", "v", "-", "v", "v", "v", "v", "v", "v", "v", "v", "v", "v", "v", "v", "-", "v", "v", "v", "v", "v", "v", "v", "-", "v", "v", "v", "v", "v", "v", "v", "v", "v", "v", "v", "v", "v", "v", "-", "v", "v", "v", "v", "v", "v", "v", "v", "v", "-", "v", "v", "v", "v", "v", "v", "v", "v", "v", "v", "v", "-", "v", "v", "v", "v", "v", "v", "v"]
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "fixture": "quoted-padding",
+  "title": "Padded values, inside quotes, in a CSV",
+  "question": "whitespace-only puts its padding in an UNQUOTED csv field, where a csv reader can strip it before comparing. Quoted, no reader can. With no rule on, is padding inside quotes a difference?",
+  "format": "csv",
+  "left": {
+    "columns": [
+      "order_id",
+      "customer"
+    ],
+    "rows": [
+      [
+        "A-1001",
+        "Acme Metals"
+      ],
+      [
+        "A-1002",
+        "Borel Ltd"
+      ]
+    ]
+  },
+  "right": {
+    "columns": [
+      "order_id",
+      "customer"
+    ],
+    "rows": [
+      [
+        "A-1001",
+        "  Acme Metals  "
+      ],
+      [
+        "A-1002",
+        "Borel Ltd"
+      ]
+    ]
+  }
+}

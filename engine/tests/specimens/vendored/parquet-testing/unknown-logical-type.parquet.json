@@ -1,0 +1,29 @@
+{
+  "origin": {
+    "producer": "Apache Arrow C++ (pyarrow)",
+    "version": "parquet-cpp-arrow 20.0.0-SNAPSHOT, in created_by",
+    "made": "Taken unchanged from https://github.com/apache/parquet-testing at 56653c437c8092f704a092d0d1d4e600124cd49f, data/unknown-logical-type.parquet (engine/tests/vendored.py)",
+    "license": "Apache-2.0, as parquet-testing's test files; LICENSE.txt reproduced beside it",
+    "why": "A column with a logical type from a writer newer than any reader, there so that a reader can be seen to read it as its physical type: refused in TabDiff's words, for a well-formed footer polars' reader does not know (ticket 25).",
+    "source": {
+      "repository": "https://github.com/apache/parquet-testing",
+      "commit": "56653c437c8092f704a092d0d1d4e600124cd49f",
+      "path": "data/unknown-logical-type.parquet",
+      "sha256": "7febd4a6163c591dc6e28f408c0882b011b72cfe95c8a0bc57382feefaff4e33"
+    }
+  },
+  "reading": {
+    "comparison": {
+      "error": {
+        "code": "unreadable_file",
+        "message": "unknown-logical-type.parquet could not be read: polars' parquet reader does not accept its footer, where a parquet says what it holds (LogicalType union has no variant set). The footer is well formed, so this is most likely a part of the format newer than that reader, or one the file's writer set down its own way, rather than damage"
+      }
+    },
+    "viewer": {
+      "error": {
+        "code": "unreadable_file",
+        "message": "unknown-logical-type.parquet could not be read: polars' parquet reader does not accept its footer, where a parquet says what it holds (LogicalType union has no variant set). The footer is well formed, so this is most likely a part of the format newer than that reader, or one the file's writer set down its own way, rather than damage"
+      }
+    }
+  }
+}

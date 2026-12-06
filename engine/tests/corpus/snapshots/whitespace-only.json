@@ -1,0 +1,36 @@
+{
+  "fixture": "whitespace-only",
+  "title": "Padding differs, nothing else",
+  "question": "Is padding trimmed before comparing? Our design says no automatic trim.",
+  "format": "csv",
+  "session": "defaults",
+  "keyColumns": [],
+  "rows": [
+    {
+      "status": "changed",
+      "changedColumns": [
+        "customer"
+      ],
+      "left": [
+        "A-1001",
+        "Acme Metals"
+      ],
+      "right": [
+        "A-1001",
+        "  Acme Metals  "
+      ]
+    },
+    {
+      "status": "unchanged",
+      "changedColumns": [],
+      "left": [
+        "A-1002",
+        "Borel Ltd"
+      ],
+      "right": [
+        "A-1002",
+        "Borel Ltd"
+      ]
+    }
+  ]
+}

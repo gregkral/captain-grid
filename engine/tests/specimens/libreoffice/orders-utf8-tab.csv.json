@@ -1,0 +1,44 @@
+{
+  "origin": {
+    "producer": "LibreOffice",
+    "version": "26.8.0.3 (macOS)",
+    "made": "soffice --headless --convert-to 'csv:Text - txt - csv (StarCalc):9,34,76' orders.fods, in a fresh profile with an en-US locale (engine/tests/libreoffice.py)",
+    "license": "MIT, as TabDiff",
+    "why": "LibreOffice's csv export in UTF-8, split by tabs: reads as the workbook it was exported from does, the formula as its value."
+  },
+  "agrees_with": "libreoffice-orders",
+  "agrees_apart_from": ["row with nothing stored"],
+  "written": {
+    "width": 8,
+    "missing": ["vvvvvvvv", "vvvvvvvv", "--------", "vvvvvvvv"]
+  },
+  "reading": {
+    "comparison": {
+      "headers": ["id", "customer", "city", "price", "quantity", "total", "ordered", "note"],
+      "header_row": ["id", "customer", "city", "price", "quantity", "total", "ordered", "note"],
+      "rows": [
+        ["1", "Zoë", "Köln", "10.25", "3", "30.75", "2024-01-15", "first order"],
+        ["2", "Renée", "São Paulo", "1234.5", "2", "2469", "2024-02-29", "boxed, taped; \"fragile\""],
+        [null, null, null, null, null, null, null, null],
+        ["3", "François", "Zürich", "-7", "1", "-7", "1999-12-31", "refund of €7"]
+      ],
+      "sheets": [],
+      "sheet": null,
+      "encoding": "utf-8",
+      "delimiter": "\t"
+    },
+    "viewer": {
+      "schema": [
+        ["id", "Int64"],
+        ["customer", "String"],
+        ["city", "String"],
+        ["price", "Float64"],
+        ["quantity", "Int64"],
+        ["total", "Float64"],
+        ["ordered", "Date"],
+        ["note", "String"]
+      ],
+      "missing": ["vvvvvvvv", "vvvvvvvv", "--------", "vvvvvvvv"]
+    }
+  }
+}

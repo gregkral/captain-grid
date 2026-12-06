@@ -1,0 +1,42 @@
+{
+  "origin": {
+    "producer": "Microsoft Excel for Windows",
+    "version": "AppVersion 16.0300 (Excel 2016 or later)",
+    "made": "Taken unchanged from https://github.com/tafia/calamine at 0af05f4f6030351e3b8a999ea0810c8618368776, tests/merged_range.xlsx (engine/tests/vendored.py)",
+    "license": "MIT, as calamine's test files; LICENSE-MIT.md reproduced beside it",
+    "why": "A two-row header of merged cells over a table with a merged column: a merge's value is in its top-left cell and the cells it covers are stored empty, so read missing.",
+    "source": {
+      "repository": "https://github.com/tafia/calamine",
+      "commit": "0af05f4f6030351e3b8a999ea0810c8618368776",
+      "path": "tests/merged_range.xlsx",
+      "sha256": "13553289594edda304fdd66e0176e8cb5dce365eff8f589b6d1290090f1bc575"
+    }
+  },
+  "reading": {
+    "comparison": {
+      "headers": ["A1", "B1", "C1", "column_4", "E1", "F1", "G1", "H1"],
+      "header_row": ["A1", "B1", "C1", "", "E1", "F1", "G1", "H1"],
+      "rows": [
+        ["A3", "B3", "C3", null, "E3", "F3", "G3", "H3"],
+        ["A4", "B4", "C4", null, "E4", "F4", "G4", "H4"]
+      ],
+      "sheets": ["Sheet1", "Sheet2"],
+      "sheet": "Sheet1",
+      "encoding": null,
+      "delimiter": null
+    },
+    "viewer": {
+      "schema": [
+        ["A1", "String"],
+        ["B1", "String"],
+        ["C1", "String"],
+        ["column_4", "String"],
+        ["E1", "String"],
+        ["F1", "String"],
+        ["G1", "String"],
+        ["H1", "String"]
+      ],
+      "missing": ["vvv-vvvv", "vvv-vvvv"]
+    }
+  }
+}

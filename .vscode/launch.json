@@ -1,0 +1,46 @@
+{
+  // The engine as a CLI, under the debugger. Everything the tool takes is an
+  // entry in "args" below: edit them and press F5, or use the prompting
+  // configuration to type them once per run.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      // Every parameter captain_grid_engine.cli takes, spelled out. Edit the two
+      // paths, then comment out whatever you do not want this run.
+      "name": "Captain Grid CLI",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "captain_grid_engine.cli",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "cwd": "${workspaceFolder}",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "env": { "PYTHONPATH": "${workspaceFolder}/engine" },
+      "args": [
+        // the two files: left is the one the display is spined on (ADR-0007)
+        "tmp/a.xlsx",
+        "tmp/b.xlsx",
+        // key columns, repeatable; omit entirely to let the engine propose one
+        // "--key", "id",
+        // "--key", "date",
+        // no key at all: skip the proposal and align by sequence
+        // "--no-key",
+        // columns whose differences are unimportant, repeatable
+        // "--ignore", "updated_at",
+        // numeric tolerance; omit for the default, 0 for exact equality
+        // "--epsilon", "0.0",
+        // unimportance rules, comma-separated, or "none" to compare literally
+        // "--rules", "none",
+        // whose order the rows follow: "left" or "key"
+        "--spine", "left",
+        // the window: how many aligned rows to print, and where it starts
+        "--rows", "40",
+        "--start", "0",
+        // unchanged rows kept either side of a difference
+        "--context", "3"
+        // show every row rather than differences and their context
+        // , "--whole-file"
+      ]
+    },
+  ]
+}

@@ -1,0 +1,23 @@
+node_modules/
+dist/
+out/
+*.vsix
+.vscode-test/
+.DS_Store
+*.zip
+
+# python
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+
+tmp/
+
+# the developer's own, not committed
+.scratch/
+TODO
+.claude/settings.local.json
+.claude/worktrees/
+impeccable*
+.impeccable*

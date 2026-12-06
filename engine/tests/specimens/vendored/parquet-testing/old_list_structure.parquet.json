@@ -1,0 +1,35 @@
+{
+  "origin": {
+    "producer": "parquet-java",
+    "version": "parquet-mr 1.14.3, in created_by, through parquet-avro",
+    "made": "Taken unchanged from https://github.com/apache/parquet-testing at 56653c437c8092f704a092d0d1d4e600124cd49f, data/old_list_structure.parquet (engine/tests/vendored.py)",
+    "license": "Apache-2.0, as parquet-testing's test files; LICENSE.txt reproduced beside it",
+    "why": "A list of lists in the legacy two-level layout parquet-avro writes by default, with no element group between a list and its values. Refused by name, since polars reads it as two empty lists (ticket 24).",
+    "source": {
+      "repository": "https://github.com/apache/parquet-testing",
+      "commit": "56653c437c8092f704a092d0d1d4e600124cd49f",
+      "path": "data/old_list_structure.parquet",
+      "sha256": "065b336c65885ab9dfd97cf85ce39a45488ed12d0183917db0a11621b0711e3b"
+    }
+  },
+  "expects": {
+    "said_by": "old_list_structure.md",
+    "headers": ["a"],
+    "rows": ["[[1,2],[3,4]]"],
+    "apart_from": "polars reads a list in this legacy layout with its values lost, so the file is refused by name rather than misread"
+  },
+  "reading": {
+    "comparison": {
+      "error": {
+        "code": "unreadable_file",
+        "message": "old_list_structure.parquet could not be read: its column a stores a list in one of parquet's legacy layouts, which polars reads with its values lost"
+      }
+    },
+    "viewer": {
+      "error": {
+        "code": "unreadable_file",
+        "message": "old_list_structure.parquet could not be read: its column a stores a list in one of parquet's legacy layouts, which polars reads with its values lost"
+      }
+    }
+  }
+}

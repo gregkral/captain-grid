@@ -1,0 +1,32 @@
+{
+  "origin": {
+    "producer": "Presto",
+    "version": "parquet-mr 1.12.2, in created_by; Presto before 0.274, by parquet-testing's README",
+    "made": "Taken unchanged from https://github.com/apache/parquet-testing at 56653c437c8092f704a092d0d1d4e600124cd49f, data/incorrect_map_schema.parquet (engine/tests/vendored.py)",
+    "license": "Apache-2.0, as parquet-testing's test files; LICENSE.txt reproduced beside it",
+    "why": "A map whose keys are optional where the format says required, as Presto and Trino wrote them: pyarrow refuses it; it reads.",
+    "source": {
+      "repository": "https://github.com/apache/parquet-testing",
+      "commit": "56653c437c8092f704a092d0d1d4e600124cd49f",
+      "path": "data/incorrect_map_schema.parquet",
+      "sha256": "5591dde252b46bc238a88e9c02e35780c5eb086e2677df105aaa91ff1fde8fba"
+    }
+  },
+  "reading": {
+    "comparison": {
+      "headers": ["my_map"],
+      "header_row": ["my_map"],
+      "rows": ["[{\"key\":\"parent\",\"value\":\"another\"},{\"key\":\"name\",\"value\":\"report\"}]"],
+      "sheets": [],
+      "sheet": null,
+      "encoding": null,
+      "delimiter": null
+    },
+    "viewer": {
+      "schema": [
+        ["my_map", "List(Struct({'key': String, 'value': String}))"]
+      ],
+      "missing": ["v"]
+    }
+  }
+}

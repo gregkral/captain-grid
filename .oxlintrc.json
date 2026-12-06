@@ -1,0 +1,54 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  // Every plugin oxlint ships that applies to this codebase, at the three
+  // categories that claim to find something wrong rather than something
+  // unfashionable. `pedantic` and `style` are left off: they want this repo's
+  // prose comments off the ends of lines and src/view/main.ts cut into
+  // three-hundred-line pieces, which is an argument about house style and not
+  // one oxlint gets to have.
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "perf": "error"
+  },
+  "plugins": ["unicorn", "typescript", "oxc", "import", "promise", "node"],
+  "ignorePatterns": [
+    "dist/**",
+    // One double-clickable file with no build step. It is a design artefact,
+    // not source, and it is read by opening it.
+    "src/core/prototypes/**",
+    // The UI suite is run by hand, and make check holds nothing of it (ADR-0050).
+    "e2e/**"
+  ],
+  // What is switched off, and why. Each of these fires on code that is right,
+  // and every one of them was read at each site it fires before it was turned
+  // off here. Nothing is switched off because it was tiresome to fix.
+  "rules": {
+    // `for (const x of [...set])` iterates a copy because the body closes,
+    // disposes or fires the thing it is iterating, and mutates the set doing
+    // it. The copy is the point; without it the loop skips entries.
+    "unicorn/no-useless-spread": "off",
+    // `postMessage` on a VS Code webview — and on the host object the view
+    // gets back from `acquireVsCodeApi()` — takes one argument. There is no
+    // target origin to pass.
+    "unicorn/require-post-message-target-origin": "off",
+    // The arrays are built by the expression being sorted or reversed, so
+    // there is no original for the mutation to reach.
+    "unicorn/no-array-sort": "off",
+    "unicorn/no-array-reverse": "off",
+    // A test helper belongs beside the test that reads it, whether or not it
+    // closes over anything.
+    "unicorn/consistent-function-scoping": "off",
+    // The spread copies an object that was just parsed, which is the cheapest
+    // way to write it and not the accumulation the rule is looking for.
+    "oxc/no-map-spread": "off",
+    // A name reused in a narrower scope, for the same thing, is how the tests
+    // read. Shadowing is the intent, not an accident.
+    "no-shadow": "off",
+    // The loops that await are sequences: each step needs the one before it.
+    // Running them together would be a different program.
+    "no-await-in-loop": "off",
+    // A `then` whose branches are the arms of a choice has nothing to return.
+    "promise/always-return": "off"
+  }
+}

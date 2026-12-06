@@ -1,0 +1,38 @@
+{
+  "origin": {
+    "producer": "Microsoft Excel for Windows",
+    "version": "AppVersion 16.0300 (Excel 2016 or later), its sheets headed in Russian",
+    "made": "Taken unchanged from https://github.com/tafia/calamine at 0af05f4f6030351e3b8a999ea0810c8618368776, tests/any_sheets.xlsx (engine/tests/vendored.py)",
+    "license": "MIT, as calamine's test files; LICENSE-MIT.md reproduced beside it",
+    "why": "A visible, a hidden and a very hidden sheet and a chart sheet, the visible one's fourth row never written: the twin of any_sheets.xlsb.",
+    "source": {
+      "repository": "https://github.com/tafia/calamine",
+      "commit": "0af05f4f6030351e3b8a999ea0810c8618368776",
+      "path": "tests/any_sheets.xlsx",
+      "sha256": "fba48e0141f847d80738a4417f0a336cba92e4ac692d8dd7516eac41e32c9e4f"
+    }
+  },
+  "agrees_with": "any-sheets",
+  "reading": {
+    "comparison": {
+      "headers": ["1", "2"],
+      "header_row": ["1", "2"],
+      "rows": [
+        ["3", "4"],
+        ["5", "6"],
+        ["This workbook contains 4 sheets: Visible, Hidden, VeryHidden and Chart", null]
+      ],
+      "sheets": ["Visible", "Hidden", "VeryHidden", "Chart"],
+      "sheet": "Visible",
+      "encoding": null,
+      "delimiter": null
+    },
+    "viewer": {
+      "schema": [
+        ["1", "String"],
+        ["2", "Int64"]
+      ],
+      "missing": ["vv", "vv", "v-"]
+    }
+  }
+}

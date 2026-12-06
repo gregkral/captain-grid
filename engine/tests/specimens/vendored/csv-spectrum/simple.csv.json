@@ -1,0 +1,44 @@
+{
+  "origin": {
+    "producer": "csv-spectrum",
+    "version": "2.0.0, its package's version at the commit",
+    "made": "Taken unchanged from https://github.com/max-mapper/csv-spectrum at d30e80f8b99d2eecb3778f1d7b9ed1cb425502ec, csvs/simple.csv (engine/tests/vendored.py)",
+    "license": "BSD-2-Clause, as csv-spectrum's test files; LICENSE reproduced beside it",
+    "why": "Three columns, one row, LF: the case every other starts from.",
+    "source": {
+      "repository": "https://github.com/max-mapper/csv-spectrum",
+      "commit": "d30e80f8b99d2eecb3778f1d7b9ed1cb425502ec",
+      "path": "csvs/simple.csv",
+      "sha256": "9284ed4fd7fe1346904656f329db6cc49c0e7ae5b8279bff37f96bc6eb59baad"
+    }
+  },
+  "agrees_with": "simple",
+  "expects": {
+    "said_by": "csv-spectrum's json/simple.json",
+    "headers": ["a", "b", "c"],
+    "rows": [
+      ["1", "2", "3"]
+    ]
+  },
+  "reading": {
+    "comparison": {
+      "headers": ["a", "b", "c"],
+      "header_row": ["a", "b", "c"],
+      "rows": [
+        ["1", "2", "3"]
+      ],
+      "sheets": [],
+      "sheet": null,
+      "encoding": "utf-8",
+      "delimiter": ","
+    },
+    "viewer": {
+      "schema": [
+        ["a", "Int64"],
+        ["b", "Int64"],
+        ["c", "Int64"]
+      ],
+      "missing": ["vvv"]
+    }
+  }
+}

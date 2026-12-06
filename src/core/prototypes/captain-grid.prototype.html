@@ -1,0 +1,3566 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Captain Grid - prototype</title>
+<style>
+  :root {
+    --accent: #2563eb;
+    --ink: #1f2328;
+    --muted: #656d76;
+    --line: #d8dee4;
+    --paper: #ffffff;
+    --ground: #f6f8fa;
+    --added: #e3f4e6;
+    --added-ink: #1a7f37;
+    --removed: #fbe9e7;
+    --removed-ink: #b3261e;
+    --changed: #fdf3d8;
+    --changed-ink: #8a6100;
+    --phantom: #eef1f4;
+    --cell-diff: #fde8e8;
+    --cell-diff-hot: #f6b7b7;
+    --minor: #c79a3a;
+    --minor-bg: #fdf3dd;
+    --diff-ink: #c0392b;
+    --orphan: #f2e9fb;
+    --orphan-ink: #7a49b8;
+    /* Staged but not applied. Deliberately not --minor, which already means
+       "an unimportant difference" on a cell: a pending change is not a small
+       difference, it is a change that has not happened yet, and two states
+       sharing a colour is two states nobody can tell apart. */
+    --pending: #b45309;
+    --pending-bg: #fff4e5;
+    --pending-line: #edbb7f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 40px 32px 80px;
+    font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: var(--ink);
+    background: var(--ground);
+  }
+  main { max-width: 1180px; margin: 0 auto; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -0.01em; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); margin: 0 0 14px; }
+  p { margin: 0 0 12px; }
+  .lede { color: var(--muted); max-width: 78ch; }
+  .banner {
+    background: #fff8e1; border: 1px solid #f0d68a; border-radius: 8px;
+    padding: 10px 14px; font-size: 13px; color: #6b5300; margin: 18px 0 28px;
+  }
+  section { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 22px 24px; margin-bottom: 22px; }
+  button {
+    font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 6px;
+    border: 1px solid var(--line); background: var(--paper); color: var(--ink); cursor: pointer;
+  }
+  button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  button:disabled { opacity: 0.45; cursor: default; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .controls { display: flex; flex-wrap: wrap; gap: 22px; align-items: center; font-size: 13px; }
+  .controls label { display: flex; gap: 7px; align-items: center; color: var(--muted); }
+  select, input[type=number] { font: inherit; font-size: 13px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--paper); }
+  /* The staged profile's own strip: what is waiting, and the one press that
+     puts it in force. Above the controls rather than beside them, because it
+     is about all of them at once - and first in the section's tab order, since
+     ADR-0013 asks for the apply affordance to be reachable from the keyboard.
+
+     There is one of it for the whole comparison. ADR-0009's width argument is
+     about the column header, and this is not a header control. */
+  .stagebar {
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+    font-size: 13px; margin-bottom: 16px; padding: 10px 12px;
+    border: 1px solid var(--line); border-radius: 8px; background: var(--ground);
+  }
+  .stagebar.dirty { border-color: var(--pending-line); background: var(--pending-bg); }
+  .stagebar .applybtn { font-weight: 600; border-color: var(--accent); color: var(--accent); }
+  .stagebar.dirty .applybtn { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .stagebar.dirty .applybtn:hover:not(:disabled) { color: #fff; }
+  .stagebar .pendingcount { color: var(--pending); font-weight: 600; }
+  .stagebar .clean { color: var(--muted); }
+  .stagebar .applied { color: var(--muted); margin-left: auto; }
+  .stagebar .applied b { color: var(--ink); font-weight: 600; }
+  .stagebar .key { font-size: 11px; color: var(--muted); }
+  /* What is waiting, spelled out. A count alone says that the view is stale
+     and not what would change about it, and the user is about to pay seconds
+     for the answer. */
+  .pendinglist { font-size: 12px; color: var(--pending); margin: -8px 0 16px; padding-left: 18px; }
+  .pendinglist li { margin-bottom: 2px; }
+  /* The stale view says so where the view is, not only where the controls are:
+     the whole risk ADR-0013 takes is a user reading a grid that no longer
+     reflects what they have set. At rest, with no hover. */
+  .stalebanner {
+    display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+    background: var(--pending-bg); border: 1px solid var(--pending-line);
+    border-left: 4px solid var(--pending); border-radius: 8px;
+    padding: 9px 13px; font-size: 13px; color: var(--pending); margin-bottom: 16px;
+  }
+  /* `display: flex` beats the hidden attribute's UA rule, so an empty strip
+     would otherwise sit there saying nothing whenever nothing is staged. */
+  .stalebanner[hidden], .pendinglist[hidden] { display: none; }
+  .stalebanner b { color: #7c3b06; }
+  .stalebanner .spacer { flex: 1; }
+  .stats { display: flex; flex-wrap: wrap; gap: 26px; margin-bottom: 18px; }
+  .stat .n { font-size: 22px; font-weight: 600; }
+  .stat .k { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  .lastaction { font-size: 13px; color: var(--muted); margin-bottom: 16px; }
+  .lastaction b { color: var(--ink); font-weight: 600; }
+  .grids { display: grid; grid-template-columns: 1fr 26px 1fr; align-items: start; }
+  /* A grid item's min-width is auto, so without this the panes grow to fit
+     a 24-column table instead of scrolling it, and nothing ever scrolls. */
+  .grids > * { min-width: 0; }
+  /* Each side is a scroller in BOTH directions, and the two are kept in step.
+     It has to be one box doing both, because the sticky header and the frozen
+     columns each stick to their own scroll container - split the two axes
+     across two boxes and whichever one lost the container stops sticking. */
+  .pane .scroll {
+    position: relative; overflow: auto; max-height: 68vh;
+    border: 1px solid var(--line); border-radius: 7px; background: var(--paper);
+  }
+  /* The marker strip rides along vertically but has nothing to scroll sideways. */
+  .gutter .scroll { overflow: hidden; max-height: 68vh; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; table-layout: fixed; }
+  th { text-align: left; font-weight: 600; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; padding: 6px 8px; border-bottom: 1px solid var(--line); height: 28px; }
+  td { padding: 5px 8px; border-bottom: 1px solid #eef1f4; height: 29px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .side-title { font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; height: 20px; }
+  /* The rule: an unchanged cell stays plain even when its row has
+     a difference in it. Only the cells that actually differ are painted, so a
+     wide file with one bad column reads as one column of marks, not a wall. */
+  td.diffcell { background: var(--cell-diff); color: var(--diff-ink); }
+  td.diffcell .charhi { background: var(--cell-diff-hot); border-radius: 2px; }
+  /* An unimportant difference being ignored: not shouted, not hidden either.
+     Something is there, and the user can go and look. */
+  td.minorcell { background: transparent; box-shadow: inset 0 -2px 0 var(--minor); }
+  /* The same cell once the user has asked to see everything: reported as a
+     difference, but still visibly a smaller claim than a real edit. */
+  td.diffcell.minor { background: var(--minor-bg); }
+  td.diffcell.minor .charhi { background: var(--minor); }
+  td.rownum i.minor { background: var(--minor); border-radius: 50%; }
+  /* An orphan row is the exception: the whole row IS the difference. */
+  tr.orphan td { background: var(--orphan); color: var(--diff-ink); }
+  /* Nothing on this side to show - a hatched void, never a placeholder value. */
+  td.void { background: repeating-linear-gradient(135deg, #f2f4f6 0 5px, #e7ebee 5px 10px); }
+  /* A column only one file has: its header and its cells are a difference too. */
+  th.onesided { background: var(--cell-diff); color: var(--diff-ink); }
+  td.onesided { background: var(--cell-diff); color: var(--diff-ink); }
+  /* A small square in the margin beside the row number. Shape plus
+     colour, so the marks survive a colourblind reader and a greyscale print. */
+  td.rownum i { display: inline-block; width: 7px; height: 7px; margin-right: 7px; vertical-align: middle; background: transparent; }
+  td.rownum i.changed { background: var(--diff-ink); }
+  td.rownum i.orphan { background: var(--orphan-ink); border-radius: 50%; }
+  /* Sticky, because the header is now the ONLY place a column's role is
+     stated: the cells of an ignored column carry no mark at all, so scrolling
+     the header away would leave the user looking at an unhighlighted
+     difference with nothing on screen to explain it. */
+  th { height: 58px; vertical-align: top; position: sticky; top: 0; z-index: 20; background: var(--paper); }
+  /* Data Wrangler's move: the control for a column lives on the column. The
+     popover hangs off the header cell rather than opening a modal, so the data
+     it is about stays on screen while you set it. */
+  .filterpop {
+    position: absolute; top: 100%; left: 0; z-index: 30; width: 210px;
+    background: var(--paper); border: 1px solid var(--line); border-radius: 7px;
+    box-shadow: 0 8px 24px rgba(15, 23, 32, 0.16); padding: 10px;
+    text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 12px; color: var(--ink);
+  }
+  .filterpop select, .filterpop input { width: 100%; font-size: 12px; margin-bottom: 6px; }
+  .filterpop .two { display: flex; gap: 6px; }
+  .filterpop .chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 8px; }
+  .filterpop .chips button {
+    font: inherit; font-size: 10px; padding: 1px 5px; border-radius: 9px;
+    border: 1px solid var(--line); background: var(--ground); color: var(--muted); cursor: pointer;
+  }
+  .filterpop .chips button:hover { border-color: var(--accent); color: var(--accent); }
+  .filterpop .act { display: flex; gap: 6px; }
+  .filterpop .act button { flex: 1; font-size: 11px; padding: 3px 6px; }
+  .filterpop .act button.go { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .filterpop .hint { color: var(--muted); font-size: 10.5px; line-height: 1.4; margin-top: 8px; }
+  th .filter { color: #c2c8ce; }
+  th .filter.on { border-color: var(--accent); color: var(--accent); }
+  .hidden-note { color: var(--muted); font-size: 12px; margin-bottom: 10px; }
+  .hidden-note b { color: var(--ink); }
+  #statuses { align-items: center; gap: 6px; margin-bottom: 12px; }
+  #statuses button { font-size: 11px; padding: 3px 9px; }
+  #statuses button.off { opacity: 0.4; text-decoration: line-through; }
+  th .colname { display: block; padding-bottom: 3px; }
+  th .colname { display: flex; align-items: center; gap: 5px; }
+  th .colname span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Second line: the role toggles on the left (what this column IS), the view
+     controls on the right (what I am doing to the view). Two groups, not four
+     loose glyphs - four undifferentiated icons in a row read as one control. */
+  th .headicons { display: flex; align-items: center; gap: 5px; margin-top: 3px; }
+  th .headicons .grow { flex: 1; }
+  /* Idle view controls fade out of the resting header and come back on hover
+     or keyboard focus. They keep their space, so nothing jumps. */
+  th .viewctl { opacity: 0; transition: opacity 0.08s; }
+  th:hover .viewctl, th .viewctl:focus { opacity: 1; }
+  /* One press per role, so the current role is readable without opening
+     anything - a picklist hides two thirds of the answer until you click it. */
+  th .roles { display: inline-flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+  /* Small enough that the longest candidate wording still fits a narrow
+     column - the point of the switcher is to read the words, not ellipses. */
+  th .roles button {
+    font: inherit; font-size: 9px; text-transform: none; letter-spacing: 0; font-weight: 400;
+    padding: 1px 3px; border: 0; border-right: 1px solid var(--line); border-radius: 0;
+    background: var(--paper); color: var(--muted); cursor: pointer; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 3px;
+  }
+  th .roles button.iconly { padding: 2px 6px; }
+  th .roles button svg { display: block; }
+  th .roles button:last-child { border-right: 0; }
+  th .roles button:hover { background: var(--ground); }
+  th .roles button.on { background: var(--accent); color: #fff; font-weight: 600; }
+  th.role-ignored .roles button.on { background: var(--muted); }
+  th .filter, th .sort, th .pinbtn {
+    font: inherit; font-size: 10px; text-transform: none; letter-spacing: 0; font-weight: 600;
+    padding: 1px 4px; min-width: 22px; border: 1px solid var(--line); border-radius: 4px;
+    background: var(--paper); color: #c2c8ce; cursor: pointer;
+  }
+  th .filter:hover, th .sort:hover, th .pinbtn:hover { color: var(--muted); background: var(--ground); }
+  th .sort.on { border-color: var(--accent); color: var(--accent); background: var(--paper); }
+  /* No "K " prefix on the name. The lit key toggle sits directly beneath it
+     saying the same thing, and unlike the toggle the prefix costs two
+     characters of the name's width - which is the one thing in this header
+     worth protecting. The strikethrough below stays, because a text decoration
+     costs no width at all: free redundancy is worth keeping, paid redundancy
+     is not. */
+  th.role-ignored .colname span { text-decoration: line-through; opacity: 0.55; }
+  /* A column staged as a key has to look different from a column that is one
+     (ADR-0013). An edge rather than a glyph: the header has no width to spare,
+     which is the whole of ADR-0009, and an edge costs none. Drawn at rest. */
+  th.staged { background: var(--pending-bg); box-shadow: inset 3px 0 0 var(--pending); }
+  th.staged .colname span { color: var(--pending); }
+  /* A key nobody chose. Dotted, because the engine picked it and a proposal
+     the user cannot tell from their own decision is a mis-proposal they will
+     read as their own mistake (ADR-0013). */
+  th.proposed .roles button.on { background: var(--paper); color: var(--accent); border: 1px dashed var(--accent); }
+  th.proposed .colname span { border-bottom: 1px dashed var(--accent); }
+  th.rownum, td.rownum {
+    width: 46px; text-align: right; color: #b3b9bf; font-size: 11px; font-weight: 400; padding-right: 10px;
+    /* The row number is frozen unconditionally: once the grid scrolls sideways
+       it is the only thing left tying a cell back to a row in the file. */
+    position: sticky; left: 0; z-index: 12; background: var(--paper);
+  }
+  th.rownum { z-index: 26; }
+  /* A frozen column keeps its place in the table's own order and simply stops
+     scrolling away. The offsets are measured after layout, so all this declares
+     is the behaviour - freezeColumns() supplies the left. */
+  th.pin, td.pin { position: sticky; z-index: 12; background: var(--paper); }
+  th.pin { z-index: 26; }
+  /* Sticky cells sit over the scrolling ones, so every painted state has to be
+     restated here - an unpainted sticky cell would show the data underneath. */
+  td.pin.diffcell { background: var(--cell-diff); }
+  td.pin.diffcell.minor { background: var(--minor-bg); }
+  td.pin.onesided, th.pin.onesided { background: var(--cell-diff); }
+  /* The minor underline draws on a transparent cell, which is fine until the
+     cell is frozen and the scrolling data slides under it. */
+  td.pin.minorcell { background: var(--paper); }
+  tr.orphan td.pin { background: var(--orphan); }
+  /* Freezing gave the row number a background, which then covered the hatch on
+     a row that is not there. The void has to stay a void in the frozen part. */
+  td.rownum.void, td.pin.void { background: repeating-linear-gradient(135deg, #f2f4f6 0 5px, #e7ebee 5px 10px); }
+  /* The freeze line itself: the edge where frozen stops and scrolling starts.
+     Without it a frozen column reads as a column that happens to be first. */
+  th.pinlast, td.pinlast { border-right: 1px solid var(--line); box-shadow: 7px 0 9px -7px rgba(15, 23, 32, 0.3); }
+  th .pinbtn.on { border-color: var(--accent); color: var(--accent); background: var(--paper); }
+  /* The difference cursor: its answer to width is that you never go and find
+     the off-screen difference, it comes to you. */
+  .navbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 12px; margin-bottom: 10px; }
+  .navbar .pos { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .navbar .pos b { color: var(--ink); }
+  .navbar .frozen { margin-left: auto; color: var(--muted); }
+  td.cursor { outline: 2px solid var(--accent); outline-offset: -2px; z-index: 13; }
+  .gutter { text-align: center; }
+  /* Direct children only - the scroller and the spacer title are divs in here
+     too, and a blanket rule would squash both to one row's height. */
+  .gutter .scroll > div { height: 30px; line-height: 30px; font-size: 13px; font-weight: 700; color: var(--muted); }
+  /* Clears the sticky header, plus the pane's top border, so mark and row line up. */
+  .gutter .scroll > div.head { height: 59px; }
+  .gutter .side-title { visibility: hidden; }
+  .gutter .scroll > div.added { color: var(--added-ink); }
+  .gutter .scroll > div.removed { color: var(--removed-ink); }
+  .gutter .scroll > div.changed { color: var(--changed-ink); }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; border-bottom: 1px solid var(--line); padding-bottom: 14px; }
+  .tabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .steps { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; margin-top: 16px; }
+  .step { display: flex; gap: 10px; align-items: center; }
+  .step .num { width: 18px; color: var(--muted); font-size: 12px; }
+  .step.done .num { color: var(--added-ink); }
+  .watch { background: var(--ground); border-radius: 7px; padding: 11px 14px; font-size: 13px; color: var(--muted); max-width: 78ch; }
+  .watch b { color: var(--ink); }
+  .why { background: var(--ground); border-radius: 7px; padding: 12px 16px; font-size: 13px; color: var(--muted); margin-bottom: 18px; max-width: 92ch; }
+  .why b { color: var(--ink); }
+  /* -- the header variants ------------------------------------------------ */
+  /* Only what is in force is drawn, so this is usually empty and costs nothing. */
+  th .chips { display: inline-flex; align-items: center; gap: 3px; }
+  th .chips button { min-width: 0; padding: 1px 3px; }
+  th .chips .chip { font: inherit; border: 1px solid var(--accent); border-radius: 4px;
+    background: var(--paper); color: var(--accent); cursor: pointer; padding: 1px 3px; display: inline-flex; }
+  th .chips .chip svg { display: block; }
+  /* One affordance for everything that is merely possible. */
+  th .more {
+    font: inherit; font-size: 13px; line-height: 1; letter-spacing: 0; text-transform: none;
+    padding: 0 4px; border: 1px solid transparent; border-radius: 4px;
+    background: none; color: var(--muted); cursor: pointer;
+  }
+  th .more:hover, th .more.on { border-color: var(--line); background: var(--ground); color: var(--ink); }
+  /* Out of the flow: an idle affordance must not take width off the column
+     name, which is the one thing in the header that is actually data. */
+  th.narrow { position: relative; }
+  th.narrow .more { position: absolute; top: 4px; right: 3px; background: var(--paper); }
+  th.narrow.selected .more { background: #eaf1fe; }
+  /* A column name is an identifier, usually already lower case in the file.
+     Upper-casing it costs about a fifth of its width and throws away the word
+     shape the eye actually reads - affordable at four columns, not at forty. */
+  th.narrow .colname span, th.tworow .colname span { text-transform: none; letter-spacing: 0; font-size: 12px; }
+  /* Two lines, always: the name owns the first, and the second is the control
+     strip - two role toggles, whatever is in force, and one press for the rest.
+     Nothing in it is hidden on hover, because everything in it is either a
+     decision the user makes constantly or a fact about the column. */
+  th.tworow { height: 52px; position: relative; }
+  th.tworow .headicons { gap: 4px; }
+  th.tworow .more { padding: 0 3px; }
+  /* One line is all a name and its live state need. The two-line header exists
+     to hold controls that these variants do not draw, so it goes with them -
+     and the rows it gives back are worth as much as the columns. */
+  th.narrow { height: 30px; padding-top: 5px; padding-bottom: 5px; }
+  th.clickable { cursor: pointer; }
+  th.clickable:hover { background: var(--ground); }
+  th.selected { background: #eaf1fe; box-shadow: inset 0 -2px 0 var(--accent); }
+  .colmenu { width: 250px; }
+  .colmenu .menutitle { font-weight: 600; margin-bottom: 8px; }
+  .colmenu .menurow { display: flex; gap: 6px; margin-bottom: 6px; align-items: center; }
+  .colmenu .menurow.wide button { flex: 1; justify-content: center; }
+  .colmenu .menurow button {
+    font: inherit; font-size: 11px; padding: 3px 6px; border: 1px solid var(--line); border-radius: 4px;
+    background: var(--paper); color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+  }
+  .colmenu .menurow button.on { border-color: var(--accent); color: var(--accent); }
+  .colmenu .roles button { font-size: 11px; padding: 3px 7px; }
+  /* One control surface for the whole grid, not one per column. */
+  .colbar {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;
+    padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--ground); font-size: 12px;
+  }
+  /* An author display:flex beats the UA's [hidden] rule, so say it here. */
+  .colbar[hidden] { display: none; }
+  .colbar .empty { color: var(--muted); }
+  .colbar button {
+    font: inherit; font-size: 11px; padding: 3px 7px; border: 1px solid var(--line); border-radius: 4px;
+    background: var(--paper); color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+  }
+  .colbar button.on { border-color: var(--accent); color: var(--accent); }
+  .colbar .closebtn { margin-left: auto; }
+  .colbar .roles { display: inline-flex; }
+  /* The switcher floats, because what is being compared is the header itself -
+     it has to be swappable while you are looking at the grid. */
+  .variantbar {
+    position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 50;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    /* Two questions live down here now, so it wraps rather than growing past
+       the window - and a pill that has wrapped to two lines is a lozenge, so
+       the radius comes down with it. */
+    flex-direction: column; max-width: min(1180px, calc(100vw - 40px));
+    padding: 8px 14px; font-size: 12px;
+    background: var(--paper); border: 1px solid var(--line); border-radius: 14px;
+    box-shadow: 0 10px 30px rgba(15, 23, 32, 0.18);
+  }
+  /* One row per question on trial, so a wrap never splits one of them across
+     two lines with its label stranded. */
+  .vgroup { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
+  .variantbar span { color: var(--muted); }
+  .variantbar .floor { font-variant-numeric: tabular-nums; }
+  .variantbar button {
+    font: inherit; font-size: 11px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px;
+    background: var(--paper); color: var(--ink); cursor: pointer;
+  }
+  .variantbar button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  main { padding-bottom: 130px; }
+  .why ul { margin: 8px 0 0; padding-left: 20px; }
+  .why li { margin-bottom: 3px; }
+  .why .ceiling { display: block; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+</style>
+</head>
+<body>
+<main>
+
+  <h1>Captain Grid - the prototype</h1>
+  <p class="lede">
+    ADR-0001 says Captain Grid matches rows two ways: a <b>key-column join</b> when the user names key
+    columns, and a <b>sequence alignment</b> over row content when they don't. That reads fine on
+    paper. This page lets you change the right-hand file - reorder it, insert into it, repeat a key,
+    edit a cell - and watch the aligned side-by-side view that the webview would render fall straight
+    out of it, phantom rows and all.
+  </p>
+  <p class="lede">
+    <b>The question this prototype exists to answer:</b> does the hybrid produce an alignment a human
+    would call obvious, on the awkward cases? Namely: a reordered file with no key, an insert and an
+    edit landing together, a key value that repeats, and an unrelated delete and add in the same spot.
+  </p>
+  <p class="lede">
+    <b>And a second question, added later:</b> the column header now carries its role as three buttons
+    rather than a picklist, plus a sort button that cycles off - ascending - descending - off and
+    numbers itself when more than one column is sorted. Sorting is a <b>view</b> over the finished
+    alignment: it reorders paired rows and never changes which row paired with which, so clearing it
+    returns the left file's own order untouched (ADR-0007). Does that hold up when an orphan row and a
+    changed cell are both in the sort column?
+  </p>
+  <p class="lede">
+    <b>And the width question, folded in from the wide-columns prototype:</b> a real export is
+    twenty-odd columns, and no header design survives that on its own. So the grid now scrolls
+    sideways rather than squeezing, and there are two ways to cope with the width. <b>Freeze a
+    column</b> from its header and it stops scrolling away, so the order id stays on screen while you
+    read the amounts eighteen columns to its right. Or don't navigate by hand at all: <b>next
+    difference</b> walks every changed cell in reading order and drags the grid onto it, which is
+    the usual diff tool's whole answer to width. And the header itself turned out to be part of the width
+    problem - five controls per column is wider than a lot of real columns are, so the chrome was
+    setting the floor on how narrow a column could be. <b>Settled:</b> the header keeps its two lines and
+    its column name, and the second line carries the two decisions a user actually makes - key and skip -
+    plus one <b>&#8942;</b> for the sort, the filter and the freeze, which at rest have nothing to say.
+    The floating bar at the bottom still switches between the alternatives that lost (or link one with
+    <code>?header=menu</code>), and the readout beside it says what each buys in columns on screen.
+    <b>Freezing is always something the user asks for:</b>
+    nothing is frozen until the pin is clicked, and naming a column as the key does not freeze it -
+    a role is a statement about the comparison, freezing is a statement about the viewport, and one
+    must not quietly perform the other. The question left open is whether the two answers to width
+    are rivals or a pair.
+  </p>
+  <p class="lede">
+    <b>And the question this pass exists to answer:</b> the comparison profile is a <b>form, not a
+    live control</b> (ADR-0013). Setting three key columns one click at a time would pay for three
+    recomputations and show two results nobody asked for, so every change that can move a row -
+    roles, rules, epsilon - is staged and applied on your word. Which leaves the risk that decision
+    takes: the grid can now be stale with respect to the controls, and if you cannot tell, the
+    staging has made things worse rather than better. So: is the pending state unmistakable at rest?
+    Can you tell a key the engine <i>proposed</i> from one you chose? And does the split hold up
+    inside a single column header, where the role toggles are staged and the pin, the funnel and the
+    arrow next to them take effect on the click? The floating bar at the bottom switches between
+    three answers to the first question, or link one with <code>?staged=banner</code>.
+  </p>
+  <div class="banner">
+    Throwaway prototype, and the only one - it merges <code>row-alignment.prototype.html</code> and
+    <code>wide-columns.prototype.html</code>, which are superseded. It is now standalone: the
+    <code>src/core</code> TypeScript it was once a copy of was deleted with the TypeScript engine
+    (issue 14), and the engine of record is <code>engine/captain_grid_engine</code>. Nothing here is
+    shipped - use it to ask how the thing FEELS, and fold what it settles into the engine and the
+    webview. No files are read and nothing is saved.
+  </div>
+
+  <section>
+    <h2>Comparison profile</h2>
+    <div class="stagebar" id="stagebar"></div>
+    <ul class="pendinglist" id="pendinglist" hidden></ul>
+    <div class="controls" id="controls"></div>
+  </section>
+
+  <section>
+    <h2>Change the right-hand file</h2>
+    <div class="row" id="freeplay"></div>
+  </section>
+
+  <section>
+    <h2>Guided walkthroughs</h2>
+    <div class="tabs" id="tabs"></div>
+    <div id="scenario"></div>
+  </section>
+
+  <section>
+    <h2>Aligned result</h2>
+    <div class="stalebanner" id="stalebanner" hidden></div>
+    <div class="lastaction" id="lastaction"></div>
+    <div class="hidden-note" id="hiddennote"></div>
+    <div class="row" id="statuses"></div>
+    <div class="stats" id="stats"></div>
+    <div class="why" id="why"></div>
+    <div class="navbar" id="navbar"></div>
+    <div class="colbar" id="colbar" hidden></div>
+    <div class="grids" id="grids"></div>
+  </section>
+
+</main>
+
+<div class="variantbar" id="variantbar"></div>
+
+<script>
+// ---------------------------------------------------------------------------
+// THE LOGIC UNDER TEST - pure, no DOM.
+//
+// FOLDED DOWN 2026-09-08, and re-pointed 2026-09-12. Every decision this block
+// was built to settle now lives in the Python engine (engine/captain_grid_engine:
+// values.py, columns.py, compare.py, result.py, proposal.py), and the corpus
+// runs against THAT, not against this. The engine is the source of truth.
+//
+// What is below is a copy - once of src/core/*.ts, which issue 14 deleted with
+// the TypeScript engine, and now of nothing that is loadable from here. It is
+// kept because the prototype has to stay a single double-clickable file with no
+// build step, which is the whole point of it. It is an interaction sandbox: use
+// it to ask questions about how the thing FEELS, and fold anything it settles
+// into the engine, where the corpus will hold it. If the two drift, the engine
+// is right by definition.
+// ---------------------------------------------------------------------------
+const RowAlignment = (() => {
+
+  // -- The value layer -----------------------------------------------------
+  // Three tiers, because "same or not" is not enough to build a diff tool on.
+  //
+  //   same    the two cells hold the same VALUE. The text may differ - "007"
+  //           and 7, "1,234.50" and 1234.5, "(5.00)" and -5 are each one value
+  //           written two ways - but there is nothing to report (ADR-0006).
+  //   minor   the values differ, but only in a way the user has declared
+  //           unimportant: padding, capitalisation, empty against missing.
+  //   major   a real edit.
+  //
+  // The middle tier is the point. "Ignore unimportant differences" has to be a
+  // LENS over a finished comparison, not a normalisation applied before it: if
+  // we trim the padding away up front - which is what we used to do - the
+  // evidence is gone, and the user who asks to see everything has nothing left
+  // to be shown. So we always compare literally, then classify, then decide
+  // what to report.
+  const RULES = [
+    { id: "whitespace", label: "Leading and trailing spaces", example: '"  Acme  " and "Acme"' },
+    { id: "blankKinds", label: "Empty against missing",       example: '"" and no cell at all' },
+    { id: "caseOnly",   label: "Capitalisation",              example: '"ACME" and "Acme"' },
+    { id: "dateFormat", label: "Date and time formatting",    example: '2026-08-03 and 2026-08-03T00:00:00' },
+  ];
+  const ruleOn = (p, id) => (p.rules || {})[id] === true;
+  const caseBlind = (p) => ruleOn(p, "caseOnly");
+
+  // 1,234.50 reads as 1234.5 and (5.00) as -5, but $12.50 stays text
+  // (`accounting-numbers`). Grouping and accounting brackets are notation for
+  // a number; a currency symbol is a separate piece of information, and a
+  // column of dollars against a column of bare numbers is a real difference.
+  const NUMERIC = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
+  const GROUPED = /^\d{1,3}(,\d{3})+(\.\d*)?$/;
+  function asNumber(t) {
+    let s = t, sign = 1;
+    const bracketed = /^\((.+)\)$/.exec(s);
+    if (bracketed) { s = bracketed[1].trim(); sign = -1; }
+    if (GROUPED.test(s)) s = s.replace(/,/g, "");
+    return NUMERIC.test(s) ? sign * Number(s) : null;
+  }
+
+  // Only unambiguous stamps. 03/08/2026 is the 3rd of August or the 8th of
+  // March depending on who exported it, and a tool that guesses wrong hides a
+  // real difference - so a locale date stays text until the user tells us the
+  // format (issue 02, finding 7).
+  //
+  // A date that reads the same instant two ways is a RULE, not an identity,
+  // unlike a number. No fixture settles this, so
+  // we make it a default the
+  // user can switch off, and say so.
+  const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?)?$/;
+  function asDate(t) {
+    const m = ISO_DATE.exec(t);
+    return m ? "d:" + m[1] + m[2] + m[3] + (m[4] || "00") + (m[5] || "00") + (m[6] || "00") : null;
+  }
+
+  // Two tools computing the same total can land one unit-in-the-last-place
+  // apart - 19.99 against 19.990000000000002 - and the cells display
+  // identically. We call those equal and report 12.500000001 as a difference
+  // (`float-precision`), which is Excel's rule: a number is what it is to
+  // fifteen significant digits. Below that we are reporting an artifact of
+  // binary floating point, not anything in the user's data.
+  const numToken = (n) => (Number.isFinite(n) ? Number(n.toPrecision(15)) : n);
+
+  /** What a cell holds, read once. `token` is equal exactly when the values are. */
+  function value(v) {
+    if (v === null || v === undefined) return { kind: "blank", token: "~missing", blank: "missing" };
+    if (typeof v === "number") {
+      return Number.isNaN(v) ? { kind: "blank", token: "~nan", blank: "nan" } : { kind: "number", token: "n:" + numToken(v), n: v };
+    }
+    if (typeof v === "boolean") return { kind: "boolean", token: "b:" + v };
+    const raw = String(v), t = raw.trim();
+    if (t === "") return { kind: "blank", token: "~empty", blank: "empty" };
+    const n = asNumber(t);
+    if (n !== null) return { kind: "number", token: "n:" + numToken(n), n };
+    const lower = t.toLowerCase();
+    if (lower === "true" || lower === "false") return { kind: "boolean", token: "b:" + lower };
+    // Text keeps its padding and its capitals: they are the evidence the
+    // unimportant-difference rules are about to be asked to judge. A date is
+    // text that also knows which instant it names.
+    return { kind: "text", token: "s:" + raw, text: raw, date: asDate(t) };
+  }
+
+  function isBlank(v) { return value(v).kind === "blank"; }
+  function blankKind(v) { return value(v).blank; }
+
+  const SAME = { kind: "same", rules: [] };
+  const MAJOR = { kind: "major", rules: [] };
+
+  /**
+   * Classify one cell pair, ignoring which rules are switched on: a `minor`
+   * verdict names the rules that WOULD have to be enabled to excuse it. The
+   * smallest sufficient set wins, so "Acme" against "  Acme  " is whitespace
+   * alone rather than whitespace plus case.
+   */
+  function classify(a, b, p) {
+    const va = value(a), vb = value(b);
+    if (va.token === vb.token) return SAME;
+    if (va.kind === "number" && vb.kind === "number" && p.epsilon > 0 && Math.abs(va.n - vb.n) <= p.epsilon) return SAME;
+    if (va.kind === "blank" && vb.kind === "blank") return { kind: "minor", rules: ["blankKinds"] };
+    if (va.kind === "text" && vb.kind === "text") {
+      if (va.date && va.date === vb.date) return { kind: "minor", rules: ["dateFormat"] };
+      const fold = (s, w, c) => { const x = w ? s.trim() : s; return c ? x.toLowerCase() : x; };
+      for (const [w, c, rules] of [[true, false, ["whitespace"]], [false, true, ["caseOnly"]], [true, true, ["whitespace", "caseOnly"]]]) {
+        if (fold(va.text, w, c) === fold(vb.text, w, c)) return { kind: "minor", rules };
+      }
+    }
+    return MAJOR;
+  }
+
+  /** The same verdict, with the user's rules applied: an unexcused minor is major. */
+  function verdict(a, b, p) {
+    const v = classify(a, b, p);
+    return v.kind === "minor" && !v.rules.every((r) => ruleOn(p, r)) ? { kind: "major", rules: v.rules } : v;
+  }
+
+  /**
+   * The token two cells share when they should pair. Alignment reads the rules
+   * but never the lens: rows that differ only by padding are the SAME ROW no
+   * matter whether the user is currently being shown that padding.
+   */
+  function valueKey(v, p) {
+    const x = value(v);
+    if (x.kind === "blank") return ruleOn(p, "blankKinds") ? "~" : "~" + x.blank;
+    if (x.kind !== "text") return x.token;
+    if (x.date && ruleOn(p, "dateFormat")) return x.date;
+    let s = x.text;
+    if (ruleOn(p, "whitespace")) s = s.trim();
+    if (caseBlind(p)) s = s.toLowerCase();
+    return "s:" + s;
+  }
+
+  /** Equal enough to be the same row. Used by hashing, keying and similarity. */
+  function valuesEqual(a, b, p) {
+    return verdict(a, b, p).kind !== "major";
+  }
+
+  /** A cell as a plain JS value, for the sort and filter lenses to work on. */
+  function coerce(v) {
+    const x = value(v);
+    return x.kind === "number" ? x.n
+      : x.kind === "boolean" ? x.token.slice(2) === "true"
+      : x.kind === "blank" ? (v === null || v === undefined ? null : v)
+      : v;
+  }
+
+  // This prototype pairs the Nth column on the left with the Nth on the right and
+  // never looks at the header text (ADR-0005); the engine now pairs by name
+  // (ADR-0030). The name-matching branch stays because a remap feature would be built on it.
+  function alignColumns(left, right, p) {
+    if (p.columnAlignment !== "name") return alignColumnsByPosition(left, right, p);
+    const out = [];
+    const claimed = new Set();
+    left.columns.forEach((c, i) => {
+      const j = right.columns.findIndex((d) => d.name === c.name);
+      if (j >= 0) claimed.add(j);
+      out.push({ key: c.name, leftIndex: i, rightIndex: j >= 0 ? j : null, ignored: p.ignoredColumns.includes(c.name) });
+    });
+    right.columns.forEach((c, j) => {
+      if (!claimed.has(j)) out.push({ key: c.name, leftIndex: null, rightIndex: j, ignored: p.ignoredColumns.includes(c.name) });
+    });
+    return out;
+  }
+
+  function alignColumnsByPosition(left, right, p) {
+    const out = [];
+    const n = Math.max(left.columns.length, right.columns.length);
+    for (let i = 0; i < n; i++) {
+      const lc = left.columns[i] || null, rc = right.columns[i] || null;
+      // The left header names the pair when both sides have one - a renamed
+      // column is still the same column at this position.
+      const key = (lc || rc).name;
+      const ignored = p.ignoredColumns.includes(key) || (rc ? p.ignoredColumns.includes(rc.name) : false);
+      out.push({ key, leftIndex: lc ? i : null, rightIndex: rc ? i : null, ignored });
+    }
+    return out;
+  }
+
+  /** The columns that actually take part in cell comparison. */
+  function comparedColumns(columns) {
+    return columns.filter((c) => c.leftIndex !== null && c.rightIndex !== null && !c.ignored);
+  }
+
+  function pair(i, j, left, right, columns, p) {
+    const verdicts = comparedColumns(columns)
+      .map((c) => ({ key: c.key, v: verdict(left.rows[i][c.leftIndex], right.rows[j][c.rightIndex], p) }));
+    const changed = verdicts.filter((x) => x.v.kind === "major").map((x) => x.key);
+    // Recorded, not resolved. Whether an unimportant difference marks the row
+    // is a question for the lens below, asked at render time.
+    const minor = verdicts.filter((x) => x.v.kind === "minor").map((x) => x.key);
+    // A column the user marked unimportant is still compared - a difference in
+    // it is real, it is just not significant. Unimportance is set per COLUMN
+    // here, not by a rule about a kind of value, but it is the same tier, so an
+    // unimportant column and a padded string end up in the same place.
+    const byRole = columns
+      .filter((c) => c.ignored && c.leftIndex !== null && c.rightIndex !== null)
+      .filter((c) => verdict(left.rows[i][c.leftIndex], right.rows[j][c.rightIndex], p).kind !== "same")
+      .map((c) => c.key);
+    // A column only one file has is a difference in every row, not just a
+    // difference in the header. The cell is marked on the side that has it, so
+    // every row of a file with an added column reads as changed (ADR-0031). One-sided columns take no part in alignment or similarity -
+    // they are a verdict on the row, not evidence about which row it is.
+    const oneSided = columns
+      .filter((c) => !c.ignored && (c.leftIndex === null) !== (c.rightIndex === null))
+      .map((c) => c.key);
+    // Position alignment can name a one-sided column the same as a paired one
+    // (an inserted column shunts every header along), so the two lists can
+    // overlap. The row is changed once for that column, not twice.
+    const all = [...new Set(changed.concat(oneSided))];
+    return {
+      leftIndex: i, rightIndex: j,
+      status: all.length ? "changed" : "unchanged",
+      changedColumns: all,
+      minorColumns: [...new Set(minor.concat(byRole))].filter((k) => !all.includes(k)),
+    };
+  }
+  const removed = (i) => ({ leftIndex: i, rightIndex: null, status: "removed", changedColumns: [], minorColumns: [] });
+  const added = (j) => ({ leftIndex: null, rightIndex: j, status: "added", changedColumns: [], minorColumns: [] });
+
+  // -- Strategy 1: key-column join ------------------------------------------
+  // Order-independent. Repeated key values pair by order of occurrence, so the
+  // second "A-1001" on the left meets the second "A-1001" on the right.
+  function joinOnKeys(left, right, columns, p) {
+    const keyCols = columns.filter((c) => p.keyColumns.includes(c.key) && c.leftIndex !== null && c.rightIndex !== null);
+    if (keyCols.length === 0) return null; // no usable key - caller falls back
+
+    const keyOf = (row, side) => keyCols.map((c) => valueKey(row[c[side]], p)).join(" | ");
+    const pool = new Map();
+    right.rows.forEach((row, j) => {
+      const k = keyOf(row, "rightIndex");
+      if (!pool.has(k)) pool.set(k, []);
+      pool.get(k).push(j);
+    });
+
+    const matchOf = left.rows.map((row) => {
+      const queue = pool.get(keyOf(row, "leftIndex"));
+      return queue && queue.length ? queue.shift() : null;
+    });
+    const claimed = new Set(matchOf.filter((j) => j !== null));
+
+    // The left file's own row order is the spine of the display, and this is our
+    // own choice (ADR-0007): a diff tool often sorts the output by key value. The user reads the
+    // left file top to bottom, and a diff that reorders their file underneath
+    // them is harder to read than one that does not - so we keep their order by
+    // default and let them ask for key order with `orderSpine`. That leaves exactly
+    // one open question:
+    // where the orphan rows go - the rows the right file has and the left file
+    // has nowhere to put. `orphanPlacement` answers it.
+    const spine = matchOf.map((j, i) => (j === null ? removed(i) : pair(i, j, left, right, columns, p)));
+    const orphans = [];
+    for (let j = 0; j < right.rows.length; j++) if (!claimed.has(j)) orphans.push(j);
+
+    // Key order: every row, matched or orphaned, sorted by its own key value.
+    // An orphan is not parked anywhere special - it simply sorts where its key
+    // falls.
+    if (p.orderSpine === "key") {
+      // By key VALUE, not by the key's text: a numeric key sorts 7 before 1000,
+      // which string comparison gets backwards. Ties keep the order they were
+      // already in, so the sort is stable and a repeated key still reads in
+      // file order.
+      const keyValues = (e) => (e.leftIndex !== null
+        ? keyCols.map((c) => left.rows[e.leftIndex][c.leftIndex])
+        : keyCols.map((c) => right.rows[e.rightIndex][c.rightIndex]));
+      return note(
+        spine.concat(orphans.map(added))
+          .map((e, i) => ({ e, i, k: keyValues(e).map(coerce) }))
+          .sort((a, b) => {
+            for (let n = 0; n < a.k.length; n++) {
+              // A blank key sorts FIRST here, where the user-facing sort puts
+              // blanks last. That is the key order (`blank-keys`), and this
+              // comparator exists to give it.
+              const ab = isBlank(a.k[n]), bb = isBlank(b.k[n]);
+              if (ab || bb) { if (ab !== bb) return ab ? -1 : 1; continue; }
+              const d = compareValues(a.k[n], b.k[n], p);
+              if (d !== 0) return d;
+            }
+            return a.i - b.i;
+          })
+          .map((x) => x.e),
+        "Sorted by key value, the way a diff tool often orders a keyed comparison. Nothing is <i>placed</i> here - "
+          + "a right-only row simply sorts where its key falls.");
+    }
+    if (orphans.length === 0) return note(spine, null);
+
+    // "auto" asks whether the two files even agree on an ordering. Anchoring an
+    // orphan next to the row it followed is only meaningful if that ordering
+    // survives the join; when the right file is sorted differently, "the row it
+    // followed" points somewhere the left file never puts it, and the anchor is
+    // an invented position. Longest-increasing-subsequence over the matched
+    // right indices measures that agreement directly.
+    let placement = p.orphanPlacement, why = null;
+    if (placement === "auto") {
+      const seq = spine.map((e) => e.rightIndex).filter((j) => j !== null);
+      const agreement = seq.length < 2 ? 1 : lisLength(seq) / seq.length;
+      placement = agreement >= 0.8 ? "anchored" : "end";
+      why = "The two files agree on ordering for " + Math.round(agreement * 100) + "% of their matched rows, so right-only rows are "
+          + (placement === "anchored"
+              ? "<b>anchored</b> next to the row they followed - that position still means something here."
+              : "<b>parked at the bottom</b>. The right file is ordered too differently for an anchor to point anywhere real.");
+    }
+    if (placement === "end") return note(spine.concat(orphans.map(added)), why);
+
+    // Anchored: an orphan follows whichever row sat above it in the right file,
+    // wherever that row ended up in the left file's order. An orphan with
+    // nothing surviving above it goes to the top.
+    const positionOfRightRow = new Map();
+    spine.forEach((entry, pos) => {
+      if (entry.rightIndex !== null) positionOfRightRow.set(entry.rightIndex, pos);
+    });
+    const attachedTo = new Map(); // spine position, or -1 for the very top
+    for (const j of orphans) {
+      let anchor = -1;
+      for (let k = j - 1; k >= 0; k--) {
+        if (positionOfRightRow.has(k)) { anchor = positionOfRightRow.get(k); break; }
+      }
+      if (!attachedTo.has(anchor)) attachedTo.set(anchor, []);
+      attachedTo.get(anchor).push(j);
+    }
+    const out = (attachedTo.get(-1) || []).map(added);
+    spine.forEach((entry, pos) => {
+      out.push(entry);
+      (attachedTo.get(pos) || []).forEach((j) => out.push(added(j)));
+    });
+    return note(out, why);
+  }
+
+  /** Length of the longest increasing subsequence - how much of the right file's
+   *  order survives the join intact. */
+  function lisLength(seq) {
+    const tails = [];
+    for (const v of seq) {
+      let lo = 0, hi = tails.length;
+      while (lo < hi) { const mid = (lo + hi) >> 1; if (tails[mid] < v) lo = mid + 1; else hi = mid; }
+      tails[lo] = v;
+    }
+    return tails.length;
+  }
+
+  /** Carry the placement explanation out alongside the rows. Prototype-grade. */
+  function note(rows, why) { rows.placementNote = why; return rows; }
+
+  // -- Strategy 2: sequence alignment over row content -----------------------
+  // An LCS over a hash of each row's compared cells finds the rows that came
+  // through untouched; whatever falls between two survivors is a block of edits.
+  function rowHash(row, columns, side, p) {
+    return comparedColumns(columns).map((c) => valueKey(row[c[side]], p)).join(" | ");
+  }
+
+  /**
+   * The survivors: the identical rows the blocks get built around.
+   *
+   * A plain longest-common-subsequence is not enough, because a file usually
+   * has many subsequences of the same maximum length and they are not equally
+   * good. `left-unsorted` is the case that proves it: a file against its own
+   * reverse shares exactly one row wherever you anchor, but anchoring on the
+   * row that sits last on the left and first on the right leaves every other
+   * row stranded on its own side, while anchoring in the middle leaves two.
+   * The middle one strands fewer rows, so we pick it.
+   *
+   * So the DP optimises two things in order: as many identical rows as
+   * possible first, then as many paired rows as possible - which is the same
+   * thing as as few orphans as possible, since the rows a block cannot pair
+   * are exactly its orphans. A step down the diagonal past two rows that are
+   * not identical stands for one such block pairing, so both counts come out
+   * of one traversal. Only the identical steps are returned; how a block
+   * pairs the rows between two survivors is `pairingsFor`'s business.
+   */
+  function anchorPairs(a, b, left, right, columns, p) {
+    const n = a.length, m = b.length;
+    const bar = pairBar(comparedColumns(columns).length, p);
+    const nCols = comparedColumns(columns).length;
+    const canPair = (i, j) =>
+      Math.round(similarity(left.rows[i], right.rows[j], columns, p) * nCols) >= bar;
+    // Big enough that one more identical row always beats any number of
+    // ordinary pairings, and one more pairing always beats none.
+    const ANCHOR = 1e6;
+    const dp = Array.from({ length: n + 1 }, () => new Float64Array(m + 1));
+    const diagonal = (i, j) =>
+      a[i] === b[j] ? ANCHOR + 1 + dp[i + 1][j + 1]
+      : canPair(i, j) ? 1 + dp[i + 1][j + 1]
+      : -Infinity;
+    for (let i = n - 1; i >= 0; i--) {
+      for (let j = m - 1; j >= 0; j--) {
+        dp[i][j] = Math.max(diagonal(i, j), dp[i + 1][j], dp[i][j + 1]);
+      }
+    }
+    const pairs = [];
+    let i = 0, j = 0;
+    while (i < n && j < m) {
+      const d = diagonal(i, j);
+      if (d >= dp[i + 1][j] && d >= dp[i][j + 1]) {
+        if (a[i] === b[j]) pairs.push([i, j]);
+        i++; j++;
+      } else if (dp[i + 1][j] >= dp[i][j + 1]) i++;
+      else j++;
+    }
+    return pairs;
+  }
+
+  /**
+   * How many cells two rows must share to count as one edited row.
+   *
+   * "none" is what we ship, because a diff tool usually has none: no bar at
+   * all, so two rows facing each other in a block always pair, however little
+   * they have in common. See ADR-0001 - one rule for every fixture beats our
+   * own taste here, and the snapshots hold the answer if we ever want to revisit it.
+   *
+   * The other two modes stay in this prototype as the alternatives we turned
+   * down. "auto" asks for half the compared columns. "manual" is the percentage
+   * dial, kept only to show why it cannot be shipped: it has a ceiling of
+   * (n-1)/n cells - a row matching on all n would have survived the alignment
+   * and never reached a block - so the same 90% is reachable on a 40-column
+   * file and impossible on a 4-column one.
+   */
+  function pairBar(n, p) {
+    if (p.thresholdMode === "none") return 0;
+    return p.thresholdMode === "manual"
+      ? Math.ceil(p.pairThreshold * n)
+      : Math.max(1, Math.ceil(n / 2));
+  }
+
+  /** How alike two rows are: the fraction of compared cells that agree, 0..1. */
+  function similarity(leftRow, rightRow, columns, p) {
+    const cols = comparedColumns(columns);
+    if (cols.length === 0) return 1;
+    const same = cols.filter((c) => valuesEqual(leftRow[c.leftIndex], rightRow[c.rightIndex], p)).length;
+    return same / cols.length;
+  }
+
+  /**
+   * A block sitting between two survivors: some rows on the left, some on the
+   * right. Rows alike enough become one edited row; the rest are a genuine
+   * delete plus a separate insert. `pairThreshold` is the dial this prototype
+   * exists to find a value for.
+   *
+   * Which left row is offered to which right row is the other open question,
+   * hence two strategies:
+   *
+   *   positional  - the k-th left row meets the k-th right row. What we first
+   *                 shipped; ADR-0001 replaced it with "ordered". It
+   *                 costs nothing, and it is wrong in a way you can see: when
+   *                 a move and an edit land in one block, the edited row is
+   *                 compared against a stranger. `kitchen-sink` is that case,
+   *                 and positional reports A-1001 Acme Metals as an edit of
+   *                 A-1002 Borel Limited.
+   *   best-match  - every candidate pair is scored and the strongest claimed
+   *                 first. Reads better on that case; rejected anyway, because
+   *                 one rule for every fixture is worth more than winning one.
+   */
+  function pairingsFor(l0, l1, r0, r1, left, right, columns, p) {
+    const pairOf = new Map();
+    const n = comparedColumns(columns).length;
+    const bar = pairBar(n, p);
+    const meets = (score) => Math.round(score * n) >= bar;
+    if (p.blockPairing === "positional") {
+      for (let k = 0; k < Math.min(l1 - l0, r1 - r0); k++) {
+        if (meets(similarity(left.rows[l0 + k], right.rows[r0 + k], columns, p))) {
+          pairOf.set(l0 + k, r0 + k);
+        }
+      }
+      return pairOf;
+    }
+    if (p.blockPairing === "ordered") return orderedPairings(l0, l1, r0, r1, left, right, columns, p, meets);
+
+    const candidates = [];
+    for (let i = l0; i < l1; i++) {
+      for (let j = r0; j < r1; j++) {
+        const score = similarity(left.rows[i], right.rows[j], columns, p);
+        if (meets(score)) candidates.push({ i, j, score, drift: Math.abs((i - l0) - (j - r0)) });
+      }
+    }
+    // Strongest match wins; ties go to the pair that moved least, so a row is
+    // matched with the counterpart nearest where it already sat.
+    candidates.sort((a, b) => b.score - a.score || a.drift - b.drift);
+    const takenRight = new Set();
+    for (const c of candidates) {
+      if (pairOf.has(c.i) || takenRight.has(c.j)) continue;
+      pairOf.set(c.i, c.j);
+      takenRight.add(c.j);
+    }
+    return pairOf;
+  }
+
+  /**
+   * The rule found from the cases in the corpus (ADR-0001).
+   *
+   * Two constraints, in this order. First, leave as few orphans as possible:
+   * a block of N left rows against M right rows produces min(N, M) pairs, so
+   * an equal-sided block pairs every row and only an unequal one has orphans
+   * to place. Second, among the assignments that manage that, take the one
+   * with the highest total similarity - but pairs may not cross, because the
+   * left file's order is the spine and a crossing pair would reorder it.
+   *
+   * Those two together explain every fixture: a 4-vs-4 block pairs straight
+   * down the line because no other order-preserving full pairing exists, and
+   * a 1-vs-2 block picks the right row that actually resembles the left one.
+   * A weight per pair large enough to dominate any similarity sum makes
+   * "fewer orphans" win first, so both rules fall out of one traversal.
+   */
+  function orderedPairings(l0, l1, r0, r1, left, right, columns, p, meets) {
+    const n = l1 - l0, m = r1 - r0;
+    const PAIR_BONUS = 1000;
+    const dp = Array.from({ length: n + 1 }, () => new Float64Array(m + 1));
+    for (let i = n - 1; i >= 0; i--) {
+      for (let j = m - 1; j >= 0; j--) {
+        const score = similarity(left.rows[l0 + i], right.rows[r0 + j], columns, p);
+        const paired = meets(score) ? PAIR_BONUS + score + dp[i + 1][j + 1] : -Infinity;
+        dp[i][j] = Math.max(paired, dp[i + 1][j], dp[i][j + 1]);
+      }
+    }
+    const pairOf = new Map();
+    let i = 0, j = 0;
+    while (i < n && j < m) {
+      const score = similarity(left.rows[l0 + i], right.rows[r0 + j], columns, p);
+      const paired = meets(score) ? PAIR_BONUS + score + dp[i + 1][j + 1] : -Infinity;
+      if (paired >= dp[i + 1][j] && paired >= dp[i][j + 1]) { pairOf.set(l0 + i, r0 + j); i++; j++; }
+      else if (dp[i + 1][j] >= dp[i][j + 1]) i++;
+      else j++;
+    }
+    return pairOf;
+  }
+
+  function resolveBlock(l0, l1, r0, r1, left, right, columns, p, out, trace) {
+    const pairOf = pairingsFor(l0, l1, r0, r1, left, right, columns, p);
+
+    // Record why each row in the block went the way it did. Nothing in the
+    // alignment depends on this; it exists so the threshold can explain itself.
+    for (let i = l0; i < l1; i++) {
+      let bestJ = null, best = -1;
+      for (let j = r0; j < r1; j++) {
+        const score = similarity(left.rows[i], right.rows[j], columns, p);
+        if (score > best) { best = score; bestJ = j; }
+      }
+      if (bestJ === null) continue;
+      const j = pairOf.has(i) ? pairOf.get(i) : bestJ;
+      trace.push({
+        leftIndex: i,
+        rightIndex: j,
+        score: pairOf.has(i) ? similarity(left.rows[i], right.rows[j], columns, p) : best,
+        paired: pairOf.has(i),
+      });
+    }
+
+    const claimed = new Set(pairOf.values());
+    let cursor = r0;
+    const flushTo = (limit) => {
+      for (; cursor < limit; cursor++) if (!claimed.has(cursor)) out.push(added(cursor));
+    };
+    for (let i = l0; i < l1; i++) {
+      const j = pairOf.get(i);
+      if (j === undefined) { out.push(removed(i)); continue; }
+      if (j >= cursor) { flushTo(j); cursor = j + 1; }
+      out.push(pair(i, j, left, right, columns, p));
+    }
+    flushTo(r1);
+  }
+
+  function alignBySequence(left, right, columns, p, trace) {
+    const a = left.rows.map((r) => rowHash(r, columns, "leftIndex", p));
+    const b = right.rows.map((r) => rowHash(r, columns, "rightIndex", p));
+    const out = [];
+    let li = 0, ri = 0;
+    for (const [i, j] of anchorPairs(a, b, left, right, columns, p)) {
+      resolveBlock(li, i, ri, j, left, right, columns, p, out, trace);
+      out.push(pair(i, j, left, right, columns, p));
+      li = i + 1; ri = j + 1;
+    }
+    resolveBlock(li, left.rows.length, ri, right.rows.length, left, right, columns, p, out, trace);
+    return out;
+  }
+
+  /**
+   * The key Captain Grid proposes for a pair nobody has configured (ADR-0013).
+   *
+   * The leftmost column whose values are unique and non-blank on BOTH sides,
+   * and nothing at all when no column qualifies - which is the honest answer
+   * rather than a key that would mis-pair. Single columns only: a composite key
+   * is a combinatorial search and a judgement about meaning, so the user builds
+   * those.
+   *
+   * Uniqueness is counted on the JOIN token rather than on the cell text, which
+   * is ADR-0013's own amendment: `n_unique` over raw text says a column holding
+   * "007" and 7 has two distinct values, and the join says it has one. A column
+   * that passed a raw count and then collapsed at join time would be exactly
+   * the silent mis-pairing the proposal exists to prevent.
+   */
+  function proposeKey(left, right, p) {
+    const paired = alignColumns(left, right, p)
+      .filter((c) => c.leftIndex !== null && c.rightIndex !== null && !c.ignored);
+    for (const c of paired) {
+      if (identifies(left, c.leftIndex, p) && identifies(right, c.rightIndex, p)) return c.key;
+    }
+    return null;
+  }
+
+  /** Whether one column can name a row on its own: no blanks, no repeats. */
+  function identifies(table, index, p) {
+    const seen = new Set();
+    for (const row of table.rows) {
+      // Non-BLANK, not merely non-null: a cell holding the empty string
+      // identifies a row no better than a missing one.
+      if (isBlank(row[index])) return false;
+      const token = valueKey(row[index], p);
+      if (seen.has(token)) return false;
+      seen.add(token);
+    }
+    return true;
+  }
+
+  /** The one entry point. Which strategy runs is the profile's business. */
+  function alignRows(left, right, columns, p) {
+    const joined = p.keyColumns.length ? joinOnKeys(left, right, columns, p) : null;
+    const trace = [];
+    return {
+      strategy: joined ? "key join" : "sequence alignment",
+      rows: joined || alignBySequence(left, right, columns, p, trace),
+      // Only the sequence-alignment path consults the pairing threshold; a key
+      // join decides counterparts by key and never scores rows at all.
+      trace,
+    };
+  }
+
+  // -- View filter: hiding aligned rows, not re-aligning them ---------------
+  //
+  // Like the sort, a filter is a lens over the finished alignment. It hides
+  // rows; it never changes which row paired with which, and clearing it brings
+  // everything back untouched.
+  //
+  // The operators are deliberately few. A diff tool is not a query builder -
+  // the user is looking for a subset of their own file, not writing SQL.
+  const FILTER_OPS = {
+    is:       { label: "is",           args: 1 },
+    isnot:    { label: "is not",       args: 1 },
+    contains: { label: "contains",     args: 1 },
+    gt:       { label: "is more than", args: 1 },
+    lt:       { label: "is less than", args: 1 },
+    between:  { label: "is between",   args: 2 },
+    blank:    { label: "is blank",     args: 0 },
+    notblank: { label: "is not blank", args: 0 },
+  };
+
+  const isBlankValue = (v) => v === null || v === "" || (typeof v === "number" && Number.isNaN(v));
+
+  function cellMatches(v, f, p) {
+    if (f.op === "blank") return isBlankValue(v);
+    if (f.op === "notblank") return !isBlankValue(v);
+    if (isBlankValue(v)) return false;
+    const text = (x) => (caseBlind(p) ? String(x).toLowerCase() : String(x));
+    const num = Number(v);
+    switch (f.op) {
+      case "is": return text(v) === text(f.a);
+      case "isnot": return text(v) !== text(f.a);
+      case "contains": return text(v).includes(text(f.a));
+      case "gt": return Number.isFinite(num) && num > Number(f.a);
+      case "lt": return Number.isFinite(num) && num < Number(f.a);
+      case "between": return Number.isFinite(num) && num >= Number(f.a) && num <= Number(f.b);
+    }
+    return true;
+  }
+
+  /**
+   * A row survives a filter when EITHER side matches it.
+   *
+   * This is the one place the filter deliberately parts company with the sort.
+   * The sort reads the left value, because the left file is the spine and a row
+   * has to sit in exactly one place. A filter has no such constraint, and
+   * "either side" is the answer that keeps the tool honest: filter to
+   * status = shipped and a row that changed from pending to shipped is the most
+   * interesting row on the screen. Reading only the left side would hide it,
+   * which is precisely the difference the user is hunting for.
+   */
+  function rowMatchesFilter(row, col, f, left, right, p) {
+    const vals = [];
+    if (row.leftIndex !== null && col.leftIndex !== null) vals.push(coerce(left.rows[row.leftIndex][col.leftIndex], p));
+    if (row.rightIndex !== null && col.rightIndex !== null) vals.push(coerce(right.rows[row.rightIndex][col.rightIndex], p));
+    return vals.some((v) => cellMatches(v, f, p));
+  }
+
+  /** Column filters AND together; a row must satisfy every one of them. */
+  function applyFilters(rows, left, right, columns, filters, statuses, p) {
+    const active = Object.entries(filters || {}).filter(([, f]) => f && f.op);
+    const byKey = new Map(columns.map((c) => [c.key, c]));
+    return rows.filter((row) => {
+      if (statuses && statuses[row.status] === false) return false;
+      return active.every(([key, f]) => {
+        const col = byKey.get(key);
+        return !col ? true : rowMatchesFilter(row, col, f, left, right, p);
+      });
+    });
+  }
+
+  /** The values actually present in a column, both sides pooled. For quick picks. */
+  function distinctValues(col, left, right, p, cap) {
+    const seen = new Map();
+    const add = (tbl, idx) => {
+      if (idx === null) return;
+      tbl.rows.forEach((r) => {
+        const v = coerce(r[idx], p);
+        if (!isBlankValue(v)) seen.set(String(v), v);
+      });
+    };
+    add(left, col.leftIndex);
+    add(right, col.rightIndex);
+    return [...seen.values()].sort((a, b) => (a > b ? 1 : a < b ? -1 : 0)).slice(0, cap);
+  }
+
+  // -- View sort: reordering the aligned rows, not re-aligning them ---------
+  //
+  // Sorting is a view over the finished alignment. Rows are paired first, with
+  // the left file's order as the spine (ADR-0007); a sort then reorders those
+  // pairs and clearing it puts them straight back. Nothing about which row
+  // pairs with which can change because the user clicked a header.
+  //
+  // The click cycle is off -> ascending -> descending -> off, and a column
+  // joins the order at the end when it is first clicked, so the numbers the
+  // user sees are the order they clicked in. Dropping a column out closes the
+  // gap behind it rather than leaving a hole.
+  function cycleSort(order, column) {
+    const at = order.findIndex((s) => s.column === column);
+    if (at < 0) return order.concat([{ column, direction: "asc" }]);
+    if (order[at].direction === "asc") {
+      const next = order.slice();
+      next[at] = { column, direction: "desc" };
+      return next;
+    }
+    return order.filter((s) => s.column !== column);
+  }
+
+  /**
+   * A row's value in a sort column: the left file's, or the right file's when
+   * the row exists only on the right. That one rule is what lets an orphan take
+   * part in the sort at all - it sits where its own value says it belongs,
+   * rather than needing a placement rule to park it somewhere.
+   *
+   * A changed cell has two values and only the left one sorts, so a sorted view
+   * can show a row whose right-hand value is out of order. That is deliberate:
+   * the left file is what the user is reading down.
+   */
+  function sortValue(row, col, left, right, p) {
+    if (!col) return null;
+    if (row.leftIndex !== null && col.leftIndex !== null) return coerce(left.rows[row.leftIndex][col.leftIndex], p);
+    if (row.rightIndex !== null && col.rightIndex !== null) return coerce(right.rows[row.rightIndex][col.rightIndex], p);
+    return null;
+  }
+
+  // Values of different types still have to be put in some order. Numbers
+  // first, then booleans, then text, then blanks - and descending is exactly
+  // ascending reversed, so blanks lead a descending sort rather than being
+  // pinned to the bottom the way a spreadsheet would pin them.
+  const RANK = (v) => (v === null || v === "" || (typeof v === "number" && Number.isNaN(v))) ? 3
+    : typeof v === "number" ? 0 : typeof v === "boolean" ? 1 : 2;
+  function compareValues(a, b, p) {
+    const ra = RANK(a), rb = RANK(b);
+    if (ra !== rb) return ra - rb;
+    if (ra === 3) return 0;
+    if (ra === 0) return a - b;
+    if (ra === 1) return (a ? 1 : 0) - (b ? 1 : 0);
+    const [x, y] = caseBlind(p) ? [a.toLowerCase(), b.toLowerCase()] : [a, b];
+    return x < y ? -1 : x > y ? 1 : 0;
+  }
+
+  /** Stable: rows the sort cannot separate stay in the order alignment gave them. */
+  function sortAligned(rows, left, right, columns, order, p) {
+    if (!order.length) return rows;
+    const byKey = new Map(columns.map((c) => [c.key, c]));
+    const spec = order.map((s) => ({ col: byKey.get(s.column), sign: s.direction === "desc" ? -1 : 1 }));
+    return rows
+      .map((row, i) => ({ row, i }))
+      .sort((A, B) => {
+        for (const { col, sign } of spec) {
+          const d = compareValues(sortValue(A.row, col, left, right, p), sortValue(B.row, col, left, right, p), p);
+          if (d) return d * sign;
+        }
+        return A.i - B.i;
+      })
+      .map((x) => x.row);
+  }
+
+  /**
+   * The unimportant-difference lens. Like sort and filter it runs over the
+   * finished alignment and never feeds back into it, so switching it changes
+   * what the user is told, never which rows are side by side.
+   */
+  function view(row, p) {
+    const minor = row.minorColumns || [];
+    if (!minor.length || !p.showUnimportant) return row;
+    return {
+      ...row,
+      status: row.status === "unchanged" ? "changed" : row.status,
+      changedColumns: row.changedColumns.concat(minor),
+      minorColumns: minor,
+      promoted: true,          // shown as a difference, still known to be a small one
+    };
+  }
+
+  function summarise(rows, p) {
+    const s = { changedCells: 0, changedRows: 0, addedRows: 0, removedRows: 0, unchangedRows: 0, minorCells: 0, minorRows: 0 };
+    for (const r0 of rows) {
+      const r = view(r0, p);
+      // Counted whether or not they are being reported, so the toggle that
+      // hides them can say how many it is hiding.
+      if ((r0.minorColumns || []).length) { s.minorRows++; s.minorCells += r0.minorColumns.length; }
+      if (r.status === "added") s.addedRows++;
+      else if (r.status === "removed") s.removedRows++;
+      else if (r.status === "changed") { s.changedRows++; s.changedCells += r.changedColumns.length; }
+      else s.unchangedRows++;
+    }
+    return s;
+  }
+
+  return { RULES, coerce, classify, verdict, view, FILTER_OPS, applyFilters, distinctValues, cycleSort, sortAligned, alignColumns, alignRows, proposeKey, summarise, comparedColumns, pairBar };
+})();
+</script>
+
+<script>
+// ---------------------------------------------------------------------------
+// Throwaway page: sample data, edit buttons, walkthroughs, rendering.
+// ---------------------------------------------------------------------------
+const COLUMNS = [{ name: "order_id" }, { name: "customer" }, { name: "qty" }, { name: "price" }];
+const BASE_ROWS = [
+  ["A-1001", "Acme Metals",  3, 19.99],
+  ["A-1002", "Borel Ltd",    1,  5.00],
+  ["A-1003", "Corvid Foods", 7, 12.50],
+  ["A-1004", "Dunmore Bros", 2, 45.00],
+  ["A-1005", "Eastly Group", 5,  8.75],
+];
+const table = (rows) => ({ columns: COLUMNS, rows: rows.map((r) => r.slice()) });
+
+/**
+ * A file the shape real exports actually are. Four columns flatters every
+ * header design ever drawn; twenty-four is where a header stops being a header
+ * and starts being a control panel with column names in it, and it is the only
+ * width at which the density question can honestly be judged.
+ */
+const WIDE_COLUMNS = ["order_id", "order_reference", "customer_name", "customer_account_code",
+  "billing_country", "shipping_country", "customer_shipping_postcode", "order_date",
+  "requested_delivery_date", "dispatch_date", "warehouse_code", "carrier", "tracking_reference",
+  "line_count", "units_ordered", "units_shipped", "unit_price", "discount_pct", "net_amount",
+  "tax_amount", "gross_amount", "currency", "payment_terms", "status"].map((name) => ({ name }));
+
+const WIDE_ROWS = [
+  ["A-1001", "REF-88201", "Acme Metals",  "ACC-0041", "GB", "GB", "M1 4WB",  "2026-08-03", "2026-08-10", "2026-08-04", "WH-NORTH", "Parcelforce", "PF9930041", 3, 12, 12, 19.99, 0,  239.88, 47.98, 287.86, "GBP", "NET30", "shipped"],
+  ["A-1002", "REF-88202", "Borel Ltd",    "ACC-0119", "FR", "FR", "75011",   "2026-08-03", "2026-08-11", "2026-08-05", "WH-SOUTH", "DPD",         "DP1180552", 1,  4,  4,  5.00, 5,   19.00,  3.80,  22.80, "EUR", "NET14", "shipped"],
+  ["A-1003", "REF-88203", "Corvid Foods", "ACC-0203", "GB", "IE", "D02 XY45","2026-08-04", "2026-08-12", "2026-08-06", "WH-NORTH", "DHL",         "DH4420019", 7, 28, 28, 12.50, 0,  350.00, 70.00, 420.00, "EUR", "NET30", "shipped"],
+  ["A-1004", "REF-88204", "Dunmore Bros", "ACC-0077", "GB", "GB", "EH8 9YL", "2026-08-04", "2026-08-13", null,        "WH-SOUTH", "Parcelforce", "",          2,  6,  0, 45.00, 10, 243.00, 48.60, 291.60, "GBP", "NET60", "pending"],
+  ["A-1005", "REF-88205", "Eastly Group", "ACC-0158", "US", "US", "94107",   "2026-08-05", "2026-08-15", "2026-08-07", "WH-WEST",  "UPS",         "1Z9931044", 5, 20, 20,  8.75, 0,  175.00, 15.75, 190.75, "USD", "NET30", "shipped"],
+  ["A-1006", "REF-88206", "Fenwick Supply","ACC-0092","GB", "GB", "BS1 6XN", "2026-08-05", "2026-08-14", "2026-08-08", "WH-NORTH", "DPD",         "DP1180991", 4, 16, 16,  3.20, 0,   51.20, 10.24,  61.44, "GBP", "NET14", "shipped"],
+];
+
+/**
+ * Twenty-four was already past the point where a header design has to earn its
+ * width; forty-two is where the export from an ERP actually lands, and it is
+ * the width at which the difference between a 148px floor and an 88px one is
+ * eight columns on screen against fourteen. The tail is generated rather than
+ * typed because none of it is interesting - it is there to take up room, which
+ * is exactly what the real columns of a real export do.
+ */
+const TAIL_COLUMNS = ["cost_centre", "project_code", "po_number", "gl_account", "vat_code",
+  "incoterm", "weight_kg", "volume_m3", "pallet_count", "hazmat_class", "insured_value",
+  "customs_value", "origin_country", "hs_code", "batch_reference", "qa_status", "invoice_number",
+  "invoice_date"];
+
+const tailFor = (r, i) => [
+  "CC-" + (400 + i * 7), "PRJ-" + (2100 + i * 3), "PO-" + (77010 + i * 11), "4" + (1000 + i * 13),
+  ["S1", "R1", "Z0"][i % 3], ["DAP", "EXW", "DDP"][i % 3], (12.4 + i * 3.1).toFixed(1),
+  (0.18 + i * 0.04).toFixed(2), 1 + (i % 4), i % 5 === 0 ? "3" : "", (r[18] || 0),
+  (r[18] || 0), r[4], "8471" + (30 + i), "BATCH-" + (9100 + i * 5),
+  ["passed", "passed", "waived"][i % 3], "INV-" + (55010 + i * 9), "2026-08-" + (10 + (i % 18)),
+];
+
+WIDE_COLUMNS.push(...TAIL_COLUMNS.map((name) => ({ name })));
+WIDE_ROWS.forEach((r, i) => r.push(...tailFor(r, i)));
+
+const wideTable = (rows) => ({ columns: WIDE_COLUMNS, rows: rows.map((r) => r.slice()) });
+
+const DEFAULT_PROFILE = {
+  // One role per column - "key", "standard" or "ignored" - set from the column
+  // header, next to the column it sets. keyColumns and ignoredColumns are derived from
+  // this and never set directly, so there is one source of truth per column.
+  columnRoles: {}, keyColumns: [], epsilon: 0, ignoredColumns: [], columnAlignment: "position",
+  // Which differences are unimportant. Padding and the difference between an
+  // empty cell and a missing one are artifacts of whatever wrote the file; a
+  // change of case is usually a person renaming something, so it stays
+  // important until the user says otherwise.
+  rules: { whitespace: true, blankKinds: true, dateFormat: true, caseOnly: false },
+  // Whose row order the result follows: the left file's (ADR-0007, the default)
+  // or the key's, which is what a diff tool often does.
+  orderSpine: "left",
+  // Off by default: the first thing a diff tool has to do is stop crying wolf.
+  showUnimportant: false,
+  thresholdMode: "none", pairThreshold: 0.5,
+  blockPairing: "ordered", orphanPlacement: "end",
+};
+
+let state, lastAction, activeScenario = null, stepIndex = 0;
+
+const roleOf = (p, name) => p.columnRoles[name] || "standard";
+
+/** Roles are the truth; the two lists the engine reads are rebuilt from them. */
+function syncRoles(p) {
+  p.keyColumns = Object.keys(p.columnRoles).filter((c) => p.columnRoles[c] === "key");
+  p.ignoredColumns = Object.keys(p.columnRoles).filter((c) => p.columnRoles[c] === "ignored");
+}
+
+// ---------------------------------------------------------------------------
+// THE STAGED PROFILE (ADR-0013)
+//
+// Two profiles, not one. `state.applied` is what the grid on screen was
+// computed from; `state.draft` is what the controls edit. Everything that can
+// move a row - column roles, rules, epsilon, the spine, the pairing settings -
+// goes in the draft and waits. Everything that is a LENS - the sort, the
+// filters, the freeze, show-unimportant - is held outside the profile or
+// written to both at once, because by definition it cannot move a row and is a
+// parameter to the view rather than a reason to recompute.
+//
+// The line between the two is the one this codebase already draws in ADR-0006,
+// ADR-0009 and ADR-0012. It runs straight through a single column header: the
+// role toggles on the second line are staged, and the pin, the funnel and the
+// arrow beside them take effect on the click.
+// ---------------------------------------------------------------------------
+
+/**
+ * How long a recomputation is pretended to take.
+ *
+ * Twelve rows align in under a millisecond, and every question about staging is
+ * about the seconds a 500,000-row pair costs (ADR-0010) - so the wait is put in
+ * on purpose. Without it the in-flight state cannot be looked at at all, and
+ * the in-flight state is where half the design risk lives.
+ */
+const APPLY_MS = 1600;
+
+/** The comparison settings that are not roles and not rules, and what to call them. */
+const STAGED_FIELDS = [
+  ["epsilon", "Epsilon"],
+  ["orderSpine", "Row order follows"],
+  ["thresholdMode", "Pairing bar"],
+  ["pairThreshold", "Threshold"],
+  ["blockPairing", "Pair edited rows by"],
+  ["orphanPlacement", "Right-only rows go"],
+];
+
+/**
+ * Where the pending state is announced. The question, as three answers.
+ *
+ * `both` is the only one that meets ADR-0013 as written - it asks for the
+ * pending state to be unmistakable at rest AND for a column staged as a key to
+ * look different from a column that is one - so the other two are here to be
+ * measured against it rather than to be chosen.
+ */
+const STAGEDS = [
+  { id: "both", label: "Banner, and a mark on every staged column", banner: true, mark: true,
+    note: "The chosen one, and the only one that answers ADR-0013 as written: the strip says the view is stale and what is waiting, and each staged column header carries a pending edge so the answer to \u201cwhich column did I just change?\u201d is on the column rather than in a list. The edge costs no width, which is what lets it coexist with ADR-0009's header." },
+  { id: "bar", label: "Apply button only", banner: false, mark: false,
+    note: "The count and the button, in the profile panel, and nothing anywhere near the grid. Enough to know that something is staged - as long as you are looking at the controls. Scroll down to the result and the grid is stale with nothing on it saying so, which is precisely the failure ADR-0013 names as the whole risk of staging." },
+  { id: "banner", label: "Banner over the grid, no column marks", banner: true, mark: false,
+    note: "The strip is at the grid, where the staleness actually matters, and it carries the count. What it cannot do is say WHICH column: with three columns staged the user reads a number and then goes hunting through the header row for the roles they set." },
+];
+
+/** ?staged=banner opens straight into a variant, so one can be linked, not described. */
+function stagedFromUrl() {
+  const want = new URLSearchParams(location.search).get("staged");
+  const at = STAGEDS.findIndex((v) => v.id === want);
+  return at < 0 ? 0 : at;
+}
+
+const setStaged = (i) => () => {
+  state.staged = i;
+  try { history.replaceState(null, "", "?staged=" + STAGEDS[i].id); } catch (e) { /* file:// */ }
+  return "Pending state: " + STAGEDS[i].label.toLowerCase() + ". " + STAGEDS[i].note;
+};
+
+/** A profile copied deeply enough that editing one cannot touch the other. */
+const cloneProfile = (p) => Object.assign({}, p, {
+  columnRoles: Object.assign({}, p.columnRoles),
+  rules: Object.assign({}, p.rules),
+  keyColumns: p.keyColumns.slice(),
+  ignoredColumns: p.ignoredColumns.slice(),
+});
+
+/**
+ * What is waiting, named rather than counted.
+ *
+ * Both are wanted: the bar says how many, and a column header has to know
+ * whether it is one of them. A change is named in the user's own words, because
+ * "3 pending changes" does not tell somebody about to pay seconds for a
+ * recomputation what they are paying for.
+ */
+function pendingChanges() {
+  const a = state.applied, d = state.draft, out = [];
+  const words = WORDINGS[state.wording].words;
+  const names = new Set(Object.keys(a.columnRoles).concat(Object.keys(d.columnRoles)));
+  // In the file's own column order, not in the order the user happened to click
+  // them: the list is read against the header row above it.
+  const order = state.left.columns.concat(state.right.columns).map((c) => c.name);
+  const place = (name) => { const at = order.indexOf(name); return at < 0 ? order.length : at; };
+  [...names].sort((x, y) => place(x) - place(y)).forEach((name) => {
+    const was = roleOf(a, name), now = roleOf(d, name);
+    if (was !== now) out.push({ column: name, text: name + ": " + words[was] + " \u2192 " + words[now] });
+  });
+  RowAlignment.RULES.forEach((rule) => {
+    if ((a.rules[rule.id] === true) !== (d.rules[rule.id] === true)) {
+      out.push({ text: "\u201c" + rule.label + "\u201d " + (d.rules[rule.id] ? "becomes unimportant" : "counts again") });
+    }
+  });
+  STAGED_FIELDS.forEach(([field, label]) => {
+    if (a[field] !== d[field]) out.push({ text: label + ": " + a[field] + " \u2192 " + d[field] });
+  });
+  // Losing the last key is a supported choice and not an error (ADR-0013), but
+  // it changes the algorithm and not just a parameter, so it is said out loud.
+  if (a.keyColumns.length && !d.keyColumns.length) {
+    out.push({ text: "no key columns left - rows will pair by content and order instead" });
+  }
+  return out;
+}
+
+/** The draft, edited. Nothing is recomputed: that waits for the apply. */
+function stage(change) {
+  const note = change(state.draft);
+  syncRoles(state.draft);
+  return note;
+}
+
+/**
+ * A lens, in force at once.
+ *
+ * Written to both profiles because the profile object is where the prototype
+ * happens to keep it, not because it is part of the comparison: a lens can
+ * never move a row, so there is nothing for it to wait for.
+ */
+function live(change) {
+  const note = change(state.draft);
+  change(state.applied);
+  return note;
+}
+
+/**
+ * A scripted change to the comparison, in force at once.
+ *
+ * The walkthroughs and the free-play buttons set up a state and then talk about
+ * it. One that staged its own setup and then waited for a second click would be
+ * teaching the staging instead of the thing it came to show - and the staging
+ * has a section of its own to be judged in.
+ */
+function directly(change) {
+  const note = change(state.draft);
+  syncRoles(state.draft);
+  adopt();
+  return note;
+}
+
+/**
+ * What has been written down for each pair, and when.
+ *
+ * The profile persists per file pair and is written on APPLY, not on edit
+ * (ADR-0013), so an abandoned set of staged changes leaves nothing behind. The
+ * prototype reads no files and saves nothing, so this map is the stand-in - but
+ * it is written in exactly one place, which is the part worth getting right.
+ */
+const SAVED = new Map();
+
+/** How many times a profile has been written. Shown, so "on apply" is checkable. */
+let savedAt = 0;
+
+/** Which pair is loaded. Two of them here, and a real one is the two paths. */
+const pairName = () => (state.left.columns === WIDE_COLUMNS ? "the 42-column export" : "the four-column sample");
+
+/** The draft becomes what the grid is computed from, and is written down. */
+function adopt() {
+  state.applied = cloneProfile(state.draft);
+  syncRoles(state.applied);
+  SAVED.set(pairName(), {
+    keys: state.applied.keyColumns.slice(),
+    ignored: state.applied.ignoredColumns.slice(),
+    epsilon: state.applied.epsilon,
+    at: ++savedAt,
+  });
+}
+
+/**
+ * The request ids an apply travels under.
+ *
+ * The prototype has nothing to race, and carries the id anyway, because this is
+ * the part the engine has to get right: a recomputation already running when
+ * the user applies again is cancelled by request id, and a result arriving
+ * under a spent id is dropped rather than drawn over the one on screen.
+ */
+let applyId = 0;
+let applyTimer = null;
+
+/**
+ * Put the staged changes in force, in one recomputation.
+ *
+ * Nothing else happens while it runs: Apply greys out, so a second apply cannot
+ * race the first, and Cancel is the only thing the user who changed their mind
+ * has to press. The previous good result stays on screen and stays scrollable
+ * throughout - which is a promise about the engine as much as about the view,
+ * since a recomputation on the thread that answers window requests would freeze
+ * the grid whatever this button looked like.
+ */
+function applyDraft() {
+  if (state.applying) {
+    return "Still recomputing. Apply is greyed out until it lands - and Cancel is there if you have changed your mind.";
+  }
+  const changes = pendingChanges();
+  if (!changes.length) {
+    return "Nothing is staged. The grid already reflects every setting above.";
+  }
+  const id = ++applyId;
+  state.applying = { id, changes };
+  applyTimer = setTimeout(() => landApply(id), APPLY_MS);
+  return "Applying " + changes.length + " change" + (changes.length === 1 ? "" : "s")
+    + " as request " + id + " - one recomputation for all of them, which is the whole point of"
+    + " staging them. The result on screen is the old one until it lands.";
+}
+
+/** The recomputation landed. Unless nobody is waiting on it any more. */
+function landApply(id) {
+  applyTimer = null;
+  if (!state.applying || state.applying.id !== id) return;
+  const n = state.applying.changes.length;
+  state.applying = null;
+  run(() => {
+    adopt();
+    return "Applied request " + id + ": " + n + " change" + (n === 1 ? "" : "s")
+      + ", one recomputation, one new result.";
+  });
+}
+
+/** Abandon the recomputation. The id is spent, so a late answer is dropped. */
+function cancelApply() {
+  if (!state.applying) return "Nothing is being recomputed.";
+  clearTimeout(applyTimer);
+  applyTimer = null;
+  const n = state.applying.changes.length;
+  state.applying = null;
+  applyId += 1;
+  return "Cancelled the recomputation. The previous good result is still on screen, untouched, and"
+    + " still scrolls - and the " + n + " change" + (n === 1 ? " is" : "s are") + " still staged,"
+    + " because cancelling an apply is not the same as changing your mind about what you set.";
+}
+
+/** Throw the staged changes away. The grid was never showing them. */
+function revertDraft() {
+  const n = pendingChanges().length;
+  if (!n) return "Nothing is staged.";
+  state.draft = cloneProfile(state.applied);
+  return "Reverted " + n + " staged change" + (n === 1 ? "" : "s") + ". Nothing was recomputed,"
+    + " because nothing had been applied - an abandoned set of staged changes leaves nothing behind.";
+}
+
+/**
+ * The user has touched the roles, so the key is theirs from here.
+ *
+ * "Detection never runs again over a profile a human has touched" (ADR-0013):
+ * the proposal does not come back, and it does not get to claim credit for a
+ * key the user kept.
+ */
+function chosen() {
+  state.keyOrigin = "chosen";
+}
+
+/** Whether this column is a key the engine proposed rather than one anyone chose. */
+function proposedKey(name) {
+  return state.keyOrigin === "proposed" && roleOf(state.applied, name) === "key";
+}
+
+/**
+ * Propose a key for the pair now loaded, and apply it.
+ *
+ * It is applied rather than staged: the proposal exists to make the first screen
+ * useful, and a comparison that opened with its key waiting behind a button
+ * would open on the unkeyed alignment - the opposite of what the proposal is
+ * for. What the user then does to it is theirs.
+ */
+function reproposeKey() {
+  const named = RowAlignment.proposeKey(state.left, state.right, state.draft);
+  state.keyOrigin = named ? "proposed" : "chosen";
+  if (named) state.draft.columnRoles[named] = "key";
+  syncRoles(state.draft);
+  adopt();
+  return named;
+}
+
+const ARROW = { asc: "\u2191", desc: "\u2193" };
+
+/** The narrowest a column may get before the grid stops squeezing and scrolls.
+ *  Set by the header variant, because the header is what sets the floor. */
+const colw = () => HEADERS[state.header].colw;
+
+const openFilter = (name) => () => {
+  state.openFilter = state.openFilter === name ? null : name;
+  return state.openFilter ? "Opened the filter for " + name + "." : "Closed the filter panel.";
+};
+
+const applyFilter = (name, f) => () => {
+  state.filters[name] = f;
+  state.openFilter = null;
+  const op = RowAlignment.FILTER_OPS[f.op];
+  const args = op.args === 0 ? "" : op.args === 1 ? " " + f.a : " " + f.a + " and " + f.b;
+  return "Filtering to rows where " + name + " " + op.label + args
+    + ". A row is kept when EITHER file matches, so an edit into or out of the filter still shows.";
+};
+
+const clearFilter = (name) => () => {
+  delete state.filters[name];
+  state.openFilter = null;
+  return "Cleared the filter on " + name + ".";
+};
+
+const clearAllViews = () => {
+  const had = Object.keys(state.filters).length + state.sortOrder.length;
+  state.filters = {}; state.sortOrder = []; state.openFilter = null;
+  state.statuses = { changed: true, added: true, removed: true, unchanged: true };
+  return had ? "Cleared every filter and sort. You are looking at the whole comparison again, in the left file's own order."
+             : "Nothing was filtered or sorted - this is already the whole comparison.";
+};
+
+const toggleStatus = (k) => () => {
+  state.statuses[k] = !state.statuses[k];
+  return (state.statuses[k] ? "Showing " : "Hiding ") + k + " rows.";
+};
+
+/**
+ * What to call the three column roles on the buttons. "compare / key / ignore"
+ * was the first attempt and it reads badly: two verbs and a noun, so the three
+ * do not sound like three answers to one question, and nothing marks the middle
+ * one as the one you get without doing anything.
+ *
+ * The internal role names in ADR-0004 do not move - only what the header says.
+ * Each candidate keeps its own grammar consistent across all three.
+ */
+const WORDINGS = [
+  {
+    id: "yours", label: "Key / Default / Skip",
+    words: { key: "Key", standard: "Default", ignored: "Skip" },
+    note: "\"Skip\" is the pick of the three - short, plain, and it says what happens rather than naming a state. \"Default\" still describes the setting rather than the column, but paired with an icon that carries the meaning it costs far less than it would in a words-only header.",
+  },
+  {
+    id: "state", label: "Key / Compared / Ignored - what the column IS",
+    words: { key: "Key", standard: "Compared", ignored: "Ignored" },
+    note: "All three are adjectives describing the column's state, so they answer one question. \"Compared\" says what the ordinary column actually does rather than just calling it the default.",
+  },
+  {
+    id: "default", label: "Key / Default / Ignore - the untouched state",
+    words: { key: "Key", standard: "Default", ignored: "Ignore" },
+    note: "\"Default\" is honest about being the state you get for free, but it describes the setting rather than the column - it tells you nothing about what happens to that column.",
+  },
+  {
+    id: "verbs", label: "Match / Compare / Ignore - what Captain Grid DOES",
+    words: { key: "Match", standard: "Compare", ignored: "Ignore" },
+    note: "Three verbs, one grammar, each naming the job. The risk is that \"match\" and \"compare\" sound like synonyms to anyone who does not already know a key column matches rows rather than checking them.",
+  },
+  {
+    id: "plain", label: "Row ID / Compare / Skip - no jargon at all",
+    words: { key: "Row ID", standard: "Compare", ignored: "Skip" },
+    note: "Avoids the word \"key\" entirely, which is worth something for a spreadsheet user - but CONTEXT.md canonises \"key column\", so this splits the vocabulary between the UI and everything written about it.",
+  },
+  {
+    id: "internal", label: "key / standard / ignored - the internal names",
+    words: { key: "key", standard: "standard", ignored: "ignored" },
+    note: "The names the code uses, shown for comparison. \"Standard\" is the giveaway: it is a programmer's word for \"none of the special cases\".",
+  },
+];
+
+/**
+ * Drawn rather than typed. A key emoji and a slashed-circle glyph render at
+ * whatever size and colour the font feels like and go full-colour on some
+ * platforms, which reads as a toy in a dense grid; an inline SVG inherits the
+ * button's colour, so the selected role's icon turns accent along with its
+ * background for free.
+ *
+ * The icons belong to the three roles, not to the words for them, so the same
+ * struck-through circle serves "Ignored", "Ignore" and "Skip" alike.
+ *
+ * If this wins, the shipped webview should use VS Code's own codicons
+ * (`codicon-key`, `codicon-diff`, `codicon-eye-closed`) rather than these -
+ * they are already in the host and already match every other icon the user
+ * sees. These are stand-ins good enough to judge the idea by.
+ */
+const svg = (body) => '<svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" '
+  + 'stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' + body + '</svg>';
+const ICONS = {
+  // A key: bow and bit.
+  key: svg('<circle cx="5.5" cy="5.5" r="3.2"/><path d="M7.9 7.9 13 13"/><path d="M10.4 12.2 11.6 13.4"/>'),
+  // Two rows facing each other - the comparison itself.
+  standard: svg('<path d="M2 5.5h9"/><path d="M8.5 3 11 5.5 8.5 8"/><path d="M14 10.5H5"/><path d="M7.5 8 5 10.5 7.5 13"/>'),
+  // Struck through: not part of this.
+  ignored: svg('<circle cx="8" cy="8" r="5.6"/><path d="M4.1 11.9 11.9 4.1"/>'),
+  // A funnel, the one filter icon everyone already knows.
+  filter: svg('<path d="M2.5 3.5h11l-4.2 5v4.2l-2.6 1.3V8.5z"/>'),
+  // A drawing pin, pushed in. Excel calls this freezing, every other grid on
+  // the web calls it pinning, and the pin is the glyph both camps recognise -
+  // a snowflake would be truer to the word and useless as a picture.
+  pin: svg('<path d="M9.6 1.9 14.1 6.4l-2.3.6-2.9 2.9.3 2.3-4.9-4.9 2.3.3 2.9-2.9z"/><path d="M5.6 10.4 2.4 13.6"/>'),
+};
+
+// One sentence per role, on hover. Independent of both the wording and the
+// display, and arguably the bigger half of the fix - no three-word label and no
+// glyph can carry this on its own.
+const ROLE_HELP = {
+  key: "Rows are matched up by this column's value, so the two files can be compared even when their rows are in different orders. The column is compared as well.",
+  standard: "The column is compared cell by cell and its differences are reported. This is what a column does unless you say otherwise.",
+  ignored: "The column takes no part in anything - not in matching rows, not in the differences. Use it for columns that always differ and never matter, like an export timestamp.",
+};
+
+/**
+ * How much of that wording actually appears. This is a separate question from
+ * which words to use - every wording can be shown every way, and the first cut
+ * of this prototype wrongly welded the two together so only one wording had
+ * icons at all. The icons belong to the three roles, not to the words for them,
+ * so "Skip" and "Ignore" and "Ignored" all get the same struck-through circle.
+ */
+const DENSITIES = [
+  { id: "hover", label: "View controls appear on hover, or when active",
+    note: "The resting header carries only what is true about the column - its role, and any filter or sort actually in force. An unlit funnel is an invitation, not information, and it can wait until the cursor is there. This is what Excel, Sheets and Data Wrangler all do." },
+  { id: "always", label: "Everything always visible",
+    note: "Nothing is hidden, so nothing has to be discovered - at the cost of four lit glyphs per column whether or not any of them is doing anything, which is 96 of them on a 24-column file." },
+];
+
+const setDensity = (i) => () => {
+  state.density = i;
+  return "Header controls: " + DENSITIES[i].label.toLowerCase() + ". " + DENSITIES[i].note;
+};
+
+const LAYOUTS = [
+  { id: "stacked", label: "Name on its own line, icons below",
+    note: "The column name is the only thing in the header that is data - everything else is chrome, and chrome should not be competing with it for width on the same line. Costs no extra height, because the header was already two lines." },
+  { id: "inline", label: "Name shares its line with filter and sort",
+    note: "What we had: the name gives up room to two icons so that the role toggles get a line to themselves. Fine at four columns, worse the longer the header text gets." },
+];
+
+const setLayout = (i) => () => {
+  state.layout = i;
+  return "Header layout: " + LAYOUTS[i].label.toLowerCase() + ". " + LAYOUTS[i].note;
+};
+
+const DISPLAYS = [
+  { id: "toggles", label: "Two toggles - key and skip, neither lit = default", toggles: true, mute: "all", icons: true,
+    note: "The standard role stops being a button at all, because it is not a choice the user makes - it is what a column does when nobody has said otherwise. Two states to recognise instead of three, no word to invent for the middle one, and the narrowest header of any candidate." },
+  { id: "togglewords", label: "Two toggles, with their words", toggles: true, mute: "none", icons: true,
+    note: "The same two toggles, spelled out. Costs about twice the width and buys the first-time reader the meaning without a hover." },
+  { id: "text", label: "Words only", mute: "none",
+    note: "Nothing to learn and nothing to hover, at the cost of the most header width." },
+  { id: "iconword", label: "Icon + word", mute: "none", icons: true,
+    note: "The icon is what the eye finds on a second visit; the word is what teaches it the first time. Widest of all, which matters on a file with twenty columns." },
+  { id: "iconpick", label: "Icons, and the chosen one says its word", mute: "unselected", icons: true,
+    note: "The two roles you did not pick stay bare glyphs; the one actually in force spells itself out. The header still answers \"what is this column?\" in words, at roughly one word of width instead of three." },
+  { id: "icononly", label: "Icons only", mute: "all", icons: true,
+    note: "Three glyphs and a tooltip. Gives the header back to the column name - but only the key is a conventional icon, so the other two have to be learned once." },
+];
+
+const setWording = (i) => () => {
+  state.wording = i;
+  const w = WORDINGS[i];
+  return "Column roles are now called \"" + ["key", "standard", "ignored"].map((r) => w.words[r]).join(" / ") + "\". " + w.note;
+};
+
+const setDisplay = (i) => () => {
+  state.display = i;
+  return "Role buttons now show " + DISPLAYS[i].label.toLowerCase() + ". " + DISPLAYS[i].note;
+};
+
+/**
+ * Freezing is the missing half. A diff tool often has no frozen column at all - it
+ * answers width with the difference cursor alone - so this goes past that answer,
+ * and the question is whether it earns its place.
+ */
+const togglePin = (name) => () => {
+  const at = state.pinned.indexOf(name);
+  if (at >= 0) {
+    state.pinned.splice(at, 1);
+    return "Unfroze " + name + ". It scrolls with everything else again.";
+  }
+  state.pinned.push(name);
+  return "Froze " + name + ". It stays on screen however far right you scroll - and it stays where it"
+    + " is in the file's own column order, because a frozen column that also jumped to the front would"
+    + " be two changes dressed as one.";
+};
+
+const clearPins = () => {
+  if (!state.pinned.length) return "Nothing is frozen.";
+  const n = state.pinned.length;
+  state.pinned = [];
+  return "Unfroze " + n + " column" + (n === 1 ? "" : "s") + ".";
+};
+
+const moveCursor = (d) => () => {
+  const n = state.stops.length;
+  if (!n) return "There are no differences to walk.";
+  state.cursor = (state.cursor + d + n) % n;
+  // Only a deliberate move of the cursor may scroll the grid. Chasing it on
+  // every render meant that opening a column menu, or toggling a role, yanked
+  // the viewport away from the column you were working on.
+  state.chase = true;
+  const at = state.stops[state.cursor];
+  return "Difference " + (state.cursor + 1) + " of " + n + (at.column ? ", in " + at.column : ", a whole row")
+    + ". The grid scrolled itself onto it - you never went and found it.";
+};
+
+const cycleSort = (name) => () => {
+  const before = state.sortOrder;
+  state.sortOrder = RowAlignment.cycleSort(before, name);
+  const now = state.sortOrder.find((s) => s.column === name);
+  const rank = state.sortOrder.findIndex((s) => s.column === name) + 1;
+  if (!now) return "Stopped sorting by " + name + ". The rows are back in the left file's own order.";
+  const where = state.sortOrder.length > 1 ? " It is sort key " + rank + " of " + state.sortOrder.length + "." : "";
+  return "Sorting by " + name + ", " + (now.direction === "asc" ? "smallest first" : "largest first") + "." + where;
+};
+
+const clearSort = () => {
+  if (!state.sortOrder.length) return "Nothing was sorted - the view is already in the left file's own order.";
+  state.sortOrder = [];
+  return "Cleared the sort. The rows are back in the left file's own order, exactly as they were.";
+};
+
+/**
+ * The two-toggle model: key and skip are the only roles a user ever picks, and
+ * clicking the one already in force puts the column back to standard. They stay
+ * mutually exclusive (ADR-0004 allows one role per column), so turning on key
+ * while skip is lit switches rather than stacking.
+ */
+const toggleRole = (name, role) => () => {
+  const current = roleOf(state.draft, name);
+  const note = setRole(name, current === role ? "standard" : role)();
+  return current === role
+    ? note + " Nothing is selected for it now, which is the state every column starts in."
+    : current === "standard" ? note : note + " It stopped being " + current + " - a column has one role at a time.";
+};
+
+/**
+ * A role change is staged, never applied here.
+ *
+ * This is the click ADR-0013 is about: a key column re-pairs every row, and
+ * setting three of them one at a time would pay for that three times and show
+ * two results nobody asked for. So it lands in the draft and the header says so
+ * until the user applies.
+ */
+const setRole = (name, role) => () => {
+  chosen();
+  return stage((p) => {
+    if (role === "standard") delete p.columnRoles[name]; else p.columnRoles[name] = role;
+    return { key: "Staged " + name + " as a key column - rows will match on its value, not on position or content.",
+             ignored: "Staged " + name + " as ignored. It will take no part in matching or in the diff.",
+             standard: "Staged " + name + " back to an ordinary compared column." }[role]
+      + " Nothing has been recomputed: press Apply, or stage the rest of what you want first.";
+  });
+};
+
+function reset(note) {
+  state = { left: table(BASE_ROWS), right: table(BASE_ROWS), sortOrder: [],
+            wording: state ? state.wording : 0, display: state ? state.display : 0,
+            layout: state ? state.layout : 0, density: state ? state.density : 0,
+            // Frozen columns, by name. A view setting like the sort - it decides
+            // what stays on screen, never what paired with what. Held in file
+            // order at render time so freezing c then a does not reverse them.
+            pinned: [], cursor: 0, stops: [],
+            // Which header design is on trial. Sticky across a reset like the
+            // other presentation switches, and readable from ?header=menu so a
+            // variant can be linked to rather than described.
+            header: state ? state.header : headerFromUrl(),
+            openMenu: null, menuSide: null, selected: null, chase: true,
+            // Filters and the status picker are view state, like the sort:
+            // they hide rows, they never change how rows paired up.
+            filters: {}, openFilter: null,
+            statuses: { changed: true, added: true, removed: true, unchanged: true },
+            // Which answer to the pending-state question is on trial. Sticky
+            // across a reset like the header variant, and readable from
+            // ?staged=banner so one can be linked to rather than described.
+            staged: state ? state.staged : stagedFromUrl(),
+            // Two profiles: what the grid was computed from, and what the
+            // controls edit (ADR-0013). `reproposeKey` puts the second in
+            // force below, because a pair opens on a useful comparison.
+            applied: cloneProfile(DEFAULT_PROFILE),
+            draft: cloneProfile(DEFAULT_PROFILE),
+            keyOrigin: "chosen",
+            // The recomputation in flight, and the request id it is under.
+            applying: null };
+  const named = reproposeKey();
+  lastAction = note || ("Both files are identical. Nothing to see yet - start changing the right-hand file."
+    + (named ? " Captain Grid proposed " + named + " as the key column: it is the leftmost column whose values"
+        + " are unique and non-blank on both sides. Its header says the proposal is ours and not yours."
+      : " No column has values unique and non-blank on both sides, so nothing was proposed and rows pair"
+        + " by content and order."));
+}
+
+// -- free-play edits (all of them change the right-hand file) ----------------
+const edits = {
+  editPrice: () => { state.right.rows[2][3] = 13.75; return "Changed Corvid Foods' price to 13.75 on the right."; },
+  editCustomer: () => { state.right.rows[1][1] = "Borel Limited"; return "Renamed Borel Ltd to Borel Limited on the right."; },
+  insertRow: () => { state.right.rows.splice(2, 0, ["A-1099", "New Vendor Co", 4, 30.00]); return "Inserted order A-1099 into the right file, third from the top."; },
+  deleteRow: () => { const r = state.right.rows.splice(3, 1)[0]; return "Deleted order " + (r ? r[0] : "nothing") + " from the right file."; },
+  moveRow: () => { const r = state.right.rows.splice(0, 1)[0]; state.right.rows.push(r); return "Moved the first order to the bottom of the right file. Same data, different order."; },
+  sortLeft: () => {
+    state.left.rows.sort((a, b) => String(a[1]).localeCompare(String(b[1])));
+    state.left.rows.reverse();
+    return "Sorted the left file by customer name, descending. Its rows are in a completely different order now.";
+  },
+  shuffleBoth: () => {
+    state.left.rows.reverse();
+    const r = state.right.rows.splice(2, 1)[0];
+    if (r) state.right.rows.unshift(r);
+    return "Reversed the left file and moved a row to the top of the right file. Both sides are now out of their original order.";
+  },
+  duplicateKey: () => {
+    state.left.rows.splice(1, 0, ["A-1001", "Acme Metals", 9, 4.20]);
+    state.right.rows.splice(1, 0, ["A-1001", "Acme Metals", 9, 4.25]);
+    return "Both files now carry a second row keyed A-1001 - with a different price on each side.";
+  },
+  blankCell: () => { state.right.rows[state.right.rows.length - 1][3] = null; return "Emptied the last order's price on the right."; },
+  // Three cells that a spreadsheet round-trip changes and a person did not:
+  // padding, capitals, and an empty string where the other side has no cell.
+  messyExport: () => {
+    state.right.rows[0][1] = "  " + String(state.left.rows[0][1]) + "  ";
+    state.right.rows[1][1] = String(state.left.rows[1][1]).toUpperCase();
+    state.left.rows[2][3] = null;
+    state.right.rows[2][3] = "";
+    return "Re-exported the right file: row 1 gained padding, row 2 went upper case, row 3's price is empty on one side and missing on the other."
+      + " With the default rules that is nothing to report - turn \u201cShow unimportant differences\u201d on to see all three.";
+  },
+  // Casing is a real difference, so it stays important by default - but it is
+  // the rule people reach for most, so it gets its own button rather than
+  // living only in the settings list.
+  ignoreCasing: () => directly((p) => {
+    p.rules = { ...p.rules, caseOnly: !p.rules.caseOnly };
+    return p.rules.caseOnly
+      ? "Capitalisation is now an unimportant difference - ACME and Acme read as the same value, and a row differing only in case reads as unchanged."
+      : "Capitalisation counts again. Renaming Acme to ACME is a real edit.";
+  }),
+  recaseCustomer: () => {
+    const r = state.right.rows[0];
+    r[1] = r[1] === String(r[1]).toUpperCase() ? "Acme Metals" : String(r[1]).toUpperCase();
+    return "Right file's first customer is now \u201c" + r[1] + "\u201d. Toggle \u201cIgnore casing\u201d to see it stop counting.";
+  },
+  numberFormats: () => {
+    state.right.rows[0][2] = "  0" + String(state.left.rows[0][2]);   // 3 -> "03"
+    state.right.rows[1][3] = "(" + Number(state.left.rows[1][3]).toFixed(2) + ")";
+    state.right.rows[2][3] = "$" + Number(state.left.rows[2][3]).toFixed(2);
+    return "Right file reformatted: qty as \u201c03\u201d, one price in accounting brackets, one with a currency symbol."
+      + " The first two are the same value written differently and read as identical; the third is not, because $12.50 says something 12.50 does not.";
+  },
+  swapUnrelated: () => {
+    state.right.rows.splice(3, 1, ["Z-7000", "Unrelated Trading", 88, 1.05]);
+    return "Replaced order A-1004 with a completely unrelated order Z-7000, in the same position.";
+  },
+  narrow: () => directly((p) => {
+    const on = p.ignoredColumns.length > 0;
+    ["qty", "price"].forEach((c) => { if (on) delete p.columnRoles[c]; else p.columnRoles[c] = "ignored"; });
+    chosen();
+    return on ? "Comparing all four columns again." : "Ignoring qty and price - only order_id and customer are compared now.";
+  }),
+  clearSort,
+  clearAllViews,
+  wideFile: () => {
+    // Roles are keyed by column name, so they mean nothing in the other file.
+    state.draft.columnRoles = {};
+    syncRoles(state.draft);
+    adopt();
+    state.filters = {}; state.sortOrder = []; state.openFilter = null; state.pinned = []; state.cursor = 0;
+    if (state.left.columns === WIDE_COLUMNS) {
+      state.left = table(BASE_ROWS); state.right = table(BASE_ROWS);
+      const back = reproposeKey();
+      return "Back to the four-column sample." + (back ? " Key proposed again: " + back + "." : "");
+    }
+    state.left = wideTable(WIDE_ROWS);
+    const rows = WIDE_ROWS.map((r) => r.slice());
+    rows[2][16] = 13.75;                       // a unit price corrected
+    rows[3][9] = "2026-08-09";                 // a dispatch date filled in
+    rows[3][15] = 6;                           // and the units shipped with it
+    rows[3][23] = "shipped";
+    const extra = ["A-1099", "REF-88299", "Zephyr Works", "ACC-0311", "DE", "DE", "10115",
+      "2026-08-05", "2026-08-16", null, "WH-EAST", "DHL", "", 1, 2, 0, 61.00, 0, 122.00, 24.40, 146.40, "EUR", "NET30", "pending"];
+    rows.splice(4, 0, extra.concat(tailFor(extra, 6)));
+    // A difference right at the far edge, where you would never find it by
+    // scrolling - the case the difference cursor exists for.
+    rows[6][WIDE_COLUMNS.length - 3] = "failed";
+    state.right = wideTable(rows);
+    const named = reproposeKey();
+    return "Switched to a " + WIDE_COLUMNS.length + "-column export - the width a header design has to survive. Three edits and one inserted order are in there, and one of the edits is in the third column from the end."
+      + (named ? " Captain Grid proposed " + named + " as the key: leftmost column unique and non-blank on both sides." : "");
+  },
+  freezeFirstTwo: () => {
+    const names = state.left.columns.slice(0, 2).map((c) => c.name);
+    state.pinned = names;
+    return "Froze " + names.join(" and ") + ". Scroll right and they stay put - on a 24-column file"
+      + " that is the difference between reading a number and reading a number belonging to somebody.";
+  },
+  unfreeze: clearPins,
+  reset: () => { activeScenario = null; reset(); return null; },
+};
+const FREEPLAY = [
+  ["Change a price", "editPrice"], ["Rename a customer", "editCustomer"],
+  ["Insert an order", "insertRow"], ["Delete an order", "deleteRow"],
+  ["Reorder the right file", "moveRow"], ["Re-sort the left file", "sortLeft"],
+  ["Reorder both files", "shuffleBoth"], ["Repeat a key value", "duplicateKey"],
+  ["Blank out a price", "blankCell"], ["Swap in an unrelated order", "swapUnrelated"],
+  ["Re-export the right file (messy)", "messyExport"], ["Reformat the numbers", "numberFormats"],
+  ["Ignore casing", "ignoreCasing"], ["Re-case a customer", "recaseCustomer"],
+  ["Narrow the comparison to 2 columns", "narrow"], ["Clear the sort", "clearSort"],
+  ["Clear every filter and sort", "clearAllViews"], ["Switch to a 42-column file", "wideFile"],
+  ["Freeze the first two columns", "freezeFirstTwo"], ["Unfreeze everything", "unfreeze"],
+  ["Start over", "reset"],
+];
+
+const setKey = (cols) => () => directly((p) => {
+  Object.keys(p.columnRoles).forEach((c) => { if (p.columnRoles[c] === "key") delete p.columnRoles[c]; });
+  cols.forEach((c) => { p.columnRoles[c] = "key"; });
+  chosen();
+  return cols.length
+    ? "Set " + cols.join(" + ") + " as the key. Rows now match by key value, not by position."
+    : "Cleared the key. Removing every key column is a supported choice, not an error (ADR-0013):"
+      + " rows now match by content and order, which is what the majority of the corpus exercises.";
+});
+const setPairing = (v) => () => directly((p) => {
+  p.blockPairing = v;
+  return "Rows inside an edit block now pair by " + (v === "positional" ? "position" : "best match") + ".";
+});
+const setOrphans = (v) => () => directly((p) => {
+  p.orphanPlacement = v;
+  return "Rows that exist only on the right now appear "
+    + { end: "all together at the bottom.", anchored: "next to the row they followed.",
+        "auto": "wherever the ordering agreement says they should - anchored when the two files share an order, at the bottom when they don't." }[v];
+});
+const THRESHOLD_NOTE = (v) => "The bar is off auto and set to " + Math.round(v * 100) + "% by hand.";
+const THRESHOLD_MODE_NOTE = {
+  none: "No bar at all - rows facing each other in a block always pair, as a diff tool usually does.",
+  auto: "The derived bar: half the compared columns, whatever the file's width.",
+  manual: "A hand-set percentage - the control users would see if we shipped it.",
+};
+
+/**
+ * The pairing bar, twice over: staged for the panel, immediate for the scripts.
+ *
+ * It is part of the comparison - it decides which rows pair inside a block - so
+ * the user's own control stages it. The walkthroughs set it up and then talk
+ * about it, and they get the immediate one.
+ */
+const stageThreshold = (v) => () => stage((p) => {
+  p.thresholdMode = "manual";
+  p.pairThreshold = v;
+  return "Staged: " + THRESHOLD_NOTE(v) + " Press Apply to re-pair the rows under it.";
+});
+const setThreshold = (v) => () => directly((p) => {
+  p.thresholdMode = "manual";
+  p.pairThreshold = v;
+  return THRESHOLD_NOTE(v);
+});
+const stageThresholdMode = (v) => () => stage((p) => {
+  p.thresholdMode = v;
+  return "Staged: " + THRESHOLD_MODE_NOTE[v] + " Press Apply to re-pair the rows under it.";
+});
+const setThresholdMode = (v) => () => directly((p) => {
+  p.thresholdMode = v;
+  return THRESHOLD_MODE_NOTE[v];
+});
+
+// -- guided walkthroughs -----------------------------------------------------
+const SCENARIOS = [
+  {
+    id: "reorder",
+    title: "The file got reordered",
+    blurb: "Two exports of the same data, one of them sorted differently. Nothing actually changed.",
+    watch: "Without a key, sequence alignment can only see that a row moved, so it reports the move as a delete plus an add. Naming a key column should collapse it back to zero differences. Is that split acceptable, or should Captain Grid nudge the user toward a key when it sees a pattern like this?",
+    steps: [["Move an order to the bottom", "moveRow"], ["Name order_id as the key", setKey(["order_id"])], ["Clear the key again", setKey([])]],
+  },
+  {
+    id: "left-order",
+    title: "The left file is the spine",
+    blurb: "Matching by key is order-independent, but the user still reads the left file top to bottom. Here the left file gets re-sorted by customer name and the right file gets shuffled too - while the underlying data stays identical.",
+    watch: "The left column must stay in the left file's own order the whole way through: re-sorting either side is not allowed to shuffle it, and the comparison should still report zero differences. Then insert an order that exists only on the right and decide where it belongs - parked next to the row it followed in the right file, or gathered at the bottom where it can't imply an ordering it doesn't have.",
+    steps: [
+      ["Name order_id as the key", setKey(["order_id"])],
+      ["Re-sort the left file", "sortLeft"],
+      ["Reorder both files", "shuffleBoth"],
+      ["Insert a right-only order", "insertRow"],
+      ["Anchor them next to the row they followed", setOrphans("anchored")],
+      ["Let the ordering agreement decide", setOrphans("auto")],
+      ["Back to the bottom", setOrphans("end")],
+    ],
+  },
+  {
+    id: "sorting",
+    title: "Sorting the aligned view",
+    blurb: "The column header carries a sort button as well as its role. Clicking it cycles off - ascending - descending - off, and each column you click joins the sort order behind the ones already in it, so the little numbers read as the order you clicked.",
+    watch: "Three things to judge. <b>One:</b> sorting is a view over the finished alignment - the pairs never change, and clearing the sort puts every row back exactly where the left file had it. <b>Two:</b> an orphan sorts on its own value, taking the right file's when it has no left one, so while a sort is on it lands where it belongs instead of needing a placement rule. <b>Three:</b> a changed cell has two values and only the left one sorts, so the right-hand column can look out of order. Sort by price after editing one and see whether that reads as wrong or as obviously right.",
+    steps: [
+      ["Sort by customer", cycleSort("customer")],
+      ["Reverse it", cycleSort("customer")],
+      ["Add qty as a second sort key", cycleSort("qty")],
+      ["Drop customer out of the sort", cycleSort("customer")],
+      ["Insert a right-only order", "insertRow"],
+      ["Correct a price", "editPrice"],
+      ["Sort by price instead", cycleSort("price")],
+      ["Clear the sort", "clearSort"],
+    ],
+  },
+  {
+    id: "filtering",
+    title: "Filtering a comparison",
+    blurb: "Every column header carries a funnel. It opens a small panel over the column it belongs to - the quick picks are the values actually in that column, pooled from both files, and the operator list underneath covers the rest. Above the grid, a second kind of filter no plain spreadsheet needs: which kinds of difference to show at all.",
+    watch: "The question is what a filter should test when a row has <b>two</b> values. Here a customer is renamed, so the row reads one name on the left and another on the right. Filter to the old name and the row still shows, because a row is kept when <b>either</b> file matches - hiding it would hide the very edit the user is hunting for. That is the opposite of the rule the sort uses, which reads the left value only, because a row can sit in one place but can be looked for from either side. Then hide the identical rows and watch an eleven-row comparison become the two rows worth reading - while the counts underneath stubbornly stay at the totals for the whole file.",
+    steps: [
+      ["Rename a customer", "editCustomer"],
+      ["Insert a new order", "insertRow"],
+      ["Keep only rows where customer contains 'Corvid'", applyFilter("customer", { op: "contains", a: "Corvid" })],
+      ["Clear that filter", clearFilter("customer")],
+      ["Hide the identical rows", toggleStatus("unchanged")],
+      ["Hide the added rows too", toggleStatus("added")],
+      ["Show everything again", "clearAllViews"],
+    ],
+  },
+  {
+    id: "insert-edit",
+    title: "An insert and an edit at once",
+    blurb: "Somebody added a new order and, separately, corrected a price. This is the case a naive positional diff gets wrong: it cascades and calls every row below the insert changed.",
+    watch: "You should see exactly one added row and one changed cell - not four changed rows, and not a removed row alongside two adds. Then switch the block pairing to \"position\" and watch it break: the insert shifts every later row by one, so the edited row gets compared against a stranger and both of them split into an orphan pair. That failure is why the default is best-match. Is one extra similarity pass per edit block a price worth paying here?",
+    steps: [["Insert a new order", "insertRow"], ["Correct a price", "editPrice"], ["Pair by position instead", setPairing("positional")], ["Back to best match", setPairing("best-match")]],
+  },
+  {
+    id: "duplicate-keys",
+    title: "The key isn't actually unique",
+    blurb: "Real exports repeat their key values more often than anyone admits. Here two rows on each side share order_id A-1001, and one of them differs in price.",
+    watch: "With a key set, the two A-1001 rows should pair up in order of occurrence - first with first, second with second - and only the genuinely differing one should light up. Is pairing by occurrence what you'd expect, or should a repeated key be something Captain Grid makes the user resolve?",
+    steps: [["Repeat a key value in both files", "duplicateKey"], ["Name order_id as the key", setKey(["order_id"])], ["Key on order_id + customer instead", setKey(["order_id", "customer"])]],
+  },
+  {
+    id: "unrelated",
+    title: "A delete and an add in the same spot",
+    blurb: "One order was removed and an entirely different one took its place. Two rows in the same position with nothing in common.",
+    watch: "This is the pairing threshold's whole job. Drop it to zero and the engine insists these are one edited row with four changed cells; raise it and they read as one removed row plus one added row. Whichever reads better to you is the default we should ship.",
+    steps: [["Swap in an unrelated order", "swapUnrelated"], ["Drop the threshold to 0%", setThreshold(0)], ["Put it back to 50%", setThreshold(0.5)], ["Raise it to 90%", setThreshold(0.9)]],
+  },
+  {
+    id: "narrow-file",
+    title: "The dial breaks on a narrow file",
+    blurb: "The same near-miss edit, but with qty and price ignored, so only two columns are actually compared. Nothing about the data changed - only how wide the comparison is.",
+    watch: "The reason no bar is shippable as a percentage. At 90% on four columns the bar is 4 of 4 cells; on two columns it is 2 of 2. Either way it asks for a perfect match - and a row that matched perfectly would have survived the alignment and never reached a block at all - so the bar can never be met and every near-miss shatters. The label calls it IMPOSSIBLE when you cross that line. We ship the other answer instead: no bar, nothing to set, nothing to get wrong.",
+    steps: [
+      ["Rename a customer", "editCustomer"],
+      ["Narrow the comparison to 2 columns", "narrow"],
+      ["Hand-set the bar to 90%", setThreshold(0.9)],
+      ["Try 50% instead", setThreshold(0.5)],
+      ["Give the bar back to the engine", setThresholdMode("auto")],
+      ["Widen back to 4 columns", "narrow"],
+    ],
+  },
+  {
+    id: "near-miss",
+    title: "A near-miss row and a blank",
+    blurb: "One customer name reworded, one price emptied out. Small edits, but each of them changes the row's content hash, so neither row survives the LCS.",
+    watch: "The reworded row shares 3 of its 4 cells, so at a 50% threshold it should pair as a changed row rather than an add/remove pair. Push the threshold to 90% and watch it break apart - that's the cost of setting the dial too high. The blanked price stays a changed cell, since a blank and a number are never equal.",
+    steps: [["Rename a customer", "editCustomer"], ["Blank out a price", "blankCell"], ["Raise the threshold to 90%", setThreshold(0.9)], ["Back to 50%", setThreshold(0.5)]],
+  },
+  {
+    id: "wide",
+    title: "Forty-two columns",
+    blurb: "The width a real export actually is. Four columns flatters every grid ever drawn; at forty-two, three of the differences in this file are off the right-hand edge and you have no idea they are there. Switch header variants with the floating bar at the bottom of the page and watch how many columns fit.",
+    watch: "Two rival answers, and this is the walkthrough that has to choose between them. Note that nothing arrives frozen and the key column does not freeze itself - every frozen column here was asked for. Freezing keeps your bearings - order_id and the customer stay on screen, so the number you are looking at belongs to somebody. The difference cursor removes the need for bearings altogether: press next and the grid comes to you, which is all the usual diff tool offers and it turns out to be most of what you need. Watch what the frozen columns cost, too: they eat width the data was using, and on a narrow window two frozen columns can leave very little scrolling behind them. Does either one alone make this file readable, or is it the pair?",
+    steps: [
+      ["Switch to the 42-column export", "wideFile"],
+      ["Freeze order_id and customer_name", () => { state.pinned = ["order_id", "customer_name"]; return "Froze order_id and customer_name. Now scroll right, or press next difference."; }],
+      ["Walk to the first difference", moveCursor(1)],
+      ["And the next", moveCursor(1)],
+      ["Unfreeze, and walk again", () => { state.pinned = []; return "Unfroze both. The cursor still finds every difference - but when it lands on net_amount eighteen columns in, whose amount is it?"; }],
+    ],
+  },
+];
+
+// -- rendering ---------------------------------------------------------------
+const el = (id) => document.getElementById(id);
+const fmt = (v) => (v === null ? "(blank)" : String(v));
+
+function run(action) {
+  const note = typeof action === "string" ? edits[action]() : action();
+  if (note) lastAction = note;
+  render();
+}
+
+/**
+ * The profile panel: every control here edits the DRAFT (ADR-0013).
+ *
+ * Nothing in it reaches the grid on its own. The one exception is
+ * show-unimportant, which is a lens - it decides whether to act on the rules,
+ * never what they mean - so it is written to both profiles and takes effect on
+ * the click.
+ */
+function renderControls() {
+  const p = state.draft;
+  const host = el("controls");
+  host.innerHTML = "";
+  const add = (text, node) => {
+    const l = document.createElement("label");
+    l.append(text, node);
+    host.append(l);
+  };
+
+  const n = RowAlignment.comparedColumns(RowAlignment.alignColumns(state.left, state.right, p)).length;
+  const need = RowAlignment.pairBar(n, p);
+
+  const mode = document.createElement("select");
+  [["auto", "derived from the file (ship this)"], ["manual", "a percentage the user sets"]]
+    .forEach(([v, t]) => mode.append(new Option(t, v)));
+  mode.value = p.thresholdMode;
+  mode.disabled = p.keyColumns.length > 0;
+  mode.onchange = () => run(stageThresholdMode(mode.value));
+  add("Pairing bar", mode);
+
+  const thr = document.createElement("input");
+  thr.type = "range"; thr.min = "0"; thr.max = "1"; thr.step = "0.05"; thr.value = String(p.pairThreshold);
+  thr.oninput = () => run(stageThreshold(Number(thr.value)));
+  // A key join never scores rows against each other, so the dial does nothing.
+  // Disabled and labelled rather than hidden: a control that vanishes reads as
+  // a bug, a control that greys out reads as an explanation.
+  thr.disabled = p.keyColumns.length > 0 || p.thresholdMode === "auto";
+  add(p.keyColumns.length
+    ? "Threshold (unused - the key decides)"
+    : p.thresholdMode === "auto"
+      ? "Threshold (unused - the bar is " + need + " of " + n + " cells)"
+      : Math.round(p.pairThreshold * 100) + "% = " + need + " of " + n + " cells"
+        + (need > n - 1 ? " - IMPOSSIBLE on a file this narrow" : ""), thr);
+
+  const wording = document.createElement("select");
+  WORDINGS.forEach((w, i) => wording.append(new Option(w.label, String(i))));
+  wording.value = String(state.wording);
+  wording.onchange = () => run(setWording(Number(wording.value)));
+  add("Column role wording", wording);
+
+  // These three describe the wide header only. Under the two narrow variants
+  // there is nothing for them to arrange, so they are disabled rather than
+  // silently ignored - a live control that does nothing is worse than none.
+  const wideOnly = HEADERS[state.header].id === "full";
+  const den = document.createElement("select");
+  DENSITIES.forEach((d, i) => den.append(new Option(d.label, String(i))));
+  den.value = String(state.density);
+  den.disabled = !wideOnly;
+  den.onchange = () => run(setDensity(Number(den.value)));
+  add("Header control density", den);
+
+  const lay = document.createElement("select");
+  LAYOUTS.forEach((l, i) => lay.append(new Option(l.label, String(i))));
+  lay.value = String(state.layout);
+  lay.disabled = !wideOnly;
+  lay.onchange = () => run(setLayout(Number(lay.value)));
+  add("Column header layout", lay);
+
+  const disp = document.createElement("select");
+  DISPLAYS.forEach((d, i) => disp.append(new Option(d.label, String(i))));
+  disp.value = String(state.display);
+  disp.disabled = !wideOnly;
+  disp.onchange = () => run(setDisplay(Number(disp.value)));
+  add("Column role display", disp);
+
+  const bp = document.createElement("select");
+  [["best-match", "best match in the block"], ["positional", "position in the block"]]
+    .forEach(([v, t]) => bp.append(new Option(t, v)));
+  bp.value = p.blockPairing;
+  bp.onchange = () => run(() => stage((d) => {
+    d.blockPairing = bp.value;
+    return "Staged: rows inside an edit block will pair by " + bp.options[bp.selectedIndex].text + ".";
+  }));
+  add("Pair edited rows by", bp);
+
+  const orph = document.createElement("select");
+  [["auto", "auto - anchored only if the orders agree"], ["anchored", "next to the row it followed"], ["end", "all together at the bottom"]]
+    .forEach(([v, t]) => orph.append(new Option(t, v)));
+  orph.value = p.orphanPlacement;
+  orph.onchange = () => run(() => stage((d) => {
+    d.orphanPlacement = orph.value;
+    return "Staged: rows that exist only on the right will appear " + orph.options[orph.selectedIndex].text + ".";
+  }));
+  add("Right-only rows go", orph);
+
+  const spine = document.createElement("select");
+  [["left", "the left file's own order (ours)"], ["key", "sorted by key value"]]
+    .forEach(([v, t]) => spine.append(new Option(t, v)));
+  spine.value = p.orderSpine;
+  spine.disabled = p.keyColumns.length === 0;
+  spine.onchange = () => run(() => stage((d) => {
+    d.orderSpine = spine.value;
+    return d.orderSpine === "left"
+      ? "Rows follow the left file's order. Right-only rows have to be placed, which is what the setting below decides."
+      : "Rows are sorted by key value, the way a diff tool often orders a keyed comparison. Nothing is placed - an orphan simply sorts where its key falls.";
+  }));
+  add(p.keyColumns.length ? "Row order follows" : "Row order follows (needs a key)", spine);
+
+  const eps = document.createElement("input");
+  eps.type = "number"; eps.step = "0.01"; eps.min = "0"; eps.value = String(p.epsilon); eps.style.width = "76px";
+  eps.onchange = () => run(() => stage((d) => {
+    d.epsilon = Number(eps.value) || 0;
+    return "Staged epsilon " + d.epsilon + " - numbers within that distance will count as equal."
+      + " It can move a row, so it waits for Apply.";
+  }));
+  add("Epsilon", eps);
+
+  const ign = document.createElement("input");
+  ign.type = "checkbox"; ign.checked = p.showUnimportant;
+  ign.onchange = () => run(() => live((d) => {
+    d.showUnimportant = ign.checked;
+    return d.showUnimportant
+      ? "Showing every difference. The unimportant ones are reported, in their own colour so they still read as the smaller claim."
+      : "Ignoring unimportant differences. Rows that differ only by an enabled rule read as unchanged; the cells keep a faint underline so nothing is actually hidden.";
+  }));
+  add("Show unimportant differences", ign);
+
+  // The rules decide what unimportant MEANS, so they are part of the
+  // comparison and re-align the rows; the toggle above only decides whether to
+  // act on them, and never moves a row.
+  RowAlignment.RULES.forEach((rule) => {
+    const box = document.createElement("input");
+    box.type = "checkbox"; box.checked = p.rules[rule.id] === true;
+    box.onchange = () => run(() => stage((d) => {
+      d.rules = { ...d.rules, [rule.id]: box.checked };
+      // A rule is part of the comparison, not a lens: two rows differing only
+      // by an enabled rule are the same row, so a padded key still joins.
+      return (box.checked ? "Staged: \u201c" + rule.label + "\u201d becomes an unimportant difference (" + rule.example + ")."
+                          : "Staged: \u201c" + rule.label + "\u201d counts as a real difference again.")
+        + " It can move a row, so it waits for Apply.";
+    }));
+    add("\u2003" + rule.label, box);
+  });
+}
+
+function renderFreeplay() {
+  const host = el("freeplay");
+  host.innerHTML = "";
+  FREEPLAY.forEach(([label, key]) => {
+    const b = document.createElement("button");
+    b.textContent = label;
+    b.onclick = () => run(key);
+    host.append(b);
+  });
+}
+
+function renderScenarios() {
+  const tabs = el("tabs");
+  tabs.innerHTML = "";
+  SCENARIOS.forEach((s) => {
+    const b = document.createElement("button");
+    b.textContent = s.title;
+    if (activeScenario === s.id) b.className = "on";
+    b.onclick = () => {
+      activeScenario = s.id;
+      stepIndex = 0;
+      reset("Started the walkthrough \"" + s.title + "\". Both files are identical again - work down the steps in order.");
+      render();
+    };
+    tabs.append(b);
+  });
+
+  const host = el("scenario");
+  host.innerHTML = "";
+  const s = SCENARIOS.find((x) => x.id === activeScenario);
+  if (!s) {
+    host.innerHTML = "<p class='lede'>Pick a walkthrough. Each one resets both files to identical, then steps you through a case that's hard to reason about on paper.</p>";
+    return;
+  }
+  const blurb = document.createElement("p");
+  blurb.className = "lede";
+  blurb.textContent = s.blurb;
+  const watch = document.createElement("div");
+  watch.className = "watch";
+  watch.innerHTML = "<b>What to watch for:</b> " + s.watch;
+  const steps = document.createElement("div");
+  steps.className = "steps";
+  s.steps.forEach(([label, action], i) => {
+    const wrap = document.createElement("div");
+    wrap.className = "step" + (i < stepIndex ? " done" : "");
+    const num = document.createElement("span");
+    num.className = "num";
+    num.textContent = i < stepIndex ? "done" : String(i + 1);
+    const b = document.createElement("button");
+    b.textContent = label;
+    b.disabled = i !== stepIndex;
+    b.onclick = () => { stepIndex = i + 1; run(action); };
+    wrap.append(num, b);
+    steps.append(wrap);
+  });
+  host.append(blurb, watch, steps);
+}
+
+/**
+ * The options panel that hangs off the funnel. Built fresh each render from
+ * whatever filter that column already has, so it always opens showing the
+ * filter in force rather than an empty form.
+ */
+function filterPopover(name, col, left, right, p) {
+  const pop = document.createElement("div");
+  pop.className = "filterpop";
+  // Clicks inside the panel must not reach the header's own close handler.
+  pop.onclick = (e) => e.stopPropagation();
+
+  const current = state.filters[name] || {};
+  const draft = { op: current.op || "is", a: current.a ?? "", b: current.b ?? "" };
+
+  const quick = RowAlignment.distinctValues(col, left, right, p, 6);
+  if (quick.length) {
+    const chips = document.createElement("div");
+    chips.className = "chips";
+    quick.forEach((v) => {
+      const c = document.createElement("button");
+      c.textContent = String(v);
+      c.title = "Keep only rows where " + name + " is " + v;
+      c.onclick = () => run(applyFilter(name, { op: "is", a: String(v) }));
+      chips.append(c);
+    });
+    pop.append(chips);
+  }
+
+  const op = document.createElement("select");
+  Object.entries(RowAlignment.FILTER_OPS).forEach(([k, o]) => op.append(new Option(o.label, k)));
+  op.value = draft.op;
+
+  const two = document.createElement("div");
+  two.className = "two";
+  const a = document.createElement("input");
+  a.placeholder = "value";
+  a.value = draft.a;
+  const b = document.createElement("input");
+  b.placeholder = "and";
+  b.value = draft.b;
+  two.append(a, b);
+
+  // The inputs follow the operator without a re-render, so typing is never
+  // interrupted by the page rebuilding underneath the cursor.
+  const sync = () => {
+    const n = RowAlignment.FILTER_OPS[op.value].args;
+    a.hidden = n < 1;
+    b.hidden = n < 2;
+  };
+  op.onchange = sync;
+  sync();
+
+  const act = document.createElement("div");
+  act.className = "act";
+  const go = document.createElement("button");
+  go.className = "go";
+  go.textContent = "Apply";
+  go.onclick = () => run(applyFilter(name, { op: op.value, a: a.value, b: b.value }));
+  const clear = document.createElement("button");
+  clear.textContent = "Clear";
+  clear.onclick = () => run(clearFilter(name));
+  act.append(go, clear);
+
+  const hint = document.createElement("div");
+  hint.className = "hint";
+  hint.innerHTML = "A row is kept when <b>either file</b> matches - so a row that changed "
+    + "into or out of the filter still shows. Filters never change how rows paired up.";
+
+  pop.append(op, two, act, hint);
+  return pop;
+}
+
+function renderResult() {
+  const { left, right } = state;
+  // The APPLIED profile, and never the draft: everything below is the result
+  // the user is looking at, and the point of staging is that it does not move
+  // until they say so (ADR-0013).
+  const profile = state.applied;
+  const columns = RowAlignment.alignColumns(left, right, profile);
+  const { strategy, rows: aligned, trace } = RowAlignment.alignRows(left, right, columns, profile);
+  // Align, then filter, then sort. Neither lens feeds back into the alignment,
+  // so the pairs the user is looking at are the same ones either way.
+  // Align, then apply the unimportant-difference lens, then filter, then sort.
+  // The lens comes first of the three because the status filter has to see the
+  // statuses the user is actually being shown.
+  const shown = aligned.map((r) => RowAlignment.view(r, profile));
+  const kept = RowAlignment.applyFilters(shown, left, right, columns, state.filters, state.statuses, profile);
+  const rows = RowAlignment.sortAligned(kept, left, right, columns, state.sortOrder, profile);
+  // Counts are of the WHOLE comparison, never of what survived the filter - a
+  // filtered view that also filtered its own totals would quietly tell the user
+  // there are three differences when there are eleven.
+  const s = RowAlignment.summarise(aligned, profile);
+  renderWhy(trace, columns, left, right, profile, strategy, aligned.placementNote);
+
+  const sortNote = state.sortOrder.length
+    ? " &nbsp;&middot;&nbsp; view sorted by <b>"
+      + state.sortOrder.map((x, i) => (state.sortOrder.length > 1 ? (i + 1) + ". " : "") + x.column + " " + ARROW[x.direction]).join(", ")
+      + "</b>"
+    : " &nbsp;&middot;&nbsp; rows in the <b>left file's own order</b>.";
+  el("lastaction").innerHTML =
+    "<b>Last action:</b> " + lastAction + " &nbsp;&middot;&nbsp; matching rows by <b>" + strategy + "</b>." + sortNote;
+
+  // Hiding rows without saying so is how a diff tool loses someone's trust, so
+  // the count of what is not on screen is always visible while a lens is on.
+  const hiddenBy = Object.entries(state.filters).map(([k, f]) =>
+    k + " " + RowAlignment.FILTER_OPS[f.op].label + (RowAlignment.FILTER_OPS[f.op].args ? " " + f.a : ""));
+  const offStatus = Object.keys(state.statuses).filter((k) => !state.statuses[k]);
+  const note = el("hiddennote");
+  if (rows.length === aligned.length) {
+    note.innerHTML = "";
+  } else {
+    note.innerHTML = "Showing <b>" + rows.length + " of " + aligned.length + " rows</b>. "
+      + (hiddenBy.length ? "Filtered on " + hiddenBy.join(" and ") + ". " : "")
+      + (offStatus.length ? "Hiding " + offStatus.join(", ") + " rows. " : "")
+      + "The counts below are for the whole comparison, not for what is on screen.";
+  }
+
+  // The count of unimportant differences is never hidden, even while they are
+  // being ignored. A tool that quietly drops differences and does not say how
+  // many it dropped is a tool nobody can check.
+  const stats = [
+    ["changed cells", s.changedCells], ["changed rows", s.changedRows],
+    ["added rows", s.addedRows], ["removed rows", s.removedRows], ["identical rows", s.unchangedRows],
+  ];
+  if (s.minorCells) {
+    stats.push([profile.showUnimportant ? "unimportant, shown" : "unimportant, ignored", s.minorCells]);
+  }
+  el("stats").innerHTML = stats
+    .map(([k, n]) => "<div class='stat'><div class='n'>" + n + "</div><div class='k'>" + k + "</div></div>").join("");
+
+  // The filter a diff tool needs that a plain grid has no equivalent of: not
+  // "which values", but "which kinds of difference". This is the one that turns
+  // an eleven-row comparison into the two rows the user actually came for.
+  const st = el("statuses");
+  st.innerHTML = "";
+  const label = document.createElement("span");
+  label.className = "hidden-note";
+  label.textContent = "Show rows:";
+  st.append(label);
+  [["changed", "changed"], ["added", "added"], ["removed", "removed"], ["unchanged", "identical"]]
+    .forEach(([k, word]) => {
+      const b = document.createElement("button");
+      b.textContent = (state.statuses[k] ? "\u2713 " : "") + word;
+      b.className = state.statuses[k] ? "" : "off";
+      b.onclick = () => run(toggleStatus(k));
+      st.append(b);
+    });
+
+  // The walk is over the rows as shown, so it has to be rebuilt every render -
+  // and the cursor clamped, because a filter can shorten the walk underneath it.
+  state.stops = stopsFor(rows, columns);
+  if (state.cursor >= state.stops.length) state.cursor = 0;
+  renderNav(columns);
+  renderColBar();
+
+  const grids = el("grids");
+  grids.innerHTML = "";
+  const leftPane = sideGrid("Left file", rows, columns, left, "leftIndex", right, "rightIndex");
+  const gut = gutter(rows);
+  const rightPane = sideGrid("Right file", rows, columns, right, "rightIndex", left, "leftIndex");
+  grids.append(leftPane, gut, rightPane);
+
+  // Everything from here needs real widths, so it can only happen once the
+  // grids are in the document.
+  const scrollers = [leftPane.querySelector(".scroll"), rightPane.querySelector(".scroll")];
+  const frozenWidth = Math.max(...scrollers.map(freezeColumns));
+  alignGutter(scrollers[0], gut.querySelector(".scroll"));
+  // The filter panel hangs off its header cell, and the header cell now lives
+  // inside a scrolling box that clips it. Lift it out to a fixed layer over the
+  // page, still anchored to the column it belongs to.
+  syncPanes(scrollers, gut.querySelector(".scroll"), placePopover);
+  // The whole point, measured rather than claimed: how many of the file's
+  // columns are actually on screen at this floor.
+  const fit = Math.max(0, Math.floor((scrollers[0].clientWidth - 46) / colw()));
+  const readout = el("fitreadout");
+  if (readout) readout.textContent = colw() + "px floor \u00b7 " + Math.min(fit, columns.length)
+    + " of " + columns.length + " columns on screen";
+  if (state.chase) { scrollToCursor(scrollers[0], frozenWidth); state.chase = false; }
+  // Last, because the cursor may have scrolled the grid and the popover has to
+  // land on the column where it ENDED UP.
+  placePopover();
+  scrollers[1].scrollLeft = scrollers[0].scrollLeft;
+  scrollers[1].scrollTop = scrollers[0].scrollTop;
+  gut.querySelector(".scroll").scrollTop = scrollers[0].scrollTop;
+}
+
+/**
+ * The cursor bar. This is the usual diff tool's entire answer to a wide file: you
+ * never scroll looking for the difference, you press next and it comes to you.
+ * Worth having beside the frozen columns precisely because they are rival
+ * answers to the same problem - one keeps your bearings, the other removes the
+ * need for them.
+ */
+function renderNav(columns) {
+  const bar = el("navbar");
+  bar.innerHTML = "";
+  const n = state.stops.length;
+  const at = state.stops[state.cursor];
+
+  const prev = document.createElement("button");
+  prev.textContent = "\u25C0 previous difference";
+  prev.onclick = () => run(moveCursor(-1));
+  const next = document.createElement("button");
+  next.textContent = "next difference \u25B6";
+  next.onclick = () => run(moveCursor(1));
+
+  const pos = document.createElement("span");
+  pos.className = "pos";
+  const where = at
+    ? (at.column
+        ? " &middot; <b>" + at.column + "</b> (column " + (columns.findIndex((c) => c.key === at.key) + 1)
+          + " of " + columns.length + ")"
+        : " &middot; a row on one side only")
+    : "";
+  pos.innerHTML = "difference <b>" + (n ? state.cursor + 1 : 0) + "</b> of <b>" + n + "</b>" + where
+    + " &nbsp;&middot;&nbsp; <b>n</b> / <b>p</b> to walk";
+
+  bar.append(prev, next, pos);
+
+  const frozen = document.createElement("span");
+  frozen.className = "frozen";
+  if (state.pinned.length) {
+    frozen.innerHTML = "frozen: <b>" + state.pinned.join(", ") + "</b> &nbsp;";
+    const clear = document.createElement("button");
+    clear.textContent = "unfreeze all";
+    clear.onclick = () => run(clearPins);
+    frozen.append(clear);
+  } else {
+    frozen.textContent = "nothing frozen - use the pin in a column header";
+  }
+  bar.append(frozen);
+}
+
+/**
+ * The pairing threshold is the least self-evident control on the page, so spell
+ * out every judgement it made this run, in cells rather than percentages.
+ */
+function renderWhy(trace, columns, left, right, profile, strategy, placementNote) {
+  const host = el("why");
+  const n = RowAlignment.comparedColumns(columns).length;
+  if (strategy === "key join") {
+    host.innerHTML = "<b>The pairing threshold is not in play.</b> A key join decides counterparts by key value, "
+      + "so rows are never scored against each other. Clear the key column to bring the threshold back."
+      + (placementNote ? "<br><br><b>Orphan placement chose itself.</b> " + placementNote : "");
+    return;
+  }
+  if (profile.thresholdMode === "none") {
+    host.innerHTML = "<b>There is no pairing bar.</b> Two rows facing each other inside an edit block pair no matter how "
+      + "little they share - ADR-0001 says why. Switch the bar to "
+      + "\"half the compared columns\" to see the alternative we turned down: the rows that have nothing in common "
+      + "split into a removed row and an added row instead of being called one heavily edited row.";
+    return;
+  }
+  if (trace.length === 0) {
+    host.innerHTML = "<b>The pairing threshold is not in play.</b> Every row either survived unchanged or has no "
+      + "counterpart to be scored against - there are no edit blocks in this comparison. Change a cell on the right to make one.";
+    return;
+  }
+  const need = RowAlignment.pairBar(n, profile);
+  const lines = trace.map((t) => {
+    const same = Math.round(t.score * n);
+    return "<li>Left <b>" + left.rows[t.leftIndex][0] + "</b> vs right <b>" + right.rows[t.rightIndex][0] + "</b>: "
+      + same + " of " + n + " cells match (" + Math.round(t.score * 100) + "%) - "
+      + (t.paired ? "at or above the bar, so they are <b>one changed row</b>." : "below the bar, so they <b>split into a removed row and an added row</b>.")
+      + "</li>";
+  });
+  host.innerHTML = "<b>Why rows paired or split.</b> Inside an edit block, two rows must match on at least <b>"
+    + need + " of " + n + "</b> cells to count as the same row edited"
+    + (profile.thresholdMode === "auto"
+        ? " - half the compared columns, derived from the file rather than asked of the user."
+        : ", from the hand-set " + Math.round(profile.pairThreshold * 100) + "%.")
+    + "<ul>" + lines.join("") + "</ul>"
+    + "<span class='ceiling'>A row matching on all " + n + " cells never lands in an edit block - it would have survived the "
+    + "alignment instead - so the most any pair here can match on is " + (n - 1) + " of " + n + " cells ("
+    + Math.round((1 - 1 / n) * 100) + "%). Ask for more than that and rows stop pairing entirely. The ceiling moves with the "
+    + "file's width, so the same percentage is generous on a wide file and impossible on a narrow one"
+    + (need > n - 1 ? " - which is exactly where the bar is sitting right now." : ".") + "</span>";
+}
+
+/**
+ * One side of the comparison, painted cell by cell: the
+ * cell is the unit of highlight, not the row. Three marks, and that is all -
+ * a changed cell, an orphan row, and a hatched void where this side has
+ * nothing. An unchanged cell inside a changed row stays completely plain.
+ */
+/* ------------------------------------------------------------------ *
+ * The header, three ways
+ *
+ * Five controls per column - two role toggles, sort, filter, freeze - is
+ * wider than a lot of real columns are, so the header was setting the floor
+ * on column width and the file could not be shown any narrower than its
+ * chrome. Every mature grid solves this the same way, and it is worth naming
+ * because it is not "use an overflow menu", it is the rule underneath that:
+ *
+ *   the header states what is TRUE about the column, and hides what is merely
+ *   POSSIBLE until asked.
+ *
+ * A sort that is off, a filter that is not filtering and a freeze that is not
+ * freezing are all invitations, not information. Drawn at rest they cost width
+ * on every column to inform you about none of them. So the two narrow variants
+ * below draw the name, draw only the controls that are currently doing
+ * something, and put the rest one press away - Excel, Sheets, Airtable and
+ * AG Grid all land here. They differ in where "one press away" leads.
+ * ------------------------------------------------------------------ */
+const HEADERS = [
+  { id: "tworow", label: "Name, then key / skip / ⋮", colw: 116,
+    note: "The chosen one. Two lines, always: the name gets the first to itself, and the second carries the two decisions a user actually makes about a column - key and skip - plus whatever is currently in force, plus one ⋮ for everything else. The role toggles stay visible because they are the reason the header exists at all (ADR-0004); the sort, the filter and the freeze go behind the ⋮ because at rest they have nothing to say. Costs one line of height and about 116px of width, against 148 for drawing all five." },
+  { id: "menu", label: "Name, live state, and one ⋮", colw: 104,
+    colbar: false,
+    note: "One line instead of two: the role toggles join the others behind the ⋮, and the header carries the name plus only the settings actually in force. Narrower again, and it gives back a line of height - but naming a key column is now open-then-choose, and that is the one thing users do to a column constantly." },
+  { id: "bar", label: "Name and live state; controls in one bar", colw: 88,
+    colbar: true,
+    note: "The press selects the column and the controls appear ONCE, in a bar above the grid, instead of once per column. Narrowest of all, and the only one where the control surface does not multiply by the number of columns - but the controls are now far from the column they act on, and at this floor units_ordered, units_shipped and unit_price all render as \"uni...\"." },
+  { id: "full", label: "Every control inline (superseded)", colw: 148,
+    note: "What we had: five controls per column, drawn whether or not any of them is doing anything. Kept for comparison, because it is the thing the first variant is an answer to. This is the only variant the density, layout and role-display switchers above still apply to." },
+];
+
+const setHeader = (i) => () => {
+  state.header = i;
+  state.openMenu = null;
+  try { history.replaceState(null, "", "?header=" + HEADERS[i].id); } catch (e) { /* file:// */ }
+  return "Column header: " + HEADERS[i].label.toLowerCase() + ". " + HEADERS[i].note;
+};
+
+/**
+ * The menu remembers WHICH SIDE it was opened from. Both panes draw the same
+ * column, so anchoring by name alone opened the left pane's menu when you
+ * pressed the right pane's button, and the popover appeared over the wrong
+ * half of the screen.
+ */
+const openMenu = (name, side) => () => {
+  const same = state.openMenu === name && state.menuSide === side;
+  state.openMenu = same ? null : name;
+  state.menuSide = same ? null : side;
+  state.openFilter = null;
+  return state.openMenu ? "Opened the column menu for " + name + "." : "Closed the column menu.";
+};
+
+const selectColumn = (name) => () => {
+  state.selected = state.selected === name ? null : name;
+  return state.selected
+    ? "Selected " + name + ". Its controls are in the bar above the grid - one bar, however many columns the file has."
+    : "Deselected " + name + ".";
+};
+
+/* -- the four controls, built once and composed by each variant ---------- */
+
+function sortButton(name, worded) {
+  const at = state.sortOrder.findIndex((x) => x.column === name);
+  const b = document.createElement("button");
+  b.className = "sort" + (at >= 0 ? " on" : "");
+  const glyph = at < 0 ? "⇅"
+    : ARROW[state.sortOrder[at].direction] + (state.sortOrder.length > 1 ? String(at + 1) : "");
+  b.innerHTML = glyph + (worded ? " <span>" + (at < 0 ? "Sort" : "Sorted") + "</span>" : "");
+  b.title = at < 0 ? "Sort by " + name
+    : "Sort key " + (at + 1) + " of " + state.sortOrder.length + " - click to "
+      + (state.sortOrder[at].direction === "asc" ? "reverse it" : "stop sorting by it");
+  b.onclick = (e) => { e.stopPropagation(); run(cycleSort(name)); };
+  return b;
+}
+
+function filterButton(name, worded) {
+  const active = state.filters[name];
+  const b = document.createElement("button");
+  b.className = "filter" + (active || state.openFilter === name ? " on" : "");
+  b.innerHTML = ICONS.filter + (worded ? "<span>" + (active ? "Filtered" : "Filter") + "</span>" : "");
+  b.title = active
+    ? "Filtered: " + name + " " + RowAlignment.FILTER_OPS[active.op].label
+      + (RowAlignment.FILTER_OPS[active.op].args ? " " + active.a : "") + " - click to change it"
+    : "Filter on " + name;
+  b.onclick = (e) => { e.stopPropagation(); state.openMenu = null; run(openFilter(name)); };
+  return b;
+}
+
+function pinButton(name, worded) {
+  const on = state.pinned.indexOf(name) >= 0;
+  const b = document.createElement("button");
+  b.className = "pinbtn" + (on ? " on" : "");
+  b.innerHTML = ICONS.pin + (worded ? "<span>" + (on ? "Frozen" : "Freeze") + "</span>" : "");
+  b.title = on
+    ? "Frozen: " + name + " stays on screen while the rest scrolls - click to unfreeze it"
+    : "Freeze " + name + " so it stays on screen while you scroll right";
+  b.onclick = (e) => { e.stopPropagation(); run(togglePin(name)); };
+  return b;
+}
+
+/**
+ * The role lives on the column, where the column is - not in a settings dialog
+ * the user has to go find and then map back to a name (ADR-0004).
+ */
+const TWO_TOGGLE = { toggles: true, mute: "all", icons: true };
+
+function roleGroup(name, role, worded, forced) {
+  const roles = document.createElement("div");
+  roles.className = "roles";
+  const words = WORDINGS[state.wording].words;
+  const disp = forced || (worded ? { toggles: true, mute: "none", icons: true } : DISPLAYS[state.display]);
+  (disp.toggles ? ["key", "ignored"] : ["standard", "key", "ignored"]).forEach((v) => {
+    const b = document.createElement("button");
+    const mute = disp.mute === "all" || (disp.mute === "unselected" && v !== role);
+    b.innerHTML = (disp.icons ? ICONS[v] : "") + (mute ? "" : "<span>" + words[v] + "</span>");
+    b.className = (v === role ? "on" : "") + (mute ? " iconly" : "");
+    b.title = disp.toggles
+      ? (v === role ? "Currently " + words[v] + " - click to clear it. " : "Make this column " + words[v] + ". ") + ROLE_HELP[v]
+      : words[v] + " - " + ROLE_HELP[v];
+    b.onclick = (e) => { e.stopPropagation(); run(disp.toggles ? toggleRole(name, v) : setRole(name, v)); };
+    roles.append(b);
+  });
+  return roles;
+}
+
+/**
+ * What is true about this column right now, and nothing else. An empty result
+ * is the point: an untouched column is just its name, and that is what buys
+ * back the width.
+ */
+function stateChips(name, role, includeKey) {
+  const box = document.createElement("span");
+  box.className = "chips";
+  if (includeKey && role === "key") {
+    const b = document.createElement("button");
+    b.className = "chip on";
+    b.innerHTML = ICONS.key;
+    b.title = "Key column - click to clear it. " + ROLE_HELP.key;
+    b.onclick = (e) => { e.stopPropagation(); run(toggleRole(name, "key")); };
+    box.append(b);
+  }
+  // An ignored column needs no chip: the struck-through name already says it,
+  // and a text decoration costs no width where a glyph costs 18px.
+  if (state.pinned.indexOf(name) >= 0) box.append(pinButton(name, false));
+  if (state.filters[name]) box.append(filterButton(name, false));
+  if (state.sortOrder.some((x) => x.column === name)) box.append(sortButton(name, false));
+  return box;
+}
+
+/**
+ * What is behind the press. It holds only what the header did not already draw:
+ * where the role toggles are on the header, repeating them here would make the
+ * menu look like the place roles are set, and they are not.
+ */
+function columnMenu(name, role, withRoles) {
+  const m = document.createElement("div");
+  m.className = "filterpop colmenu";
+  const title = document.createElement("div");
+  title.className = "menutitle";
+  title.textContent = name;
+  m.append(title);
+  if (withRoles) {
+    const rowRole = document.createElement("div");
+    rowRole.className = "menurow";
+    rowRole.append(roleGroup(name, role, true));
+    m.append(rowRole);
+  }
+  const rowView = document.createElement("div");
+  rowView.className = "menurow wide";
+  rowView.append(sortButton(name, true), filterButton(name, true), pinButton(name, true));
+  const hint = document.createElement("div");
+  hint.className = "hint";
+  hint.textContent = withRoles
+    ? "The top row is what the column IS - part of the comparison. The bottom row is what you are "
+      + "doing to the view, and none of it can move a row."
+    : "All three are view controls: they change what you are shown, never which rows paired up. "
+      + "The column's role stays on the header, because that is a decision about the comparison.";
+  m.append(rowView, hint);
+  m.onclick = (e) => e.stopPropagation();
+  return m;
+}
+
+/** The wide variant's header: every control, drawn whether or not it is on. */
+function buildFullHeader(th, label, name, role) {
+  const quiet = DENSITIES[state.density].id === "hover" ? " viewctl" : "";
+  const sort = sortButton(name, false);
+  const funnel = filterButton(name, false);
+  const pin = pinButton(name, false);
+  [[sort, state.sortOrder.some((x) => x.column === name)],
+   [funnel, !!state.filters[name]],
+   [pin, state.pinned.indexOf(name) >= 0]].forEach(([b, on]) => { if (!on) b.className += quiet; });
+
+  const stacked = LAYOUTS[state.layout].id === "stacked";
+  if (!stacked) label.append(pin, funnel, sort);
+  const roles = roleGroup(name, role, false);
+  if (stacked) {
+    const icons = document.createElement("div");
+    icons.className = "headicons";
+    const grow = document.createElement("div");
+    grow.className = "grow";
+    icons.append(roles, grow, pin, funnel, sort);
+    th.append(label, icons);
+  } else {
+    th.append(label, roles);
+  }
+}
+
+function sideGrid(title, rows, columns, tbl, side, otherTbl, otherSide) {
+  const wrap = document.createElement("div");
+  const heading = document.createElement("div");
+  heading.className = "side-title";
+  heading.textContent = title;
+
+  const t = document.createElement("table");
+  // A column gets a floor, not a share: below it the text is unreadable, so the
+  // grid scrolls instead of squeezing. At four columns the floor never binds and
+  // the table still fills its half of the page.
+  t.style.minWidth = (46 + columns.length * colw()) + "px";
+
+  // Which columns are frozen, in the FILE's order rather than the order they
+  // were clicked - freezing c and then a must not put a to the right of c.
+  const nameAt = (c) => (c[side] === null ? null : tbl.columns[c[side]].name);
+  const frozen = columns.filter((c) => { const n = nameAt(c); return n && state.pinned.indexOf(n) >= 0; });
+  const lastFrozen = frozen.length ? frozen[frozen.length - 1] : null;
+  const at = state.stops[state.cursor];
+
+  const head = document.createElement("tr");
+  // The row's number in its own file, not its position in the aligned view.
+  // Once a key join reorders the right side, this is the only thing tying a row
+  // back to where the user will actually find it on disk.
+  const variant = HEADERS[state.header];
+  const numHead = document.createElement("th");
+  // The row-number header has no controls, but it sets the row's height, so it
+  // has to shrink with the rest or the shorter header buys nothing.
+  numHead.className = "rownum" + (variant.id === "full" ? "" : " narrow");
+  head.append(numHead);
+  columns.forEach((c) => {
+    const th = document.createElement("th");
+    if (c[side] === null) {
+      th.className = "void" + (variant.id === "full" ? "" : " narrow");
+      if (frozen.indexOf(c) >= 0) th.classList.add("pin");
+      if (c === lastFrozen) th.classList.add("pinlast");
+      head.append(th);
+      return;
+    }
+    const name = tbl.columns[c[side]].name;
+    // Two roles, and the difference between them is the pending state. The
+    // toggles show the DRAFT, because that is what the user just clicked; the
+    // header's own class shows what is actually IN FORCE, because that is what
+    // the cells under it were compared under. A column where the two disagree
+    // is staged, and says so at rest (ADR-0013).
+    const role = roleOf(state.draft, name);
+    const inForce = roleOf(state.applied, name);
+    // Present here, absent over there: the column itself is a difference.
+    th.className = (c[otherSide] === null && !c.ignored ? "onesided " : "") + "role-" + inForce;
+    if (STAGEDS[state.staged].mark && role !== inForce) {
+      th.classList.add("staged");
+      th.title = name + " is staged as " + WORDINGS[state.wording].words[role]
+        + " and is still " + WORDINGS[state.wording].words[inForce] + " in the comparison on screen."
+        + " Press Apply to recompute.";
+    }
+    // A key nobody chose looks different from one the user set, or a
+    // mis-proposal becomes their mistake instead of ours (ADR-0013).
+    if (proposedKey(name) && role === inForce) {
+      th.classList.add("proposed");
+      th.title = name + " is the key Captain Grid proposed: the leftmost column whose values are unique"
+        + " and non-blank on both sides. Nobody chose it. Change any role and the proposal is gone"
+        + " for good - the profile is yours from then on.";
+    }
+    if (frozen.indexOf(c) >= 0) th.classList.add("pin");
+    if (c === lastFrozen) th.classList.add("pinlast");
+    // "narrow" is the one-line treatment; the two-row variant keeps its second
+    // line but still drops the shouty upper-case name, so it takes the type
+    // half of that class on its own.
+    if (variant.id === "menu" || variant.id === "bar") th.classList.add("narrow");
+    if (variant.id === "tworow") th.classList.add("tworow");
+    if (variant.id === "bar" && state.selected === name) th.classList.add("selected");
+
+    const label = document.createElement("div");
+    label.className = "colname";
+    const text = document.createElement("span");
+    text.textContent = name;
+    label.append(text);
+
+    const openHere = state.openMenu === name && state.menuSide === side;
+    const more = document.createElement("button");
+    more.className = "more" + (openHere ? " on" : "");
+    more.innerHTML = "\u22EE";
+    more.title = "Sort, filter and freeze " + name;
+    more.onclick = (e) => { e.stopPropagation(); run(openMenu(name, side)); };
+
+    if (variant.id === "full") {
+      buildFullHeader(th, label, name, role);
+    } else if (variant.id === "tworow") {
+      // The second line, always: the two role toggles on the left because they
+      // are the decisions the user actually makes about a column, whatever is
+      // currently in force in the middle, and one press for the rest.
+      const icons = document.createElement("div");
+      icons.className = "headicons";
+      const grow = document.createElement("div");
+      grow.className = "grow";
+      icons.append(roleGroup(name, role, false, TWO_TOGGLE), grow, stateChips(name, role, false), more);
+      th.append(label, icons);
+    } else {
+      // Name, then only what is actually true about the column. A control that
+      // is off says nothing, so it is not drawn - which is the whole reason
+      // these two variants can live at a hundred pixels and the first cannot.
+      label.append(stateChips(name, role, true));
+      more.className += openHere ? "" : " viewctl";
+      if (variant.id === "menu") {
+        label.append(more);
+      } else {
+        // In the toolbar variant the header itself is the control: clicking it
+        // selects the column and the one bar above the grid becomes its bar.
+        th.classList.add("clickable");
+        th.onclick = () => run(selectColumn(name));
+      }
+      th.append(label);
+    }
+
+    // Both popovers hang off the header they were opened from, on the side they
+    // were opened from - the same column is drawn twice and they must not swap.
+    if (openHere) th.append(columnMenu(name, role, variant.id !== "tworow"));
+    if (state.openFilter === name && side === "leftIndex") {
+      th.append(filterPopover(name, c, state.left, state.right, state.applied));
+    }
+    head.append(th);
+  });
+  t.append(head);
+
+  rows.forEach((r, n) => {
+    const tr = document.createElement("tr");
+    const idx = r[side];
+    const orphan = idx !== null && r.status !== "changed" && r.status !== "unchanged";
+    if (orphan) tr.className = "orphan";
+
+    const num = document.createElement("td");
+    num.className = "rownum";
+    if (idx === null) {
+      num.className += " void";
+    } else {
+      const mark = document.createElement("i");
+      mark.className = orphan ? "orphan"
+        : r.changedColumns.length ? "changed"
+        : (r.minorColumns || []).length ? "minor" : "";
+      num.append(mark, String(idx + 1));
+    }
+    tr.append(num);
+
+    columns.forEach((c, ci) => {
+      const td = document.createElement("td");
+      if (frozen.indexOf(c) >= 0) td.classList.add("pin");
+      if (c === lastFrozen) td.classList.add("pinlast");
+      // The cursor lands on a cell for a changed column, and on the row number
+      // end of the row for an orphan, where the whole row is the difference.
+      if (at && at.rowIndex === n && (at.key === c.key || (at.key === null && ci === 0))) {
+        td.classList.add("cursor");
+      }
+      if (idx === null || c[side] === null) {
+        td.classList.add("void");
+      } else if (c.ignored && !(r.promoted && r.changedColumns.indexOf(c.key) >= 0)) {
+        // An ignored column is still data the user wants to READ - they said
+        // not to compare it, not that it stopped being interesting. So it gets
+        // no mark of any kind, not even a one-sided one: an ignored
+        // column looks exactly like every other column, and a grey wash down
+        // the whole column is a louder highlight than the diff it replaced.
+        // The role is stated once, in the header, where it was set.
+        td.textContent = fmt(tbl.rows[idx][c[side]]);
+      } else if (c[otherSide] === null) {
+        td.classList.add("onesided");
+        td.textContent = fmt(tbl.rows[idx][c[side]]);
+      } else if ((r.minorColumns || []).indexOf(c.key) >= 0 && !r.promoted) {
+        // Being ignored, not being hidden - there is a mark to notice.
+        td.classList.add("minorcell");
+        td.textContent = fmt(tbl.rows[idx][c[side]]);
+      } else if (r.changedColumns.indexOf(c.key) >= 0) {
+        td.classList.add("diffcell");
+        if ((r.minorColumns || []).indexOf(c.key) >= 0) td.classList.add("minor");
+        // Highlight only the characters that actually differ, so A-1001 against
+        // A-1002 shows which digit moved rather than shouting the whole cell.
+        td.innerHTML = charHighlight(tbl.rows[idx][c[side]], otherTbl.rows[r[otherSide]][c[otherSide]]);
+      } else {
+        td.textContent = fmt(tbl.rows[idx][c[side]]);
+      }
+      tr.append(td);
+    });
+    t.append(tr);
+  });
+
+  const scroll = document.createElement("div");
+  scroll.className = "scroll";
+  scroll.append(t);
+  wrap.className = "pane";
+  wrap.append(heading, scroll);
+  return wrap;
+}
+
+const esc = (str) => str.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+
+/** Trim the shared head and tail off two rendered values; whatever is left in
+ *  the middle is the actual edit. Character-level. */
+function charHighlight(mine, theirs) {
+  const a = fmt(mine), b = fmt(theirs);
+  if (a === b) return esc(a);
+  let head = 0;
+  while (head < a.length && head < b.length && a[head] === b[head]) head++;
+  let tail = 0;
+  while (tail < a.length - head && tail < b.length - head && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail++;
+  const mid = a.slice(head, a.length - tail);
+  return esc(a.slice(0, head))
+    + (mid ? "<span class='charhi'>" + esc(mid) + "</span>" : "")
+    + esc(a.slice(a.length - tail));
+}
+
+/** The marker strip between the grids: a shape, not just a colour. */
+function gutter(rows) {
+  const g = document.createElement("div");
+  g.className = "gutter";
+  // A hidden title of the same height as the panes', so the strip starts level
+  // with them, and a scroller of its own that the panes drive.
+  const title = document.createElement("div");
+  title.className = "side-title";
+  const scroll = document.createElement("div");
+  scroll.className = "scroll";
+  const head = document.createElement("div");
+  head.className = "head";
+  scroll.append(head);
+  rows.forEach((r) => {
+    const d = document.createElement("div");
+    d.className = r.status;
+    d.textContent = { added: "+", removed: "-", changed: "~", unchanged: "" }[r.status];
+    scroll.append(d);
+  });
+  g.append(title, scroll);
+  return g;
+}
+
+/**
+ * Every place the difference cursor can stop, in reading order: down the rows,
+ * left to right within a row. An orphan row is one stop, because the whole row
+ * is the difference and there is nothing to pick out inside it. This runs over
+ * the rows AS SHOWN, so a filter or a sort moves the walk with the view, and
+ * an unimportant difference is a stop only once the user has asked to see it.
+ */
+function stopsFor(rows, columns) {
+  const stops = [];
+  rows.forEach((r, rowIndex) => {
+    if (r.status === "added" || r.status === "removed") {
+      stops.push({ rowIndex, key: null, column: null });
+      return;
+    }
+    columns.forEach((c) => {
+      if (r.changedColumns.indexOf(c.key) >= 0) {
+        stops.push({ rowIndex, key: c.key, column: c.key });
+      }
+    });
+  });
+  return stops;
+}
+
+/**
+ * Freezing, measured. The frozen columns keep their document order, so their
+ * sticky offsets are just the widths of whatever is frozen to their left - no
+ * need to read positions back out of a layout the stickiness is changing.
+ */
+function freezeColumns(pane) {
+  const heads = pane.querySelectorAll("th");
+  let x = 0;
+  heads.forEach((th, i) => {
+    if (!th.classList.contains("rownum") && !th.classList.contains("pin")) return;
+    th.style.left = x + "px";
+    pane.querySelectorAll("tr").forEach((tr) => {
+      const cell = tr.children[i];
+      if (cell && cell !== th) cell.style.left = x + "px";
+    });
+    x += th.getBoundingClientRect().width;
+  });
+  return x;
+}
+
+/**
+ * The marker strip is not a table, so its rows only line up with the grid's by
+ * arithmetic - and the arithmetic was wrong by a pixel a row, which is invisible
+ * at four rows and a row and a half out by twenty. Measure instead of guessing.
+ */
+function alignGutter(pane, gutScroll) {
+  const trs = pane.querySelectorAll("tr");
+  if (!trs.length) return;
+  // The pane's own top, border included - the strip has no border of its own,
+  // so measuring from the table instead leaves every mark a pixel high.
+  const top = pane.getBoundingClientRect().top;
+  const first = trs[1] ? trs[1].getBoundingClientRect().top : top;
+  gutScroll.children[0].style.height = (first - top) + "px";
+  for (let i = 1; i < trs.length && gutScroll.children[i]; i++) {
+    const h = trs[i].getBoundingClientRect().height;
+    gutScroll.children[i].style.height = h + "px";
+    gutScroll.children[i].style.lineHeight = h + "px";
+  }
+}
+
+/** Two panes and the marker strip, scrolled as one surface. */
+function syncPanes(panes, gut, after) {
+  let lock = false;
+  panes.forEach((from) => {
+    from.addEventListener("scroll", () => {
+      if (!lock) {
+        lock = true;
+        panes.forEach((to) => {
+          if (to === from) return;
+          to.scrollLeft = from.scrollLeft;
+          to.scrollTop = from.scrollTop;
+        });
+        if (gut) gut.scrollTop = from.scrollTop;
+        lock = false;
+      }
+      if (after) after();
+    });
+  });
+}
+
+/**
+ * A popover anchored to a column header, which is a hard place to hang one: the
+ * header sticks inside a box that scrolls both ways, and that box clips it. So
+ * it is lifted to a fixed layer and positioned by hand against the header's own
+ * rectangle - below it if there is room, flipped above if there is not, and
+ * always pulled back inside the window rather than off the edge. Re-run on
+ * every scroll, or it would stay where the column used to be.
+ */
+function placePopover() {
+  const pop = document.querySelector("#grids .filterpop");
+  if (!pop) return;
+  const th = pop.parentElement;
+  const r = th.getBoundingClientRect();
+  pop.style.position = "fixed";
+  pop.style.top = "0px";
+  pop.style.left = "0px";
+  const w = pop.offsetWidth, h = pop.offsetHeight;
+  const M = 8;
+  // Anchored to the header's own left edge, but never off either side of the
+  // window - on the right-hand pane's last column that is the difference
+  // between a usable panel and one half off screen.
+  const left = Math.max(M, Math.min(r.left, window.innerWidth - w - M));
+  const below = r.bottom + 2;
+  const top = below + h <= window.innerHeight - M ? below : Math.max(M, r.top - h - 2);
+  pop.style.left = Math.round(left) + "px";
+  pop.style.top = Math.round(top) + "px";
+}
+
+// The header is fixed to the window while the page is not, so a page scroll
+// moves the column out from under an open popover unless we follow it.
+window.addEventListener("scroll", placePopover, { passive: true });
+window.addEventListener("resize", placePopover);
+
+/** The cursor drags the viewport onto the difference, clearing the frozen edge. */
+function scrollToCursor(pane, frozenWidth) {
+  const cell = pane.querySelector("td.cursor");
+  if (!cell) return;
+  const x = cell.offsetLeft, w = cell.offsetWidth;
+  if (x - frozenWidth < pane.scrollLeft) pane.scrollLeft = Math.max(0, x - frozenWidth - 24);
+  else if (x + w > pane.scrollLeft + pane.clientWidth) pane.scrollLeft = x + w - pane.clientWidth + 24;
+  const y = cell.offsetTop, h = cell.offsetHeight;
+  const headroom = 66;
+  if (y - headroom < pane.scrollTop) pane.scrollTop = Math.max(0, y - headroom - 20);
+  else if (y + h > pane.scrollTop + pane.clientHeight) pane.scrollTop = y + h - pane.clientHeight + 20;
+}
+
+// One document-level handler rather than one per popover: clicking anywhere
+// that is not the panel or its funnel closes it.
+document.addEventListener("click", () => {
+  if (!state) return;
+  if (state.openFilter || state.openMenu) {
+    run(() => { state.openFilter = null; state.openMenu = null; state.menuSide = null; return lastAction; });
+  }
+});
+
+/** ?header=menu opens straight into a variant, so one can be linked, not described. */
+function headerFromUrl() {
+  const want = new URLSearchParams(location.search).get("header");
+  const at = HEADERS.findIndex((h) => h.id === want);
+  return at < 0 ? 0 : at;
+}
+
+// The difference walk is bound to a key, because once a file is wide enough to need
+// the walk at all, reaching for the mouse between every stop is the whole cost
+// back again.
+document.addEventListener("keydown", (e) => {
+  if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === "n") { e.preventDefault(); run(moveCursor(1)); }
+  if (e.key === "p") { e.preventDefault(); run(moveCursor(-1)); }
+  // The apply affordance has to be reachable from the keyboard (ADR-0013), and
+  // so does the way out of one that is running: a user who staged a key column
+  // on a half-million-row pair and changed their mind should not have to go and
+  // find a button with the mouse. In the extension these are commands with
+  // keybindings; here they are the nearest honest stand-in.
+  if (e.key === "a" && !state.applying) { e.preventDefault(); run(applyDraft); }
+  if (e.key === "z" && !state.applying) { e.preventDefault(); run(revertDraft); }
+  if (e.key === "Escape" && state.applying) { e.preventDefault(); run(cancelApply); }
+});
+
+/**
+ * The switcher, as a floating bar rather than another select in the settings
+ * panel: the thing being compared is the whole header, so it has to be
+ * switchable while looking at the grid, not while looking at a form.
+ */
+function renderVariantBar() {
+  const bar = el("variantbar");
+  bar.innerHTML = "";
+  /** One question, its answers, and whatever readout belongs to it. */
+  const group = (title, choices, chosenAt, pick, tail) => {
+    const row = document.createElement("div");
+    row.className = "vgroup";
+    const label = document.createElement("span");
+    label.textContent = title;
+    row.append(label);
+    choices.forEach((c, i) => {
+      const b = document.createElement("button");
+      b.textContent = c.label;
+      b.className = i === chosenAt ? "on" : "";
+      b.title = c.note;
+      b.onclick = () => run(pick(i));
+      row.append(b);
+    });
+    if (tail) row.append(tail);
+    bar.append(row);
+  };
+
+  const w = document.createElement("span");
+  w.className = "floor";
+  w.id = "fitreadout";
+  w.textContent = colw() + "px floor";
+
+  group("Column header:", HEADERS, state.header, setHeader, w);
+  // The second question on trial down here: where the pending state is
+  // announced. Same bar, because it is the same kind of question - one you can
+  // only answer while looking at the thing rather than at a form.
+  group("Pending state:", STAGEDS, state.staged, setStaged, null);
+}
+
+/**
+ * One control surface for the whole grid instead of one per column. Only the
+ * "bar" variant has it - and the empty state is deliberately loud, because
+ * "select a column first" is the cost this variant is being judged on.
+ */
+function renderColBar() {
+  const host = el("colbar");
+  host.innerHTML = "";
+  if (!HEADERS[state.header].colbar) { host.hidden = true; return; }
+  host.hidden = false;
+  if (!state.selected) {
+    host.innerHTML = "<span class='empty'>No column selected - click a column header to set its role, "
+      + "sort it, filter it or freeze it.</span>";
+    return;
+  }
+  const name = state.selected;
+  const title = document.createElement("b");
+  title.textContent = name;
+  host.append(title, roleGroup(name, roleOf(state.draft, name), true),
+              sortButton(name, true), filterButton(name, true), pinButton(name, true));
+  const close = document.createElement("button");
+  close.className = "closebtn";
+  close.textContent = "done";
+  close.onclick = () => run(selectColumn(name));
+  host.append(close);
+}
+
+/**
+ * The staged profile's strip: what is waiting, and the press that lands it.
+ *
+ * First in the section, so it is first in its tab order - ADR-0013 asks for the
+ * apply affordance to be reachable from the keyboard, and the keys are bound
+ * below as well because three of the header's five controls already live behind
+ * a menu.
+ */
+function renderStageBar() {
+  const host = el("stagebar");
+  host.innerHTML = "";
+  const changes = pendingChanges();
+  const busy = state.applying;
+  host.className = "stagebar" + (changes.length && !busy ? " dirty" : "");
+
+  const apply = document.createElement("button");
+  apply.className = "applybtn";
+  apply.textContent = busy ? "Recomputing\u2026" : "Apply";
+  // Greyed while one is in flight, which is what keeps two applies from racing
+  // at all. It is not the whole answer: the user who has changed their mind
+  // still needs Cancel, and the engine still needs the request id.
+  apply.disabled = busy || !changes.length;
+  apply.onclick = () => run(applyDraft);
+  host.append(apply);
+
+  if (busy) {
+    const stop = document.createElement("button");
+    stop.textContent = "Cancel";
+    stop.onclick = () => run(cancelApply);
+    host.append(stop);
+    const said = document.createElement("span");
+    said.className = "pendingcount";
+    said.textContent = "request " + busy.id + " in flight \u00b7 " + busy.changes.length
+      + " change" + (busy.changes.length === 1 ? "" : "s") + " \u00b7 the result below is the old one";
+    host.append(said);
+  } else if (changes.length) {
+    const back = document.createElement("button");
+    back.textContent = "Revert";
+    back.onclick = () => run(revertDraft);
+    host.append(back);
+    const said = document.createElement("span");
+    said.className = "pendingcount";
+    said.textContent = changes.length + " staged change" + (changes.length === 1 ? "" : "s")
+      + " \u00b7 the result below does not include " + (changes.length === 1 ? "it" : "them") + " yet";
+    host.append(said);
+  } else {
+    const said = document.createElement("span");
+    said.className = "clean";
+    said.textContent = "Nothing staged - the result below reflects every setting here.";
+    host.append(said);
+  }
+
+  const keys = document.createElement("span");
+  keys.className = "key";
+  keys.textContent = busy ? "esc cancels" : "a applies \u00b7 z reverts";
+  host.append(keys);
+
+  // Which alignment the APPLIED profile actually reached. Removing every key
+  // column is a supported choice (ADR-0013) and the fallback is stated rather
+  // than left for the user to infer from the rows.
+  const written = SAVED.get(pairName());
+  const reached = document.createElement("span");
+  reached.className = "applied";
+  const keyed = state.applied.keyColumns;
+  reached.innerHTML = keyed.length
+    ? "Comparing with a <b>key join</b> on <b>" + keyed.join(" + ") + "</b>"
+      + (state.keyOrigin === "proposed" ? " - proposed, not chosen" : "")
+    : "No key columns: comparing by <b>content and order</b>";
+  reached.innerHTML += written
+    ? " \u00b7 profile written for " + pairName() + " (write " + written.at + ", on apply)"
+    : "";
+  host.append(reached);
+
+  // What is waiting, named. A count says the view is stale; it does not say
+  // what the user is about to pay seconds for.
+  const list = el("pendinglist");
+  list.innerHTML = "";
+  const naming = busy ? busy.changes : changes;
+  list.hidden = !naming.length;
+  naming.forEach((c) => {
+    const li = document.createElement("li");
+    li.textContent = c.text;
+    list.append(li);
+  });
+}
+
+/**
+ * The staleness, said where the grid is.
+ *
+ * The whole risk ADR-0013 takes is a user reading a result that no longer
+ * reflects what they have set, and the controls are a page-scroll away from the
+ * rows. One of the three variants leaves this out on purpose, to show what that
+ * costs.
+ */
+function renderStaleBanner() {
+  const host = el("stalebanner");
+  host.innerHTML = "";
+  const changes = pendingChanges();
+  const busy = state.applying;
+  if (!STAGEDS[state.staged].banner || (!changes.length && !busy)) {
+    host.hidden = true;
+    return;
+  }
+  host.hidden = false;
+  const said = document.createElement("span");
+  const n = (busy ? busy.changes : changes).length;
+  said.innerHTML = busy
+    ? "<b>Recomputing.</b> This is still the previous result - it stays up, and stays scrollable, until the new one lands."
+    : "<b>" + n + " change" + (n === 1 ? "" : "s") + " staged.</b> This result was computed before "
+      + (n === 1 ? "it" : "them") + ", so it is out of date with the profile above.";
+  host.append(said);
+  const spacer = document.createElement("span");
+  spacer.className = "spacer";
+  host.append(spacer);
+  const act = document.createElement("button");
+  act.textContent = busy ? "Cancel" : "Apply";
+  act.onclick = () => run(busy ? cancelApply : applyDraft);
+  host.append(act);
+}
+
+function render() {
+  renderVariantBar();
+  renderStageBar();
+  renderStaleBanner();
+  renderControls();
+  renderFreeplay();
+  renderScenarios();
+  renderResult();
+}
+
+reset();
+render();
+</script>
+</body>
+</html>

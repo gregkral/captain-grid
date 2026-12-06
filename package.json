@@ -1,0 +1,832 @@
+{
+  "name": "captain-grid",
+  "displayName": "Captain Grid",
+  "description": "Fast viewing and comparing of tabular data in VS Code.",
+  "version": "0.1.63",
+  "publisher": "gregkral",
+  "icon": "media/icon.png",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/gregkral/captain-grid.git"
+  },
+  "homepage": "https://github.com/gregkral/captain-grid#readme",
+  "bugs": {
+    "url": "https://github.com/gregkral/captain-grid/issues"
+  },
+  "pricing": "Free",
+  "preview": true,
+  "galleryBanner": {
+    "color": "#1E2A3A",
+    "theme": "dark"
+  },
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "categories": [
+    "Data Science",
+    "Visualization",
+    "Notebooks"
+  ],
+  "keywords": [
+    "csv",
+    "tsv",
+    "excel",
+    "xlsx",
+    "spreadsheet",
+    "parquet",
+    "arrow",
+    "diff",
+    "compare",
+    "table",
+    "data viewer",
+    "dataframe",
+    "polars",
+    "pandas",
+    "jupyter"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Captain Grid reads no file content until the folder is trusted. Its tab says so, and offers to trust the folder."
+    }
+  },
+  "activationEvents": [
+    "onUri",
+    "onStartupFinished",
+    "onNotebook:jupyter-notebook",
+    "onNotebook:interactive",
+    "onWebviewPanel:captainGrid.comparison",
+    "onWebviewPanel:captainGrid.viewerPanel"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "captainGrid.openViewer",
+        "title": "Open with Captain Grid"
+      },
+      {
+        "command": "captainGrid.pickViewer",
+        "title": "Viewer",
+        "category": "Captain Grid"
+      },
+      {
+        "command": "captainGrid.snapshotViewer",
+        "title": "Open with Captain Grid"
+      },
+      {
+        "command": "captainGrid.selectVariableForCompare",
+        "title": "Captain Grid: Select for Compare"
+      },
+      {
+        "command": "captainGrid.compareWithSelectedVariable",
+        "title": "Captain Grid: Compare with Selected"
+      },
+      {
+        "command": "captainGrid.selectForCompare",
+        "title": "Captain Grid: Select for Compare"
+      },
+      {
+        "command": "captainGrid.compareWithSelected",
+        "title": "Captain Grid: Compare with Selected"
+      },
+      {
+        "command": "captainGrid.compareSelected",
+        "title": "Captain Grid: Compare Selected"
+      },
+      {
+        "command": "captainGrid.compareTwoFiles",
+        "title": "New Comparison",
+        "category": "Captain Grid"
+      },
+      {
+        "command": "captainGrid.showEngineLog",
+        "title": "Show Engine Log",
+        "category": "Captain Grid"
+      },
+      {
+        "command": "captainGrid.installCommand",
+        "title": "Install 'captain-grid' Command in PATH",
+        "category": "Captain Grid"
+      },
+      {
+        "command": "captainGrid.addAgentInstructions",
+        "title": "Add Agent Instructions",
+        "category": "Captain Grid"
+      },
+      {
+        "command": "captainGrid.buildEnvironment",
+        "title": "Rebuild Python Environment",
+        "category": "Captain Grid"
+      },
+      {
+        "command": "captainGrid.nextDifference",
+        "title": "Go to Next Difference",
+        "category": "Captain Grid",
+        "enablement": "captainGrid.hasNextDifference"
+      },
+      {
+        "command": "captainGrid.previousDifference",
+        "title": "Go to Previous Difference",
+        "category": "Captain Grid",
+        "enablement": "captainGrid.hasPreviousDifference"
+      },
+      {
+        "command": "captainGrid.exchangeSides",
+        "title": "Swap Sides",
+        "category": "Captain Grid",
+        "enablement": "captainGrid.canExchange"
+      },
+      {
+        "command": "captainGrid.applyProfile",
+        "title": "Apply Staged Comparison Changes",
+        "category": "Captain Grid"
+      },
+      {
+        "command": "captainGrid.revertProfile",
+        "title": "Revert Staged Comparison Changes",
+        "category": "Captain Grid"
+      },
+      {
+        "command": "captainGrid.cancelApply",
+        "title": "Cancel Applying Comparison Changes",
+        "category": "Captain Grid"
+      },
+      {
+        "command": "captainGrid.useSelectedRow",
+        "title": "Use Selected Row as Header",
+        "category": "Captain Grid"
+      },
+      {
+        "command": "captainGrid.showFullValue",
+        "title": "Show Full Value"
+      },
+      {
+        "command": "captainGrid.copySelection",
+        "title": "Copy Selection"
+      },
+      {
+        "command": "captainGrid.copyRow",
+        "title": "Copy Row"
+      },
+      {
+        "command": "captainGrid.openAsText",
+        "title": "Open as Text",
+        "category": "Captain Grid",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "captainGrid.help",
+        "title": "Help",
+        "category": "Captain Grid",
+        "icon": "$(question)"
+      },
+      {
+        "command": "captainGrid.saveShownRows",
+        "title": "Save Shown Rows As…",
+        "category": "Captain Grid"
+      },
+      {
+        "command": "captainGrid.switchPage",
+        "title": "Switch Page",
+        "category": "Captain Grid"
+      },
+      {
+        "command": "captainGrid.showColumns",
+        "title": "Show Columns",
+        "category": "Captain Grid"
+      },
+      {
+        "command": "captainGrid.showRows",
+        "title": "Show Rows",
+        "category": "Captain Grid"
+      },
+      {
+        "command": "captainGrid.focusFilter",
+        "title": "Focus Filter",
+        "category": "Captain Grid"
+      },
+      {
+        "command": "captainGrid.clearFilter",
+        "title": "Clear Filter",
+        "category": "Captain Grid"
+      },
+      {
+        "command": "captainGrid.nextMatch",
+        "title": "Next Match",
+        "category": "Captain Grid"
+      },
+      {
+        "command": "captainGrid.previousMatch",
+        "title": "Previous Match",
+        "category": "Captain Grid"
+      },
+      {
+        "command": "captainGrid.goToColumn",
+        "title": "Go to Column",
+        "category": "Captain Grid"
+      },
+      {
+        "command": "captainGrid.readAs",
+        "title": "Read As…",
+        "category": "Captain Grid"
+      },
+      {
+        "command": "captainGrid.refresh",
+        "title": "Refresh",
+        "category": "Captain Grid"
+      },
+      {
+        "command": "captainGrid.openSettings",
+        "title": "Settings",
+        "category": "Captain Grid",
+        "icon": "$(gear)"
+      }
+    ],
+    "languageModelTools": [
+      {
+        "name": "captain-grid_view",
+        "toolReferenceName": "captain-grid_view",
+        "displayName": "View a Tabular File",
+        "userDescription": "Open a tabular file in a Captain Grid viewer.",
+        "modelDescription": "Show the user a tabular file (.csv, .tsv, .xlsx, .xls, .ods, .parquet, .arrow, .jsonl and more), for example one that you wrote. Captain Grid opens the tab in VS Code for the user and returns JSON with \"version\": 1: the link to the tab, which you give to the user, and the file's row count and each column's name and type. It holds counts and column names, never a cell value. Set tab to false for your own checks: you get the same JSON and no tab opens; open a tab only when the user must see the file or the change. A check waits up to 10 minutes, and then fails with the code timeout. After about 30 seconds of reading it returns {\"status\": \"reading\", \"link\"} instead; give the user the link. A failure is {\"error\": {\"code\", \"message\"}}; tell the user the message. A path can be relative to the workspace folder.",
+        "icon": "$(table)",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "The file to open."
+            },
+            "sheet": {
+              "type": "string",
+              "description": "The sheet of a workbook to open. With no sheet, the first sheet opens."
+            },
+            "tab": {
+              "type": "boolean",
+              "description": "True by default: the tab opens for the user. Set it to false for your own checks: you get the same JSON and no tab opens."
+            }
+          },
+          "required": [
+            "path"
+          ]
+        },
+        "canBeReferencedInPrompt": true,
+        "tags": [
+          "captain-grid",
+          "tabular",
+          "data"
+        ]
+      },
+      {
+        "name": "captain-grid_compare",
+        "toolReferenceName": "captain-grid_compare",
+        "displayName": "Compare Two Tabular Files",
+        "userDescription": "Open a Captain Grid comparison of two tabular files.",
+        "modelDescription": "Show the user what changed between two tabular files, and see it yourself: rows unchanged, changed, added and removed, and how many rows differ in each column. Use it to check that a change did what you said. Captain Grid opens the tab in VS Code for the user and returns JSON with \"version\": 1: the link to the tab, which you give to the user, and the comparison's summary and the key columns the rows were matched by. It holds counts and column names, never a cell value. Set tab to false for your own checks: you get the same JSON and no tab opens; open a tab only when the user must see the file or the change. A check waits up to 10 minutes, and then fails with the code timeout. After about 30 seconds of reading it returns {\"status\": \"reading\", \"link\"} instead; give the user the link. A failure is {\"error\": {\"code\", \"message\"}}; tell the user the message. A path can be relative to the workspace folder.",
+        "icon": "$(diff)",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "left": {
+              "type": "string",
+              "description": "The old file."
+            },
+            "right": {
+              "type": "string",
+              "description": "The new file."
+            },
+            "key": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The key columns: rows with the same key are matched. Give it only when the proposed key in an earlier reply was wrong; with no key, Captain Grid proposes one, and the reply's key says which (origin proposed). A key you give comes back as origin chosen."
+            },
+            "sheet": {
+              "type": "string",
+              "description": "The sheet of a workbook to open, on both sides of a comparison. With no sheet, the first sheet opens."
+            },
+            "tab": {
+              "type": "boolean",
+              "description": "True by default: the tab opens for the user. Set it to false for your own checks: you get the same JSON and no tab opens."
+            }
+          },
+          "required": [
+            "left",
+            "right"
+          ]
+        },
+        "canBeReferencedInPrompt": true,
+        "tags": [
+          "captain-grid",
+          "tabular",
+          "data"
+        ]
+      },
+      {
+        "name": "captain-grid_compare_changes",
+        "toolReferenceName": "captain-grid_compare_changes",
+        "displayName": "Compare a Tabular File With Git",
+        "userDescription": "Open a Captain Grid comparison of a tabular file with a git version of it.",
+        "modelDescription": "Show the user what you changed in a tabular file that git tracks: the file at a git ref (HEAD by default), on the left, against the file on disk, on the right. You need no copy of the old file. If git does not hold the file at the ref, the error code is not_in_git: copy the old file and use the compare tool instead. Captain Grid opens the tab in VS Code for the user and returns JSON with \"version\": 1: the link to the tab, which you give to the user, and the comparison's summary and the key columns the rows were matched by. It holds counts and column names, never a cell value. Set tab to false for your own checks: you get the same JSON and no tab opens; open a tab only when the user must see the file or the change. A check waits up to 10 minutes, and then fails with the code timeout. After about 30 seconds of reading it returns {\"status\": \"reading\", \"link\"} instead; give the user the link. A failure is {\"error\": {\"code\", \"message\"}}; tell the user the message. A path can be relative to the workspace folder.",
+        "icon": "$(git-compare)",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "The file that git tracks."
+            },
+            "ref": {
+              "type": "string",
+              "description": "The git version to compare against, such as HEAD~1, a branch or a commit hash. The default is HEAD."
+            },
+            "key": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The key columns: rows with the same key are matched. Give it only when the proposed key in an earlier reply was wrong; with no key, Captain Grid proposes one, and the reply's key says which (origin proposed). A key you give comes back as origin chosen."
+            },
+            "sheet": {
+              "type": "string",
+              "description": "The sheet of a workbook to open, on both sides of a comparison. With no sheet, the first sheet opens."
+            },
+            "tab": {
+              "type": "boolean",
+              "description": "True by default: the tab opens for the user. Set it to false for your own checks: you get the same JSON and no tab opens."
+            }
+          },
+          "required": [
+            "path"
+          ]
+        },
+        "canBeReferencedInPrompt": true,
+        "tags": [
+          "captain-grid",
+          "tabular",
+          "data"
+        ]
+      }
+    ],
+    "configuration": {
+      "title": "Captain Grid",
+      "properties": {
+        "captainGrid.unimportant.surroundingSpaces": {
+          "type": "boolean",
+          "default": true,
+          "order": 0,
+          "description": "Treat leading and trailing spaces as an unimportant difference. Applies to comparisons only."
+        },
+        "captainGrid.unimportant.emptyAgainstMissing": {
+          "type": "boolean",
+          "default": true,
+          "order": 1,
+          "description": "Treat an empty cell against a missing one as an unimportant difference. Applies to comparisons only."
+        },
+        "captainGrid.unimportant.dateFormat": {
+          "type": "boolean",
+          "default": true,
+          "order": 2,
+          "description": "Treat the same date written two ways as an unimportant difference. Applies to comparisons only."
+        },
+        "captainGrid.unimportant.capitalization": {
+          "type": "boolean",
+          "default": false,
+          "order": 3,
+          "description": "Treat a difference in capitalization alone as unimportant. Applies to comparisons only."
+        },
+        "captainGrid.unimportant.capitalisation": {
+          "type": "boolean",
+          "description": "The old name of captainGrid.unimportant.capitalization. Applies to comparisons only.",
+          "deprecationMessage": "Use captainGrid.unimportant.capitalization. Captain Grid moves your value to it."
+        },
+        "captainGrid.numberTolerance": {
+          "type": "number",
+          "default": 0.00001,
+          "minimum": 0,
+          "order": 4,
+          "description": "Numbers that differ by this amount or less compare as equal. 0 is exact equality. Applies to comparisons only."
+        },
+        "captainGrid.epsilon": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The old name of captainGrid.numberTolerance. Applies to comparisons only.",
+          "deprecationMessage": "Use captainGrid.numberTolerance. Captain Grid moves your value to it."
+        },
+        "captainGrid.exactWorkbookNumbers": {
+          "type": "boolean",
+          "default": false,
+          "order": 5,
+          "description": "Read each number in a workbook (.xlsx, .xlsm, .xlsb, .xls, .ods) with all its digits, not rounded to nine decimal places. Workbooks then open about 60% slower. Applies to viewers and comparisons opened after the change."
+        },
+        "captainGrid.rowNumbers": {
+          "type": "boolean",
+          "default": true,
+          "order": 6,
+          "description": "Show the number of each row in its file, in a column at the left edge of the grid. By default, the header row is 1 and the first data row is 2. Applies to viewers, comparisons and notebook outputs, and to tabs already open."
+        },
+        "captainGrid.firstRowNumber": {
+          "type": "number",
+          "enum": [
+            1,
+            0,
+            -1
+          ],
+          "enumDescriptions": [
+            "As Excel counts: the header row is 1 and the first data row is 2.",
+            "As the engine counts, by the row's place in its file: the header row is 0 and the first data row is 1.",
+            "As a DataFrame's index counts: the header row is -1 and the first data row is 0."
+          ],
+          "default": 1,
+          "order": 7,
+          "description": "Count the rows of a file from this number. The row numbers, the number over them and the header row in Read as use it. Applies to viewers, comparisons and notebook outputs, and to tabs already open."
+        },
+        "captainGrid.notebook.output": {
+          "type": "boolean",
+          "default": true,
+          "order": 8,
+          "description": "Offer the Captain Grid viewer for a polars or pandas DataFrame or Series in a notebook cell output. When off, Captain Grid removes this viewer from your kernels, and `captain_grid.compare` still works. Applies to notebooks only, not to comparisons or viewers."
+        },
+        "captainGrid.showEngineMemory": {
+          "type": "boolean",
+          "default": true,
+          "order": 9,
+          "description": "Show the engine memory of the active viewer or comparison in the status bar, and on the line of a long wait. When off, no engine measures its memory. Applies to viewers and comparisons, and to tabs already open."
+        }
+      }
+    },
+    "keybindings": [
+      {
+        "command": "captainGrid.nextDifference",
+        "key": "alt+f5",
+        "when": "activeWebviewPanelId == captainGrid.comparison"
+      },
+      {
+        "command": "captainGrid.previousDifference",
+        "key": "shift+alt+f5",
+        "when": "activeWebviewPanelId == captainGrid.comparison"
+      },
+      {
+        "command": "captainGrid.focusFilter",
+        "key": "ctrl+f",
+        "mac": "cmd+f",
+        "when": "(activeWebviewPanelId == captainGrid.comparison || activeWebviewPanelId == captainGrid.viewerPanel) && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
+      },
+      {
+        "command": "captainGrid.clearFilter",
+        "key": "ctrl+alt+f",
+        "mac": "cmd+alt+f",
+        "when": "(activeWebviewPanelId == captainGrid.comparison || activeWebviewPanelId == captainGrid.viewerPanel) && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
+      },
+      {
+        "command": "captainGrid.nextMatch",
+        "key": "f3",
+        "mac": "f3",
+        "when": "(activeWebviewPanelId == captainGrid.comparison || activeWebviewPanelId == captainGrid.viewerPanel) && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
+      },
+      {
+        "command": "captainGrid.previousMatch",
+        "key": "shift+f3",
+        "mac": "shift+f3",
+        "when": "(activeWebviewPanelId == captainGrid.comparison || activeWebviewPanelId == captainGrid.viewerPanel) && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
+      },
+      {
+        "command": "captainGrid.switchPage",
+        "key": "ctrl+alt+p",
+        "mac": "cmd+alt+p",
+        "when": "(activeWebviewPanelId == captainGrid.comparison || activeWebviewPanelId == captainGrid.viewerPanel) && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
+      },
+      {
+        "command": "captainGrid.goToColumn",
+        "key": "ctrl+g",
+        "mac": "cmd+g",
+        "when": "(activeWebviewPanelId == captainGrid.comparison || activeWebviewPanelId == captainGrid.viewerPanel) && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
+      },
+      {
+        "command": "captainGrid.readAs",
+        "key": "ctrl+e",
+        "mac": "cmd+e",
+        "when": "(activeWebviewPanelId == captainGrid.comparison || activeWebviewPanelId == captainGrid.viewerPanel) && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
+      },
+      {
+        "command": "captainGrid.refresh",
+        "key": "ctrl+r",
+        "mac": "cmd+r",
+        "when": "(activeWebviewPanelId == captainGrid.comparison || activeWebviewPanelId == captainGrid.viewerPanel) && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
+      },
+      {
+        "command": "captainGrid.saveShownRows",
+        "key": "ctrl+s",
+        "mac": "cmd+s",
+        "when": "(activeWebviewPanelId == captainGrid.comparison || activeWebviewPanelId == captainGrid.viewerPanel) && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "captainGrid.openViewer",
+          "when": "false"
+        },
+        {
+          "command": "captainGrid.snapshotViewer",
+          "when": "false"
+        },
+        {
+          "command": "captainGrid.selectVariableForCompare",
+          "when": "false"
+        },
+        {
+          "command": "captainGrid.compareWithSelectedVariable",
+          "when": "false"
+        },
+        {
+          "command": "captainGrid.compareSelected",
+          "when": "false"
+        },
+        {
+          "command": "captainGrid.nextDifference",
+          "when": "activeWebviewPanelId == captainGrid.comparison"
+        },
+        {
+          "command": "captainGrid.previousDifference",
+          "when": "activeWebviewPanelId == captainGrid.comparison"
+        },
+        {
+          "command": "captainGrid.exchangeSides",
+          "when": "activeWebviewPanelId == captainGrid.comparison"
+        },
+        {
+          "command": "captainGrid.applyProfile",
+          "when": "activeWebviewPanelId == captainGrid.comparison"
+        },
+        {
+          "command": "captainGrid.revertProfile",
+          "when": "activeWebviewPanelId == captainGrid.comparison"
+        },
+        {
+          "command": "captainGrid.cancelApply",
+          "when": "activeWebviewPanelId == captainGrid.comparison"
+        },
+        {
+          "command": "captainGrid.useSelectedRow",
+          "when": "activeWebviewPanelId == captainGrid.comparison || activeWebviewPanelId == captainGrid.viewerPanel"
+        },
+        {
+          "command": "captainGrid.help",
+          "when": "activeWebviewPanelId == captainGrid.comparison || activeWebviewPanelId == captainGrid.viewerPanel"
+        },
+        {
+          "command": "captainGrid.saveShownRows",
+          "when": "activeWebviewPanelId == captainGrid.comparison || activeWebviewPanelId == captainGrid.viewerPanel"
+        },
+        {
+          "command": "captainGrid.switchPage",
+          "when": "activeWebviewPanelId == captainGrid.comparison || activeWebviewPanelId == captainGrid.viewerPanel"
+        },
+        {
+          "command": "captainGrid.showColumns",
+          "when": "false"
+        },
+        {
+          "command": "captainGrid.showRows",
+          "when": "false"
+        },
+        {
+          "command": "captainGrid.focusFilter",
+          "when": "activeWebviewPanelId == captainGrid.comparison || activeWebviewPanelId == captainGrid.viewerPanel"
+        },
+        {
+          "command": "captainGrid.clearFilter",
+          "when": "activeWebviewPanelId == captainGrid.comparison || activeWebviewPanelId == captainGrid.viewerPanel"
+        },
+        {
+          "command": "captainGrid.nextMatch",
+          "when": "activeWebviewPanelId == captainGrid.comparison || activeWebviewPanelId == captainGrid.viewerPanel"
+        },
+        {
+          "command": "captainGrid.previousMatch",
+          "when": "activeWebviewPanelId == captainGrid.comparison || activeWebviewPanelId == captainGrid.viewerPanel"
+        },
+        {
+          "command": "captainGrid.goToColumn",
+          "when": "activeWebviewPanelId == captainGrid.comparison || activeWebviewPanelId == captainGrid.viewerPanel"
+        },
+        {
+          "command": "captainGrid.readAs",
+          "when": "activeWebviewPanelId == captainGrid.comparison || activeWebviewPanelId == captainGrid.viewerPanel"
+        },
+        {
+          "command": "captainGrid.refresh",
+          "when": "activeWebviewPanelId == captainGrid.comparison || activeWebviewPanelId == captainGrid.viewerPanel"
+        },
+        {
+          "command": "captainGrid.openAsText",
+          "when": "false"
+        },
+        {
+          "command": "captainGrid.showFullValue",
+          "when": "false"
+        },
+        {
+          "command": "captainGrid.copySelection",
+          "when": "false"
+        },
+        {
+          "command": "captainGrid.copyRow",
+          "when": "false"
+        }
+      ],
+      "webview/context": [
+        {
+          "command": "captainGrid.showFullValue",
+          "when": "(webviewId == 'captainGrid.comparison' || webviewId == 'captainGrid.viewerPanel') && captainGridMenu == 'value'",
+          "group": "1_value@1"
+        },
+        {
+          "command": "captainGrid.copySelection",
+          "when": "(webviewId == 'captainGrid.comparison' || webviewId == 'captainGrid.viewerPanel') && captainGridMenu =~ /^(value|row|header)$/",
+          "group": "2_copy@1"
+        },
+        {
+          "command": "captainGrid.copyRow",
+          "when": "(webviewId == 'captainGrid.comparison' || webviewId == 'captainGrid.viewerPanel') && captainGridMenu =~ /^(value|row)$/",
+          "group": "2_copy@2"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "captainGrid.openAsText",
+          "when": "activeWebviewPanelId == captainGrid.viewerPanel && captainGrid.textTableInFront",
+          "group": "navigation@97"
+        },
+        {
+          "command": "captainGrid.help",
+          "when": "activeWebviewPanelId == captainGrid.comparison || activeWebviewPanelId == captainGrid.viewerPanel",
+          "group": "navigation@98"
+        },
+        {
+          "command": "captainGrid.openSettings",
+          "when": "activeWebviewPanelId == captainGrid.comparison || activeWebviewPanelId == captainGrid.viewerPanel",
+          "group": "navigation@99"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "captainGrid.openViewer",
+          "when": "!explorerResourceIsFolder && resourceExtname =~ /\\.(csv|tsv|xlsx|xlsm|xlsb|xls|ods|parquet|arrow|feather|ipc|ndjson|jsonl)$/",
+          "group": "navigation@9"
+        },
+        {
+          "command": "captainGrid.selectForCompare",
+          "when": "!listMultiSelection && resourceExtname =~ /\\.(csv|tsv|xlsx|xlsm|xlsb|xls|ods|parquet|arrow|feather|ipc|ndjson|jsonl)$/",
+          "group": "3_compare"
+        },
+        {
+          "command": "captainGrid.compareWithSelected",
+          "when": "!listMultiSelection && captainGrid.hasSelection && resourceExtname =~ /\\.(csv|tsv|xlsx|xlsm|xlsb|xls|ods|parquet|arrow|feather|ipc|ndjson|jsonl)$/",
+          "group": "3_compare"
+        },
+        {
+          "command": "captainGrid.compareSelected",
+          "when": "listMultiSelection && resourceExtname =~ /\\.(csv|tsv|xlsx|xlsm|xlsb|xls|ods|parquet|arrow|feather|ipc|ndjson|jsonl)$/",
+          "group": "3_compare"
+        }
+      ],
+      "debug/variables/context": [
+        {
+          "command": "captainGrid.snapshotViewer",
+          "when": "variableType =~ /^(DataFrame|LazyFrame|Series)$/",
+          "group": "navigation"
+        },
+        {
+          "command": "captainGrid.selectVariableForCompare",
+          "when": "variableType =~ /^(DataFrame|LazyFrame|Series)$/",
+          "group": "3_compare"
+        },
+        {
+          "command": "captainGrid.compareWithSelectedVariable",
+          "when": "captainGrid.hasSelectedVariable && (variableType =~ /^(DataFrame|LazyFrame|Series)$/)",
+          "group": "3_compare"
+        }
+      ],
+      "notebook/variables/context": [
+        {
+          "command": "captainGrid.snapshotViewer",
+          "when": "variableType =~ /^(polars|pandas)\\.([A-Za-z_.]+\\.)?(DataFrame|LazyFrame|Series)$/",
+          "group": "navigation"
+        },
+        {
+          "command": "captainGrid.selectVariableForCompare",
+          "when": "variableType =~ /^(polars|pandas)\\.([A-Za-z_.]+\\.)?(DataFrame|LazyFrame|Series)$/",
+          "group": "3_compare"
+        },
+        {
+          "command": "captainGrid.compareWithSelectedVariable",
+          "when": "captainGrid.hasSelectedVariable && (variableType =~ /^(polars|pandas)\\.([A-Za-z_.]+\\.)?(DataFrame|LazyFrame|Series)$/)",
+          "group": "3_compare"
+        }
+      ]
+    },
+    "notebookRenderer": [
+      {
+        "id": "captainGrid.frame",
+        "displayName": "Captain Grid",
+        "entrypoint": "./dist/renderer.js",
+        "mimeTypes": [
+          "application/vnd.captain-grid.frame.v1+json",
+          "application/vnd.captain-grid.compare.v1+json"
+        ],
+        "requiresMessaging": "always"
+      }
+    ],
+    "jupyterVariableViewers": [
+      {
+        "command": "captainGrid.snapshotViewer",
+        "title": "Open with Captain Grid",
+        "dataTypes": [
+          "DataFrame",
+          "Series",
+          "LazyFrame"
+        ]
+      }
+    ],
+    "customEditors": [
+      {
+        "viewType": "captainGrid.viewer",
+        "displayName": "Captain Grid",
+        "priority": "default",
+        "selector": [
+          {
+            "filenamePattern": "*.xlsx"
+          },
+          {
+            "filenamePattern": "*.xlsm"
+          },
+          {
+            "filenamePattern": "*.xlsb"
+          },
+          {
+            "filenamePattern": "*.xls"
+          },
+          {
+            "filenamePattern": "*.ods"
+          },
+          {
+            "filenamePattern": "*.parquet"
+          },
+          {
+            "filenamePattern": "*.arrow"
+          },
+          {
+            "filenamePattern": "*.feather"
+          },
+          {
+            "filenamePattern": "*.ipc"
+          }
+        ]
+      },
+      {
+        "viewType": "captainGrid.textTableViewer",
+        "displayName": "Captain Grid",
+        "priority": "option",
+        "selector": [
+          {
+            "filenamePattern": "*.csv"
+          },
+          {
+            "filenamePattern": "*.tsv"
+          },
+          {
+            "filenamePattern": "*.ndjson"
+          },
+          {
+            "filenamePattern": "*.jsonl"
+          }
+        ]
+      }
+    ]
+  },
+  "scripts": {
+    "build": "node esbuild.js",
+    "watch": "node esbuild.js --watch",
+    "vscode:prepublish": "npm run build",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint",
+    "format": "oxfmt 'src/**/*.ts' 'src/**/*.mts' 'engine/tests/corpus/*.mjs' esbuild.js",
+    "format:check": "oxfmt --check 'src/**/*.ts' 'src/**/*.mts' 'engine/tests/corpus/*.mjs' esbuild.js",
+    "test": "node --test src/*.test.ts src/engine/*.test.ts src/view/*.test.ts src/renderer/*.test.ts engine/tests/corpus/*.test.mjs",
+    "corpus:export": "node engine/tests/corpus/export.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0",
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.95.0",
+    "esbuild": "^0.23.0",
+    "oxfmt": "0.68.0",
+    "oxlint": "1.83.0",
+    "typescript": "^5.5.0"
+  }
+}

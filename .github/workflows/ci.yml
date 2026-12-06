@@ -1,0 +1,83 @@
+# Started by hand, never on push: `make ci` dispatches it on the current branch and
+# follows it. Every gate `make check` runs on Linux and Windows, and on macOS when
+# asked for, and `make fuzz` on Linux. The ui-* targets drive a local VS Code window
+# and stay local.
+name: ci
+
+on:
+  workflow_dispatch:
+    inputs:
+      examples:
+        description: Examples per property for make fuzz (blank keeps its default)
+        required: false
+        default: ""
+      macos:
+        # A macOS minute costs ten Linux minutes, and every `make check` on the
+        # developer's Mac already runs what this would.
+        description: Run make check on macOS too
+        type: boolean
+        default: false
+
+defaults:
+  run:
+    # Git Bash on Windows, so the Makefile's recipes run as they do everywhere else.
+    shell: bash
+
+env:
+  # The dev environment exactly as uv.lock pins it: `uv run` fails rather than
+  # re-resolve.
+  UV_LOCKED: "1"
+
+jobs:
+  check:
+    name: make check (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.macos && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: npm
+      - name: Install GNU make
+        if: runner.os == 'Windows'
+        run: command -v make || choco install make --no-progress
+      - run: npm ci
+      # -k: a gate that fails still lets the rest run, so one run shows every
+      # gate a platform fails rather than the first.
+      - run: make -k check
+      # The lint gates format before they check, so a file they rewrote passes
+      # here; the diff is what fails it.
+      - name: Fail on files the formatters rewrote
+        run: git diff --exit-code
+
+  fuzz:
+    name: make fuzz
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+      - run: make fuzz EXAMPLES="$EXAMPLES"
+        env:
+          EXAMPLES: ${{ inputs.examples }}
+      # Each falsifying table is written as specimens under engine/tests/specimens/:
+      # whatever is new there is what the run found, laid out to be copied back
+      # into the repo as it stands. The ticket that its sidecar names is written
+      # in the runner's local issues folder and is not collected: write it again
+      # before the specimen comes back.
+      - name: Collect what the run wrote
+        if: always()
+        run: |
+          mkdir -p found
+          git ls-files --others --exclude-standard -z engine/tests/specimens \
+            | xargs -0 -r cp --parents -t found
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: fuzzed-specimens
+          path: found/
+          if-no-files-found: ignore

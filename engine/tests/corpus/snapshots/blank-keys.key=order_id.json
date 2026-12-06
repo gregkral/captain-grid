@@ -1,0 +1,116 @@
+{
+  "fixture": "blank-keys",
+  "title": "Some rows have no key value at all",
+  "question": "Real exports leave the key empty. Do two blank-keyed rows join to each other, join in order of occurrence like any repeated key, or fall out as orphans on both sides?",
+  "format": "xlsx",
+  "session": "key=order_id",
+  "keyColumns": [
+    "order_id"
+  ],
+  "rows": [
+    {
+      "status": "unchanged",
+      "changedColumns": [],
+      "left": [
+        "A-1001",
+        "Acme Metals",
+        "3",
+        "19.99",
+        "2026-08-03",
+        "shipped"
+      ],
+      "right": [
+        "A-1001",
+        "Acme Metals",
+        "3",
+        "19.99",
+        "2026-08-03",
+        "shipped"
+      ]
+    },
+    {
+      "status": "changed",
+      "changedColumns": [
+        "price"
+      ],
+      "left": [
+        "",
+        "Borel Ltd",
+        "1",
+        "5",
+        "2026-08-03",
+        "shipped"
+      ],
+      "right": [
+        "",
+        "Borel Ltd",
+        "1",
+        "5.5",
+        "2026-08-03",
+        "shipped"
+      ]
+    },
+    {
+      "status": "unchanged",
+      "changedColumns": [],
+      "left": [
+        "A-1003",
+        "Corvid Foods",
+        "7",
+        "12.5",
+        "2026-08-04",
+        "shipped"
+      ],
+      "right": [
+        "A-1003",
+        "Corvid Foods",
+        "7",
+        "12.5",
+        "2026-08-04",
+        "shipped"
+      ]
+    },
+    {
+      "status": "changed",
+      "changedColumns": [
+        "qty"
+      ],
+      "left": [
+        "",
+        "Dunmore Bros",
+        "2",
+        "45",
+        "2026-08-04",
+        "pending"
+      ],
+      "right": [
+        "",
+        "Dunmore Bros",
+        "3",
+        "45",
+        "2026-08-04",
+        "pending"
+      ]
+    },
+    {
+      "status": "unchanged",
+      "changedColumns": [],
+      "left": [
+        "A-1005",
+        "Eastly Group",
+        "5",
+        "8.75",
+        "2026-08-05",
+        "shipped"
+      ],
+      "right": [
+        "A-1005",
+        "Eastly Group",
+        "5",
+        "8.75",
+        "2026-08-05",
+        "shipped"
+      ]
+    }
+  ]
+}

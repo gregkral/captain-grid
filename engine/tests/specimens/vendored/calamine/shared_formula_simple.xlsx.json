@@ -1,0 +1,36 @@
+{
+  "origin": {
+    "producer": "Microsoft Excel for Mac",
+    "version": "AppVersion 16.0300",
+    "made": "Taken unchanged from https://github.com/tafia/calamine at 0af05f4f6030351e3b8a999ea0810c8618368776, tests/shared_formula_simple.xlsx (engine/tests/vendored.py)",
+    "license": "MIT, as calamine's test files; LICENSE-MIT.md reproduced beside it",
+    "why": "Shared formulas, as Excel stores a formula filled down: one cell holds the formula and the rest point at it, and every cell reads as its cached value.",
+    "source": {
+      "repository": "https://github.com/tafia/calamine",
+      "commit": "0af05f4f6030351e3b8a999ea0810c8618368776",
+      "path": "tests/shared_formula_simple.xlsx",
+      "sha256": "aa951fd8c55f7a9104515736e497e2dd393daec1077cf9401162070555ee6fe4"
+    }
+  },
+  "reading": {
+    "comparison": {
+      "headers": ["1", "2"],
+      "header_row": ["1", "2"],
+      "rows": [
+        ["2", "4"],
+        ["3", "6"]
+      ],
+      "sheets": ["Sheet1"],
+      "sheet": "Sheet1",
+      "encoding": null,
+      "delimiter": null
+    },
+    "viewer": {
+      "schema": [
+        ["1", "Int64"],
+        ["2", "Int64"]
+      ],
+      "missing": ["vv", "vv"]
+    }
+  }
+}

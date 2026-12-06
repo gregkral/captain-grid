@@ -1,0 +1,41 @@
+{
+  "origin": {
+    "producer": "Unknown, declaring Microsoft Excel",
+    "version": "AppVersion 12.0000, company Blueprint Software Systems; Excel does not write inline strings, so not Excel itself",
+    "made": "Taken unchanged from https://github.com/tafia/calamine at 0af05f4f6030351e3b8a999ea0810c8618368776, tests/inlineStr_with_value.xlsx (engine/tests/vendored.py)",
+    "license": "MIT, as calamine's test files; LICENSE-MIT.md reproduced beside it",
+    "why": "calamine issue 633: inline strings, `t=\"inlineStr\"`, each with a redundant `<v>` beside its text, as a tool writing a workbook without a string table does.",
+    "source": {
+      "repository": "https://github.com/tafia/calamine",
+      "commit": "0af05f4f6030351e3b8a999ea0810c8618368776",
+      "path": "tests/inlineStr_with_value.xlsx",
+      "sha256": "cca8e17d029b43672ff0ff381d5ae679ab31eb533033f5acf7e8fae1c6450df7"
+    }
+  },
+  "reading": {
+    "comparison": {
+      "headers": ["NN", "Hierarchy", "column_3", "Outline Number", "ID", "Name", "Type", "Description"],
+      "header_row": ["NN", "Hierarchy", "", "Outline Number", "ID", "Name", "Type", "Description"],
+      "rows": [
+        ["1", "+", null, "1.", "RQ11610", "requirement", "Textual Requirement", "test"]
+      ],
+      "sheets": ["Requirements"],
+      "sheet": "Requirements",
+      "encoding": null,
+      "delimiter": null
+    },
+    "viewer": {
+      "schema": [
+        ["NN", "Int64"],
+        ["Hierarchy", "String"],
+        ["column_3", "String"],
+        ["Outline Number", "String"],
+        ["ID", "String"],
+        ["Name", "String"],
+        ["Type", "String"],
+        ["Description", "String"]
+      ],
+      "missing": ["vv-vvvvv"]
+    }
+  }
+}

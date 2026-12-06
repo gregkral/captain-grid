@@ -1,0 +1,29 @@
+{
+  "origin": {
+    "producer": "Microsoft Office",
+    "version": "not recorded: its properties are inside the encryption; known as Office's by its Agile Encryption header, `EncryptionInfo` 4.4, as Office 2010 and later write it",
+    "made": "Taken unchanged from https://github.com/apache/poi at 942d95d85b15d0dfdb3bc9ba1b4f273f277757c8, test-data/spreadsheet/protected_passtika.xlsb (engine/tests/vendored.py)",
+    "license": "Apache-2.0, as poi's test files; LICENSE, NOTICE reproduced beside it",
+    "why": "A binary workbook Office encrypted with a password, in the later scheme: refused by name on both paths as encrypted, as the `.xlsx` is.",
+    "source": {
+      "repository": "https://github.com/apache/poi",
+      "commit": "942d95d85b15d0dfdb3bc9ba1b4f273f277757c8",
+      "path": "test-data/spreadsheet/protected_passtika.xlsb",
+      "sha256": "316aafa78433238ea38ecd39be718f3b64a81f54f95fa942a1038104ead99c5e"
+    }
+  },
+  "reading": {
+    "comparison": {
+      "error": {
+        "code": "unreadable_file",
+        "message": "protected_passtika.xlsb could not be read: it is encrypted with a password. Open it in Excel, clear the password under File > Info > Protect Workbook > Encrypt with Password, save a copy, and open that copy."
+      }
+    },
+    "viewer": {
+      "error": {
+        "code": "unreadable_file",
+        "message": "protected_passtika.xlsb could not be read: it is encrypted with a password. Open it in Excel, clear the password under File > Info > Protect Workbook > Encrypt with Password, save a copy, and open that copy."
+      }
+    }
+  }
+}

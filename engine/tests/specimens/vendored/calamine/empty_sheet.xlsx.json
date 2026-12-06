@@ -1,0 +1,30 @@
+{
+  "origin": {
+    "producer": "Google Sheets",
+    "version": "not recorded: it writes no document properties; known by the workbook Google writes, as temperature.xlsx",
+    "made": "Taken unchanged from https://github.com/tafia/calamine at 0af05f4f6030351e3b8a999ea0810c8618368776, tests/empty_sheet.xlsx (engine/tests/vendored.py)",
+    "license": "MIT, as calamine's test files; LICENSE-MIT.md reproduced beside it",
+    "why": "A first sheet with no cells stored at all, `<sheetData/>`, as Google Sheets exports an empty one: read as a table of no columns and no rows, as a sheet of missing cells is (ticket 20).",
+    "source": {
+      "repository": "https://github.com/tafia/calamine",
+      "commit": "0af05f4f6030351e3b8a999ea0810c8618368776",
+      "path": "tests/empty_sheet.xlsx",
+      "sha256": "a388c9659cab5586ad0f4947945cce45d6c95d1bb872662e43c9562db4234d98"
+    }
+  },
+  "reading": {
+    "comparison": {
+      "headers": [],
+      "header_row": [],
+      "rows": [],
+      "sheets": ["Sheet1"],
+      "sheet": "Sheet1",
+      "encoding": null,
+      "delimiter": null
+    },
+    "viewer": {
+      "schema": [],
+      "missing": []
+    }
+  }
+}

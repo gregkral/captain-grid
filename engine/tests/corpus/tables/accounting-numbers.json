@@ -1,0 +1,62 @@
+{
+  "fixture": "accounting-numbers",
+  "title": "Numbers with separators, currency and brackets",
+  "question": "The boundaries of ADR-0006's numeric inference. A finance export writes 1,234.50 and (5.00) and $19.99. With no rule on, is a thousands separator a difference?",
+  "format": "csv",
+  "left": {
+    "columns": [
+      "order_id",
+      "net",
+      "adjustment",
+      "gross"
+    ],
+    "rows": [
+      [
+        "A-1001",
+        "1,234.50",
+        "(5.00)",
+        "$19.99"
+      ],
+      [
+        "A-1002",
+        "2,000",
+        "(12.75)",
+        "$5.00"
+      ],
+      [
+        "A-1003",
+        "845.20",
+        "0.00",
+        "$12.50"
+      ]
+    ]
+  },
+  "right": {
+    "columns": [
+      "order_id",
+      "net",
+      "adjustment",
+      "gross"
+    ],
+    "rows": [
+      [
+        "A-1001",
+        "1234.5",
+        "-5",
+        "$19.99"
+      ],
+      [
+        "A-1002",
+        "2000.00",
+        "(12.75)",
+        "$5.00"
+      ],
+      [
+        "A-1003",
+        "845.20",
+        "0.00",
+        "12.50"
+      ]
+    ]
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "origin": {
+    "producer": "parquet-mr",
+    "version": "1.8.0, in created_by, from Impala's test data",
+    "made": "Taken unchanged from https://github.com/apache/parquet-testing at 56653c437c8092f704a092d0d1d4e600124cd49f, data/nullable.impala.parquet (engine/tests/vendored.py)",
+    "license": "Apache-2.0, as parquet-testing's test files; LICENSE.txt reproduced beside it",
+    "why": "Lists of lists, maps of lists and structs of maps of lists, with a missing value at every level of nesting: the deepest real-world nesting in the corpus.",
+    "source": {
+      "repository": "https://github.com/apache/parquet-testing",
+      "commit": "56653c437c8092f704a092d0d1d4e600124cd49f",
+      "path": "data/nullable.impala.parquet",
+      "sha256": "de9102a599d852be3af1d2af5d3498d8e019c329096a6f2d260f55ae2d6ed0ae"
+    }
+  },
+  "reading": {
+    "comparison": {
+      "headers": ["id", "int_array", "int_array_Array", "int_map", "int_Map_Array", "nested_struct"],
+      "header_row": ["id", "int_array", "int_array_Array", "int_map", "int_Map_Array", "nested_struct"],
+      "rows": [
+        ["1", "[1,2,3]", "[[1,2],[3,4]]", "[{\"key\":\"k1\",\"value\":1},{\"key\":\"k2\",\"value\":100}]", "[[{\"key\":\"k1\",\"value\":1}]]", "{\"A\":1,\"b\":[1],\"C\":{\"d\":[[{\"E\":10,\"F\":\"aaa\"},{\"E\":-10,\"F\":\"bbb\"}],[{\"E\":11,\"F\":\"c\"}]]},\"g\":[{\"key\":\"foo\",\"value\":{\"H\":{\"i\":[1.1]}}}]}"],
+        ["2", "[null,1,2,null,3,null]", "[[null,1,2,null],[3,null,4],[],null]", "[{\"key\":\"k1\",\"value\":2},{\"key\":\"k2\",\"value\":null}]", "[[{\"key\":\"k3\",\"value\":null},{\"key\":\"k1\",\"value\":1}],null,[]]", "{\"A\":null,\"b\":[null],\"C\":{\"d\":[[{\"E\":null,\"F\":null},{\"E\":10,\"F\":\"aaa\"},{\"E\":null,\"F\":null},{\"E\":-10,\"F\":\"bbb\"},{\"E\":null,\"F\":null}],[{\"E\":11,\"F\":\"c\"},null],[],null]},\"g\":[{\"key\":\"g1\",\"value\":{\"H\":{\"i\":[2.2,null]}}},{\"key\":\"g2\",\"value\":{\"H\":{\"i\":[]}}},{\"key\":\"g3\",\"value\":null},{\"key\":\"g4\",\"value\":{\"H\":{\"i\":null}}},{\"key\":\"g5\",\"value\":{\"H\":null}}]}"],
+        ["3", "[]", "[null]", "[]", "[null,null]", "{\"A\":null,\"b\":null,\"C\":{\"d\":[]},\"g\":[]}"],
+        ["4", null, "[]", "[]", "[]", "{\"A\":null,\"b\":null,\"C\":{\"d\":null},\"g\":null}"],
+        ["5", null, null, "[]", null, "{\"A\":null,\"b\":null,\"C\":null,\"g\":[{\"key\":\"foo\",\"value\":{\"H\":{\"i\":[2.2,3.3]}}}]}"],
+        ["6", null, null, null, null, null],
+        ["7", null, "[null,[5,6]]", "[{\"key\":\"k1\",\"value\":null},{\"key\":\"k3\",\"value\":null}]", null, "{\"A\":7,\"b\":[2,3,null],\"C\":{\"d\":[[],[null],null]},\"g\":null}"]
+      ],
+      "sheets": [],
+      "sheet": null,
+      "encoding": null,
+      "delimiter": null
+    },
+    "viewer": {
+      "schema": [
+        ["id", "Int64"],
+        ["int_array", "List(Int32)"],
+        ["int_array_Array", "List(List(Int32))"],
+        ["int_map", "List(Struct({'key': String, 'value': Int32}))"],
+        ["int_Map_Array", "List(List(Struct({'key': String, 'value': Int32})))"],
+        ["nested_struct", "Struct({'A': Int32, 'b': List(Int32), 'C': Struct({'d': List(List(Struct({'E': Int32, 'F': String})))}), 'g': List(Struct({'key': String, 'value': Struct({'H': Struct({'i': List(Float64)})})}))})"]
+      ],
+      "missing": ["vvvvvv", "vvvvvv", "vvvvvv", "v-vvvv", "v--v-v", "v-----", "v-vv-v"]
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "origin": {
+    "producer": "Microsoft Excel for Mac",
+    "version": "AppVersion 16.0300",
+    "made": "Taken unchanged from https://github.com/tafia/calamine at 0af05f4f6030351e3b8a999ea0810c8618368776, tests/pictures_in_cell_and_over_cell.xlsx (engine/tests/vendored.py)",
+    "license": "MIT, as calamine's test files; LICENSE-MIT.md reproduced beside it",
+    "why": "Pictures placed in cells, which Excel stores as `#VALUE!` errors with rich-value metadata, and one floating over the sheet: what a modern workbook of photos is.",
+    "source": {
+      "repository": "https://github.com/tafia/calamine",
+      "commit": "0af05f4f6030351e3b8a999ea0810c8618368776",
+      "path": "tests/pictures_in_cell_and_over_cell.xlsx",
+      "sha256": "3460ee84d72a1b5d43bc0ef6676b5712868e1292060dbfd67a646ea477703c4a"
+    }
+  },
+  "reading": {
+    "comparison": {
+      "headers": [],
+      "header_row": [],
+      "rows": [],
+      "sheets": ["Sheet1"],
+      "sheet": "Sheet1",
+      "encoding": null,
+      "delimiter": null
+    },
+    "viewer": {
+      "schema": [],
+      "missing": []
+    }
+  }
+}

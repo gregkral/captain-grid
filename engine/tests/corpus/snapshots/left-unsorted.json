@@ -1,0 +1,268 @@
+{
+  "fixture": "left-unsorted",
+  "title": "The left file is not in key order",
+  "question": "With a key set, does the LEFT file's own row order stay the spine, or are both sides sorted by key?",
+  "format": "xlsx",
+  "session": "defaults",
+  "keyColumns": [],
+  "rows": [
+    {
+      "status": "changed",
+      "changedColumns": [
+        "order_id",
+        "customer",
+        "qty",
+        "price",
+        "ship_date"
+      ],
+      "left": [
+        "A-1010",
+        "Jessop Freight",
+        "2",
+        "61",
+        "2026-08-07",
+        "shipped"
+      ],
+      "right": [
+        "A-1001",
+        "Acme Metals",
+        "3",
+        "19.99",
+        "2026-08-03",
+        "shipped"
+      ]
+    },
+    {
+      "status": "changed",
+      "changedColumns": [
+        "order_id",
+        "customer",
+        "qty",
+        "price",
+        "ship_date",
+        "status"
+      ],
+      "left": [
+        "A-1009",
+        "Iver Chemical",
+        "9",
+        "15.05",
+        "2026-08-07",
+        "pending"
+      ],
+      "right": [
+        "A-1002",
+        "Borel Ltd",
+        "1",
+        "5",
+        "2026-08-03",
+        "shipped"
+      ]
+    },
+    {
+      "status": "changed",
+      "changedColumns": [
+        "order_id",
+        "customer",
+        "qty",
+        "price",
+        "ship_date"
+      ],
+      "left": [
+        "A-1008",
+        "Harrow Textiles",
+        "4",
+        "27.4",
+        "2026-08-06",
+        "shipped"
+      ],
+      "right": [
+        "A-1003",
+        "Corvid Foods",
+        "7",
+        "13.75",
+        "2026-08-04",
+        "shipped"
+      ]
+    },
+    {
+      "status": "changed",
+      "changedColumns": [
+        "order_id",
+        "customer",
+        "qty",
+        "price",
+        "ship_date",
+        "status"
+      ],
+      "left": [
+        "A-1007",
+        "Glenn & Sons",
+        "1",
+        "99",
+        "2026-08-06",
+        "cancelled"
+      ],
+      "right": [
+        "A-1004",
+        "Dunmore Bros",
+        "2",
+        "45",
+        "2026-08-04",
+        "pending"
+      ]
+    },
+    {
+      "status": "added",
+      "changedColumns": [],
+      "left": null,
+      "right": [
+        "A-1005",
+        "Eastly Group",
+        "5",
+        "8.75",
+        "2026-08-05",
+        "shipped"
+      ]
+    },
+    {
+      "status": "unchanged",
+      "changedColumns": [],
+      "left": [
+        "A-1006",
+        "Fenwick Supply",
+        "12",
+        "3.2",
+        "2026-08-05",
+        "shipped"
+      ],
+      "right": [
+        "A-1006",
+        "Fenwick Supply",
+        "12",
+        "3.2",
+        "2026-08-05",
+        "shipped"
+      ]
+    },
+    {
+      "status": "changed",
+      "changedColumns": [
+        "order_id",
+        "customer",
+        "qty",
+        "price",
+        "ship_date",
+        "status"
+      ],
+      "left": [
+        "A-1005",
+        "Eastly Group",
+        "5",
+        "8.75",
+        "2026-08-05",
+        "shipped"
+      ],
+      "right": [
+        "A-1007",
+        "Glenn & Sons",
+        "1",
+        "99",
+        "2026-08-06",
+        "cancelled"
+      ]
+    },
+    {
+      "status": "removed",
+      "changedColumns": [],
+      "left": [
+        "A-1004",
+        "Dunmore Bros",
+        "2",
+        "45",
+        "2026-08-04",
+        "pending"
+      ],
+      "right": null
+    },
+    {
+      "status": "changed",
+      "changedColumns": [
+        "order_id",
+        "customer",
+        "qty",
+        "price",
+        "ship_date"
+      ],
+      "left": [
+        "A-1003",
+        "Corvid Foods",
+        "7",
+        "12.5",
+        "2026-08-04",
+        "shipped"
+      ],
+      "right": [
+        "A-1008",
+        "Harrow Textiles",
+        "4",
+        "27.4",
+        "2026-08-06",
+        "shipped"
+      ]
+    },
+    {
+      "status": "changed",
+      "changedColumns": [
+        "order_id",
+        "customer",
+        "qty",
+        "price",
+        "ship_date",
+        "status"
+      ],
+      "left": [
+        "A-1002",
+        "Borel Ltd",
+        "1",
+        "5",
+        "2026-08-03",
+        "shipped"
+      ],
+      "right": [
+        "A-1009",
+        "Iver Chemical",
+        "9",
+        "15.05",
+        "2026-08-07",
+        "pending"
+      ]
+    },
+    {
+      "status": "changed",
+      "changedColumns": [
+        "order_id",
+        "customer",
+        "qty",
+        "price",
+        "ship_date"
+      ],
+      "left": [
+        "A-1001",
+        "Acme Metals",
+        "3",
+        "19.99",
+        "2026-08-03",
+        "shipped"
+      ],
+      "right": [
+        "A-1010",
+        "Jessop Freight",
+        "2",
+        "61",
+        "2026-08-07",
+        "shipped"
+      ]
+    }
+  ]
+}

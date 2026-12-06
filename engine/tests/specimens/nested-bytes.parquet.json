@@ -1,0 +1,43 @@
+{
+  "origin": {
+    "producer": "polars write_parquet",
+    "version": "polars 1.44.2",
+    "made": "Written by polars from a hand-made table: an id, a name, a list of binary values (a PNG signature, an empty value, an empty list, a missing list) and an amount",
+    "license": "MIT, as TabDiff",
+    "why": "A column with no text form, which ADR-0042 marks unreadable rather than refusing the file: JSON has no bytes, so a list of binary has no rendering. Every other column reads."
+  },
+  "written": {
+    "width": 4,
+    "missing": ["vvvv", "vvvv", "v---"]
+  },
+  "reading": {
+    "comparison": {
+      "headers": ["id", "name", "blobs", "amount"],
+      "header_row": ["id", "name", "blobs", "amount"],
+      "rows": [
+        ["1", "bolt", null, "1.5"],
+        ["2", "nut", null, "2.0"],
+        ["3", null, null, null]
+      ],
+      "sheets": [],
+      "sheet": null,
+      "encoding": null,
+      "delimiter": null,
+      "unreadable": {
+        "2": "it holds bytes inside a list or a struct, which have no text form"
+      }
+    },
+    "viewer": {
+      "schema": [
+        ["id", "Int64"],
+        ["name", "String"],
+        ["blobs", "List(Binary)"],
+        ["amount", "Float64"]
+      ],
+      "missing": ["vvvv", "vvvv", "v---"],
+      "unreadable": {
+        "2": "it holds bytes inside a list or a struct, which have no text form"
+      }
+    }
+  }
+}

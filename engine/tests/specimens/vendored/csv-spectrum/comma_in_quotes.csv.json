@@ -1,0 +1,45 @@
+{
+  "origin": {
+    "producer": "csv-spectrum",
+    "version": "2.0.0, its package's version at the commit",
+    "made": "Taken unchanged from https://github.com/max-mapper/csv-spectrum at d30e80f8b99d2eecb3778f1d7b9ed1cb425502ec, csvs/comma_in_quotes.csv (engine/tests/vendored.py)",
+    "license": "BSD-2-Clause, as csv-spectrum's test files; LICENSE reproduced beside it",
+    "why": "A comma inside a quoted field, and a zip code with a leading zero, which stays.",
+    "source": {
+      "repository": "https://github.com/max-mapper/csv-spectrum",
+      "commit": "d30e80f8b99d2eecb3778f1d7b9ed1cb425502ec",
+      "path": "csvs/comma_in_quotes.csv",
+      "sha256": "f7654bf8e69586c8fe7f7f89392d2ed551be0e468e7101187bb482357d9a7815"
+    }
+  },
+  "expects": {
+    "said_by": "csv-spectrum's json/comma_in_quotes.json",
+    "headers": ["first", "last", "address", "city", "zip"],
+    "rows": [
+      ["John", "Doe", "120 any st.", "Anytown, WW", "08123"]
+    ]
+  },
+  "reading": {
+    "comparison": {
+      "headers": ["first", "last", "address", "city", "zip"],
+      "header_row": ["first", "last", "address", "city", "zip"],
+      "rows": [
+        ["John", "Doe", "120 any st.", "Anytown, WW", "08123"]
+      ],
+      "sheets": [],
+      "sheet": null,
+      "encoding": "utf-8",
+      "delimiter": ","
+    },
+    "viewer": {
+      "schema": [
+        ["first", "String"],
+        ["last", "String"],
+        ["address", "String"],
+        ["city", "String"],
+        ["zip", "String"]
+      ],
+      "missing": ["vvvvv"]
+    }
+  }
+}

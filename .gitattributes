@@ -1,0 +1,14 @@
+# The exported corpus tables are checked byte for byte against what
+# `fixtures.mjs` regenerates (engine/tests/corpus/tables.test.mjs), and the
+# generator emits LF. Without this, a checkout that rewrites line endings fails
+# all 41 fixtures with advice — "run npm run corpus:export" — that Git would
+# immediately undo.
+engine/tests/corpus/** text eol=lf
+# A specimen is the bytes its producer wrote, line ends included — a CRLF csv
+# from Excel on Windows is one on purpose — so Git never converts one. The
+# sidecars are written with LF, and read as JSON either way.
+engine/tests/specimens/** -text
+engine/tests/specimens/**/*.json text eol=lf
+# lock-check diffs a fresh `uv export`, which writes LF, against this byte for
+# byte; a Windows checkout would otherwise hand it CRLF and fail every line.
+pylock.engine.toml text eol=lf

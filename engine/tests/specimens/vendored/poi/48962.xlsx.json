@@ -1,0 +1,52 @@
+{
+  "origin": {
+    "producer": "Microsoft Excel for Mac",
+    "version": "AppVersion 12.0000 (Excel 2008)",
+    "made": "Taken unchanged from https://github.com/apache/poi at 942d95d85b15d0dfdb3bc9ba1b4f273f277757c8, test-data/spreadsheet/48962.xlsx (engine/tests/vendored.py)",
+    "license": "Apache-2.0, as poi's test files; LICENSE, NOTICE reproduced beside it",
+    "why": "A task list Excel 2008 for Mac saved in the 1904 date system, its due dates mixed with text, and a column of ones and zeros with booleans among them.",
+    "source": {
+      "repository": "https://github.com/apache/poi",
+      "commit": "942d95d85b15d0dfdb3bc9ba1b4f273f277757c8",
+      "path": "test-data/spreadsheet/48962.xlsx",
+      "sha256": "58a34dbdf0233db433aec6b8ddfacc47f4a5e59ecc2013e8ec56a7b8dd2d2044"
+    }
+  },
+  "reading": {
+    "comparison": {
+      "headers": ["#", "Snarf", "Status ", "Priority", "Due Date", "Assigned To", "Complete?"],
+      "header_row": ["#", "Snarf", "Status ", "Priority", "Due Date", "Assigned To", "Complete?"],
+      "rows": [
+        ["1", "Research vendors on Google", "Complete", "High", "TBD", "Mark", "1"],
+        ["2", "Compile list of first round vendors", "Complete", "High", "2008-03-15 00:00:00", "Mark", "0"],
+        ["3", "Ciriculate list to executives for comments", "In Progress", "Medium", "2008-04-30 00:00:00", "Sue", "true"],
+        ["4", "We are going to make this some very long text that absolutely has to wrap around to a new line in just about any width column", "Complete", "Medium", "9-Nove-07", "Mark", "false"],
+        ["5", "Send list to D&B for details", "New", "Low", "2008-05-30 00:00:00", "Mary", "Y"],
+        ["6", "Review D&B list with executive team", "New", "Low", "2008-06-15 00:00:00", "Sue", "N"],
+        ["7", "Assemble RFP requirements", "New", "High", "2008-06-30 00:00:00", "Mark", "YES"],
+        ["8", "Finalize vendor list", "New", "High", "TBD", "Mary", "NO"],
+        ["9", "Mail RFPs to vendors", "New", "High", "TBD", "Horace", "true"],
+        ["10", "Send invite to RFP Q&A to vendors", "New", "High", "TBD", "Emil", "false"],
+        ["11", "Gather questions from vendors", "New", "Low", "13-Sep", "Horace", null],
+        ["472", "-123", "0.25", "-38245.67", "37282734", "355232.32", "2008-03-17 00:00:00"],
+        [null, null, null, "2008-04-15 00:00:00", null, null, null]
+      ],
+      "sheets": ["Sheet1"],
+      "sheet": "Sheet1",
+      "encoding": null,
+      "delimiter": null
+    },
+    "viewer": {
+      "schema": [
+        ["#", "Int64"],
+        ["Snarf", "String"],
+        ["Status ", "String"],
+        ["Priority", "String"],
+        ["Due Date", "String"],
+        ["Assigned To", "String"],
+        ["Complete?", "String"]
+      ],
+      "missing": ["vvvvvvv", "vvvvvvv", "vvvvvvv", "vvvvvvv", "vvvvvvv", "vvvvvvv", "vvvvvvv", "vvvvvvv", "vvvvvvv", "vvvvvvv", "vvvvvv-", "vvvvvvv", "---v---"]
+    }
+  }
+}

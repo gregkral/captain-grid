@@ -1,0 +1,39 @@
+{
+  "origin": {
+    "producer": "parquet-mr",
+    "version": "1.11.1, in created_by",
+    "made": "Taken unchanged from https://github.com/apache/parquet-testing at 56653c437c8092f704a092d0d1d4e600124cd49f, data/hadoop_lz4_compressed_larger.parquet (engine/tests/vendored.py)",
+    "license": "Apache-2.0, as parquet-testing's test files; LICENSE.txt reproduced beside it",
+    "why": "Hadoop's LZ4 over a page larger than one Hadoop frame, so read across frames: the same 10,000 rows as lz4_raw_compressed_larger.parquet.",
+    "source": {
+      "repository": "https://github.com/apache/parquet-testing",
+      "commit": "56653c437c8092f704a092d0d1d4e600124cd49f",
+      "path": "data/hadoop_lz4_compressed_larger.parquet",
+      "sha256": "561120a3094ee4513ba619b518c7a6093fe4e38398219ad172fb75373c3360b8"
+    }
+  },
+  "agrees_with": "lz4-larger",
+  "reading": {
+    "comparison": {
+      "headers": ["a"],
+      "header_row": ["a"],
+      "rows": {
+        "count": 10000,
+        "sha256": "54c2deb990b6cadfea35824768b68c4be5e319188860ed08e22a4e5e639b1ac5"
+      },
+      "sheets": [],
+      "sheet": null,
+      "encoding": null,
+      "delimiter": null
+    },
+    "viewer": {
+      "schema": [
+        ["a", "String"]
+      ],
+      "missing": {
+        "count": 10000,
+        "sha256": "69bcfc57b5584b0c0e564ccaab160324792b039220ccfb56355831ee25c86702"
+      }
+    }
+  }
+}

@@ -1,0 +1,230 @@
+{
+  "fixture": "no-survivors",
+  "title": "Every row edited",
+  "question": "With no identical row anywhere, the whole file is one block. Does the alignment still hold together?",
+  "format": "xlsx",
+  "session": "defaults",
+  "keyColumns": [],
+  "rows": [
+    {
+      "status": "changed",
+      "changedColumns": [
+        "price"
+      ],
+      "left": [
+        "A-1001",
+        "Acme Metals",
+        "3",
+        "19.99",
+        "2026-08-03",
+        "shipped"
+      ],
+      "right": [
+        "A-1001",
+        "Acme Metals",
+        "3",
+        "20.99",
+        "2026-08-03",
+        "shipped"
+      ]
+    },
+    {
+      "status": "changed",
+      "changedColumns": [
+        "price"
+      ],
+      "left": [
+        "A-1002",
+        "Borel Ltd",
+        "1",
+        "5",
+        "2026-08-03",
+        "shipped"
+      ],
+      "right": [
+        "A-1002",
+        "Borel Ltd",
+        "1",
+        "6",
+        "2026-08-03",
+        "shipped"
+      ]
+    },
+    {
+      "status": "changed",
+      "changedColumns": [
+        "price"
+      ],
+      "left": [
+        "A-1003",
+        "Corvid Foods",
+        "7",
+        "12.5",
+        "2026-08-04",
+        "shipped"
+      ],
+      "right": [
+        "A-1003",
+        "Corvid Foods",
+        "7",
+        "13.5",
+        "2026-08-04",
+        "shipped"
+      ]
+    },
+    {
+      "status": "changed",
+      "changedColumns": [
+        "price"
+      ],
+      "left": [
+        "A-1004",
+        "Dunmore Bros",
+        "2",
+        "45",
+        "2026-08-04",
+        "pending"
+      ],
+      "right": [
+        "A-1004",
+        "Dunmore Bros",
+        "2",
+        "46",
+        "2026-08-04",
+        "pending"
+      ]
+    },
+    {
+      "status": "changed",
+      "changedColumns": [
+        "price"
+      ],
+      "left": [
+        "A-1005",
+        "Eastly Group",
+        "5",
+        "8.75",
+        "2026-08-05",
+        "shipped"
+      ],
+      "right": [
+        "A-1005",
+        "Eastly Group",
+        "5",
+        "9.75",
+        "2026-08-05",
+        "shipped"
+      ]
+    },
+    {
+      "status": "changed",
+      "changedColumns": [
+        "price"
+      ],
+      "left": [
+        "A-1006",
+        "Fenwick Supply",
+        "12",
+        "3.2",
+        "2026-08-05",
+        "shipped"
+      ],
+      "right": [
+        "A-1006",
+        "Fenwick Supply",
+        "12",
+        "4.2",
+        "2026-08-05",
+        "shipped"
+      ]
+    },
+    {
+      "status": "changed",
+      "changedColumns": [
+        "price"
+      ],
+      "left": [
+        "A-1007",
+        "Glenn & Sons",
+        "1",
+        "99",
+        "2026-08-06",
+        "cancelled"
+      ],
+      "right": [
+        "A-1007",
+        "Glenn & Sons",
+        "1",
+        "100",
+        "2026-08-06",
+        "cancelled"
+      ]
+    },
+    {
+      "status": "changed",
+      "changedColumns": [
+        "price"
+      ],
+      "left": [
+        "A-1008",
+        "Harrow Textiles",
+        "4",
+        "27.4",
+        "2026-08-06",
+        "shipped"
+      ],
+      "right": [
+        "A-1008",
+        "Harrow Textiles",
+        "4",
+        "28.4",
+        "2026-08-06",
+        "shipped"
+      ]
+    },
+    {
+      "status": "changed",
+      "changedColumns": [
+        "price"
+      ],
+      "left": [
+        "A-1009",
+        "Iver Chemical",
+        "9",
+        "15.05",
+        "2026-08-07",
+        "pending"
+      ],
+      "right": [
+        "A-1009",
+        "Iver Chemical",
+        "9",
+        "16.05",
+        "2026-08-07",
+        "pending"
+      ]
+    },
+    {
+      "status": "changed",
+      "changedColumns": [
+        "price"
+      ],
+      "left": [
+        "A-1010",
+        "Jessop Freight",
+        "2",
+        "61",
+        "2026-08-07",
+        "shipped"
+      ],
+      "right": [
+        "A-1010",
+        "Jessop Freight",
+        "2",
+        "62",
+        "2026-08-07",
+        "shipped"
+      ]
+    }
+  ]
+}

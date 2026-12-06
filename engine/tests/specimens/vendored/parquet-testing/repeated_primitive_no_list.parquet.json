@@ -1,0 +1,40 @@
+{
+  "origin": {
+    "producer": "parquet-rs",
+    "version": "53.2.0, in created_by",
+    "made": "Taken unchanged from https://github.com/apache/parquet-testing at 56653c437c8092f704a092d0d1d4e600124cd49f, data/repeated_primitive_no_list.parquet (engine/tests/vendored.py)",
+    "license": "Apache-2.0, as parquet-testing's test files; LICENSE.txt reproduced beside it",
+    "why": "Repeated primitive fields with no LIST annotation, at the top and inside a group: the plainest legacy list there is. Refused by name, since polars reads every list empty (ticket 24).",
+    "source": {
+      "repository": "https://github.com/apache/parquet-testing",
+      "commit": "56653c437c8092f704a092d0d1d4e600124cd49f",
+      "path": "data/repeated_primitive_no_list.parquet",
+      "sha256": "fcd6152058b8b8259a516105da5919b23cb8ccfc42258de0fe20e3107f8ef809"
+    }
+  },
+  "expects": {
+    "said_by": "the file's schema, as pyarrow reads it",
+    "headers": ["Int32_list", "String_list", "group_of_lists"],
+    "rows": [
+      ["[0,1,2,3]", "[\"foo\",\"zero\",\"one\",\"two\"]", "{\"Int32_list_in_group\":[0,1,2,3],\"String_list_in_group\":[\"foo\",\"zero\",\"one\",\"two\"]}"],
+      ["[]", "[\"three\"]", "{\"Int32_list_in_group\":[],\"String_list_in_group\":[\"three\"]}"],
+      ["[4]", "[\"four\"]", "{\"Int32_list_in_group\":[4],\"String_list_in_group\":[\"four\"]}"],
+      ["[5,6,7,8]", "[\"five\",\"six\",\"seven\",\"eight\"]", "{\"Int32_list_in_group\":[5,6,7,8],\"String_list_in_group\":[\"five\",\"six\",\"seven\",\"eight\"]}"]
+    ],
+    "apart_from": "polars reads a list in this legacy layout with its values lost, so the file is refused by name rather than misread"
+  },
+  "reading": {
+    "comparison": {
+      "error": {
+        "code": "unreadable_file",
+        "message": "repeated_primitive_no_list.parquet could not be read: its column Int32_list stores a list in one of parquet's legacy layouts, which polars reads with its values lost"
+      }
+    },
+    "viewer": {
+      "error": {
+        "code": "unreadable_file",
+        "message": "repeated_primitive_no_list.parquet could not be read: its column Int32_list stores a list in one of parquet's legacy layouts, which polars reads with its values lost"
+      }
+    }
+  }
+}

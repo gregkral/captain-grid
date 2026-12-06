@@ -1,0 +1,33 @@
+{
+  "origin": {
+    "producer": "LibreOffice",
+    "version": "26.8.0.3 (macOS)",
+    "made": "soffice --headless --convert-to ods shared-rows.csv",
+    "license": "MIT, as TabDiff",
+    "why": "The same three rows as the shared-rows trio, in LibreOffice's own format and a real file LibreOffice saved: read by calamine as the .xlsx is, and held to agree with the trio."
+  },
+  "agrees_with": "shared-rows",
+  "reading": {
+    "comparison": {
+      "headers": ["id", "name", "amount"],
+      "header_row": ["id", "name", "amount"],
+      "rows": [
+        ["1", "alice", "10"],
+        ["2", "bob", "20"],
+        ["3", "carol", "30"]
+      ],
+      "sheets": ["shared-rows"],
+      "sheet": "shared-rows",
+      "encoding": null,
+      "delimiter": null
+    },
+    "viewer": {
+      "schema": [
+        ["id", "Int64"],
+        ["name", "String"],
+        ["amount", "Int64"]
+      ],
+      "missing": ["vvv", "vvv", "vvv"]
+    }
+  }
+}

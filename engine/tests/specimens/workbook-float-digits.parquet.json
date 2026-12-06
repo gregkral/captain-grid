@@ -1,0 +1,37 @@
+{
+  "origin": {
+    "producer": "polars write_parquet",
+    "version": "polars 1.44.2, xlsxwriter 3.2.9",
+    "made": "Written by polars from a table of hand-picked values, of the kind the generated-value property of ticket 02 found failing",
+    "license": "MIT, as TabDiff",
+    "why": "The parquet of the same five numbers, read as the shortest text that round-trips: what the workbook reads with ADR-0045's setting on, apart from the two xlsxwriter stored to 16 digits (0.3, 123456789.1234568) and 1e308, which the workbook spells out in full."
+  },
+  "written": {
+    "width": 2,
+    "missing": ["vv", "vv", "vv", "vv", "vv"]
+  },
+  "reading": {
+    "comparison": {
+      "headers": ["id", "value"],
+      "header_row": ["id", "value"],
+      "rows": [
+        ["1", "1e-10"],
+        ["2", "0.3333333333333333"],
+        ["3", "0.30000000000000004"],
+        ["4", "123456789.12345679"],
+        ["5", "1e+308"]
+      ],
+      "sheets": [],
+      "sheet": null,
+      "encoding": null,
+      "delimiter": null
+    },
+    "viewer": {
+      "schema": [
+        ["id", "Int64"],
+        ["value", "Float64"]
+      ],
+      "missing": ["vv", "vv", "vv", "vv", "vv"]
+    }
+  }
+}

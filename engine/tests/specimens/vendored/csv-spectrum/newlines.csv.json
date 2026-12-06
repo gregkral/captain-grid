@@ -1,0 +1,47 @@
+{
+  "origin": {
+    "producer": "csv-spectrum",
+    "version": "2.0.0, its package's version at the commit",
+    "made": "Taken unchanged from https://github.com/max-mapper/csv-spectrum at d30e80f8b99d2eecb3778f1d7b9ed1cb425502ec, csvs/newlines.csv (engine/tests/vendored.py)",
+    "license": "BSD-2-Clause, as csv-spectrum's test files; LICENSE reproduced beside it",
+    "why": "An LF inside a quoted field, in a file of LF line ends.",
+    "source": {
+      "repository": "https://github.com/max-mapper/csv-spectrum",
+      "commit": "d30e80f8b99d2eecb3778f1d7b9ed1cb425502ec",
+      "path": "csvs/newlines.csv",
+      "sha256": "7d05c17ec14367b2cf0dc4777861b575b6ccc2a1d5145194f2dba4a1b8d9056f"
+    }
+  },
+  "expects": {
+    "said_by": "csv-spectrum's json/newlines.json",
+    "headers": ["a", "b", "c"],
+    "rows": [
+      ["1", "2", "3"],
+      ["Once upon \na time", "5", "6"],
+      ["7", "8", "9"]
+    ]
+  },
+  "reading": {
+    "comparison": {
+      "headers": ["a", "b", "c"],
+      "header_row": ["a", "b", "c"],
+      "rows": [
+        ["1", "2", "3"],
+        ["Once upon \na time", "5", "6"],
+        ["7", "8", "9"]
+      ],
+      "sheets": [],
+      "sheet": null,
+      "encoding": "utf-8",
+      "delimiter": ","
+    },
+    "viewer": {
+      "schema": [
+        ["a", "String"],
+        ["b", "Int64"],
+        ["c", "Int64"]
+      ],
+      "missing": ["vvv", "vvv", "vvv"]
+    }
+  }
+}

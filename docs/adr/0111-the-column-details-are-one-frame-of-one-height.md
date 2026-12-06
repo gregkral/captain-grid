@@ -1,0 +1,19 @@
+---
+Status: accepted
+---
+
+# The column details are one frame of one height
+
+The [[column details]] had no fixed form: the groups wrapped, the panel grew to 45% of the tab, and each type had its own groups in its own order. A step from one column to the next moved the table's bottom edge and each stat. **Now the panel is one frame: one height for each column and each state, and groups at fixed widths in one order — the distribution, the counts, the range, a number's most common values, the notes.** A group that does not apply to the type is left out at the end, never in the middle, so Distinct and Missing are at the same place for each column. A comparison's panel is one line higher, for the names of the two files. This amends ADR-0109, which gave the panel its groups.
+
+**The first group is the picture of the column.** It is the histogram for a number, a date or a datetime, and the most common values for each other type. A number has a Values group only where a value has 5% of the rows; the words that said there was none are gone. A column with no values, or with each value in one row only, says so in the first group.
+
+**A narrow tab scrolls the groups sideways; they do not wrap.** The height stays. The head says how many notes there are, and a click on that count brings the Notes group into view. Notes, and a comparison's values, that need more lines than the group has scroll down in their group. A value longer than its group is cut, and its hover text and a copy give all of it. A note is a line with the warning sign, with no fill and no stripe.
+
+**A number's histogram holds the values between its two fences**, from the lowest of them to the highest, not from the min to the max. Three far values in 400 rows put all the other rows in one bar, and the picture said nothing. The far values are counted at the histogram's ends, and each count is a link to its rows, as the count in the note is. Where the column has no spread (its first and third quartiles are equal), the fences are the quartiles and each other value is far, so the histogram goes from the min to the max, as before. A date has no fences and does not change.
+
+**A comparison bins the two files at the same edges**, from the lower of the two low ends to the higher of the two high ends, where the two columns of a [[column slot]] have one type. The two histograms are drawn mirrored on these edges: the left file's bars up, the right file's down, each as high as its share of its file's rows, so two files of different sizes can be compared by shape. A bar up and the bar down at one x are one condition of the [[filter]], which shows the rows of the two files in that range (ADR-0062). Each file keeps its own fences and far counts, so a value that is far in one file can be in a bar. The two files' far counts are one link only where the count and the fence are the same; else each file has its link. A column in one file only, or of two types, is binned alone.
+
+**What this costs.** The engine must know the two files' ends before it bins, so a comparison's stats need one more small pass. The histogram no longer shows the min and the max; the Range group says them. A tab too narrow for the groups hides the last ones until the user scrolls, and the panel has no keyboard focus (ADR-0089), so that scroll is for the pointer only. A stat that differs keeps the marks of the table (ADR-0110).
+
+**Considered Options**: *groups that wrap, as before* (rejected: the height changes at each column, and a stat has no fixed place); *a histogram from the min to the max* (rejected: far values flatten it); *one histogram for each file, one above the other, each at its own edges* (rejected: it does not fit the height, and two bars at one x do not count the same range); *mirrored bars as high as their count* (rejected: a small file's bars are not visible beside a large file's).

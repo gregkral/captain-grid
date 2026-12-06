@@ -1,0 +1,36 @@
+# A nested column arrives as JSON, and a file with one is not an unreadable file
+
+ADR-0017 rules that every column is read as text. A csv is text already and a workbook is read with `dtypes="string"`, so the rule costs nothing on either. A parquet is the one format that stores a type the reader has to *render*, and the parquet converter rendered every column the same way: a `cast(pl.String)` over the whole frame.
+
+That cast has no answer for a nested column, and gives two different wrong answers depending on which nested column it is. Measured on polars 1.44.1:
+
+| column | what the cast did |
+|---|---|
+| `List(Int64)` | raised `cannot cast List type (inner: 'Int64', to: 'String')` |
+| `Array(Int64, 2)` | raised the same way |
+| `Struct({'a': Int64})` | **succeeded**, and produced `{1}` |
+| `List(List(Int64))` | raised |
+
+The raise was caught by `read_table`'s `try` and reported as `unreadable_file` — the wrong name for a file that is perfectly readable, and the front end branches on the code (ADR-0018), so it would have offered the user the remedy for a broken file. The struct case is worse than the raise: `{1}` is polars' own debug rendering of a struct, it is not a value anyone chose to show a user, and it shipped silently.
+
+## The rendering is JSON, and it is one polars expression
+
+**A nested column arrives as JSON.** A list reads as `[1,2]`, a struct as `{"a":1,"b":"x"}`, and a list of structs of lists as `[{"a":[1,2]}]`. The rendering is `pl.col(name).struct.json_encode()`, which polars applies to a list, an array and a struct alike, to any depth, in Rust over the whole column. This matters as much as the output does: ticket 11's scaling guard exists to keep per-row Python out of the engine, and the obvious way to give a nested column a text form — a function per row — is exactly what that guard forbids. The ruling needs no escape hatch from it.
+
+**A null nested cell stays null.** `json_encode` renders a missing cell as the four letters `null`, and this reader does not: a cell the file does not have is a blank, the way it is from every other reader, because a diff tool that wrote `null` into it would report a difference against the blank a csv gives for the same absence. An empty list is `[]` and is therefore still told apart from a missing one, which is a distinction the file makes and the table keeps.
+
+**The rule is per column.** The columns that have a text form are cast exactly as before, so a nested column sitting beside ordinary ones changes nothing about them, and the table is all `String` either way — ADR-0017's rule holds for the nested types rather than being suspended for them.
+
+**What polars cannot render at all is still `unreadable_file`.** A `Duration` raises on the cast and so does a `Binary` column of bytes that are not utf-8, with `invalid utf8`; neither is nested, and neither has a rendering anybody has chosen. Both raise while the file is being converted, so both are named as the reader's failure rather than as an exception out of a comparison, and the reader's own suite pins that — a per-column `select` is exactly the code that could start swallowing it. They keep the reader's existing failure, which is honest about the reader rather than about the file, and they are the reason the `try` stays where it is. If either turns up in a real file it gets its own ruling; inventing one now would be the unmeasured assertion the spec warns about. This does leave one seam, named rather than discovered later: `json_encode` has an answer for a duration *inside* a nested column and renders it as `"PT0.000001S"`, so a duration in a list reads while a duration in a column of its own does not. The inconsistency is polars' and it falls on the side of reading more files rather than fewer.
+
+## Why render rather than refuse
+
+The alternative was a named refusal: inspect the schema, and raise a new error code listing each nested column and its dtype. It reads well in a message and it is the wrong trade for a diff tool. **A file is not broken because one of its twenty-five columns is a list**, and refusing the whole comparison over it leaves the user with nothing to look at — ADR-0017 already rejected `dtype_coercion="strict"` on the same ground, that "a diff tool that refuses a file is ADR-0010's rejected option". Rendering also costs no protocol surface: ADR-0018's set of codes is closed, and a refusal would have had to open it, adding a code to the engine, a number to the transport table and a mirror to `src/engine/errors.ts` so that a front end could branch on a case whose only remedy is "re-export the file without that column".
+
+What rendering costs is named here rather than buried: **a difference inside a nested cell is reported as a difference between two JSON strings.** The user is told that `[1,2]` became `[1,3]` and not that the second element changed, and a struct whose fields were written in a different order is a difference even though the data is the same. That is a real limitation of this ruling and the place to revisit it, if it ever needs revisiting, is a nested-aware cell view — not the reader.
+
+**Considered Options**: a named refusal naming each column and its dtype (rejected above — it opens ADR-0018's closed set to report that a readable file will not be read); rendering a list with `list.eval(...).list.join(",")`, which gives `1,2` (rejected — it is native and it is lossy, flattening an empty list, a null and a one-element list toward each other, and it has no answer for a struct); a Python function per row via `map_elements` (rejected — it is what ticket 11's guard was added to prevent, and it is a pass through the interpreter per cell at ADR-0010's file sizes); keeping the struct's `{1}` and fixing only the raise (rejected — the two halves of one defect, and `{1}` is the half that ships wrong answers quietly).
+
+**Consequences**: `_convert_parquet` selects a per-column expression rather than casting the frame, so it collects the schema first — parquet metadata, not a row of data. *Nested column* enters the glossary, because the ruling gives the project a term it has to be able to say. The reader's own test suite gains the nested cases, since ADR-0017 already established that the corpus cannot catch a reader bug: the fixtures there are JSON tables that never touch a reader. Ticket 15 is closed by this, and `unreadable_file` goes back to meaning what it says.
+
+Since file-robustness ticket 28, a list that holds a struct or an array is rebuilt with `list.eval(pl.element())` before it is encoded, and an array holding such a list with `arr.eval`. polars 1.44's `json_encode` reads a struct's or an array's own missing values from the start of its buffer, and its contents from where the list around it starts. Over a slice of a list, which is what every streaming morsel after the first and every [[held slice]] is, each struct or array in it therefore takes the missing values of the entries before it. The rebuild starts the list at the beginning of its buffer. It is still one expression over the column, and it cost 0.97s against 0.95s on an 8,000,000-row conversion. Collecting the column whole would also have fixed it, but it doubled peak memory at that size.

@@ -1,0 +1,29 @@
+{
+  "origin": {
+    "producer": "parquet-mr",
+    "version": "1.12.0 snapshot build 201812210311360288, in created_by",
+    "made": "Taken unchanged from https://github.com/apache/parquet-testing at 56653c437c8092f704a092d0d1d4e600124cd49f, data/dict-page-offset-zero.parquet (engine/tests/vendored.py)",
+    "license": "Apache-2.0, as parquet-testing's test files; LICENSE.txt reproduced beside it",
+    "why": "A dictionary page offset of zero, and a field of its column metadata a parquet-mr snapshot wrote as a list of page headers, where polars' reader looks for a sort order: refused in TabDiff's words, for that well-formed footer (ticket 25).",
+    "source": {
+      "repository": "https://github.com/apache/parquet-testing",
+      "commit": "56653c437c8092f704a092d0d1d4e600124cd49f",
+      "path": "data/dict-page-offset-zero.parquet",
+      "sha256": "6d043ed7c37b9f00aedfd4b134f282a0fe17959e731d44650ea808257438c6e6"
+    }
+  },
+  "reading": {
+    "comparison": {
+      "error": {
+        "code": "unreadable_file",
+        "message": "dict-page-offset-zero.parquet could not be read: polars' parquet reader does not accept its footer, where a parquet says what it holds (SortingColumn.descending missing). The footer is well formed, so this is most likely a part of the format newer than that reader, or one the file's writer set down its own way, rather than damage"
+      }
+    },
+    "viewer": {
+      "error": {
+        "code": "unreadable_file",
+        "message": "dict-page-offset-zero.parquet could not be read: polars' parquet reader does not accept its footer, where a parquet says what it holds (SortingColumn.descending missing). The footer is well formed, so this is most likely a part of the format newer than that reader, or one the file's writer set down its own way, rather than damage"
+      }
+    }
+  }
+}

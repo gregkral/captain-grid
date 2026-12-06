@@ -1,0 +1,190 @@
+{
+  "fixture": "reorder-only",
+  "title": "Reordered, nothing changed",
+  "question": "With no key, does a pure move read as one moved row or as a delete plus an add?",
+  "format": "xlsx",
+  "left": {
+    "columns": [
+      "order_id",
+      "customer",
+      "qty",
+      "price",
+      "ship_date",
+      "status"
+    ],
+    "rows": [
+      [
+        "A-1001",
+        "Acme Metals",
+        3,
+        19.99,
+        "2026-08-03",
+        "shipped"
+      ],
+      [
+        "A-1002",
+        "Borel Ltd",
+        1,
+        5,
+        "2026-08-03",
+        "shipped"
+      ],
+      [
+        "A-1003",
+        "Corvid Foods",
+        7,
+        12.5,
+        "2026-08-04",
+        "shipped"
+      ],
+      [
+        "A-1004",
+        "Dunmore Bros",
+        2,
+        45,
+        "2026-08-04",
+        "pending"
+      ],
+      [
+        "A-1005",
+        "Eastly Group",
+        5,
+        8.75,
+        "2026-08-05",
+        "shipped"
+      ],
+      [
+        "A-1006",
+        "Fenwick Supply",
+        12,
+        3.2,
+        "2026-08-05",
+        "shipped"
+      ],
+      [
+        "A-1007",
+        "Glenn & Sons",
+        1,
+        99,
+        "2026-08-06",
+        "cancelled"
+      ],
+      [
+        "A-1008",
+        "Harrow Textiles",
+        4,
+        27.4,
+        "2026-08-06",
+        "shipped"
+      ],
+      [
+        "A-1009",
+        "Iver Chemical",
+        9,
+        15.05,
+        "2026-08-07",
+        "pending"
+      ],
+      [
+        "A-1010",
+        "Jessop Freight",
+        2,
+        61,
+        "2026-08-07",
+        "shipped"
+      ]
+    ]
+  },
+  "right": {
+    "columns": [
+      "order_id",
+      "customer",
+      "qty",
+      "price",
+      "ship_date",
+      "status"
+    ],
+    "rows": [
+      [
+        "A-1001",
+        "Acme Metals",
+        3,
+        19.99,
+        "2026-08-03",
+        "shipped"
+      ],
+      [
+        "A-1003",
+        "Corvid Foods",
+        7,
+        12.5,
+        "2026-08-04",
+        "shipped"
+      ],
+      [
+        "A-1004",
+        "Dunmore Bros",
+        2,
+        45,
+        "2026-08-04",
+        "pending"
+      ],
+      [
+        "A-1005",
+        "Eastly Group",
+        5,
+        8.75,
+        "2026-08-05",
+        "shipped"
+      ],
+      [
+        "A-1006",
+        "Fenwick Supply",
+        12,
+        3.2,
+        "2026-08-05",
+        "shipped"
+      ],
+      [
+        "A-1007",
+        "Glenn & Sons",
+        1,
+        99,
+        "2026-08-06",
+        "cancelled"
+      ],
+      [
+        "A-1008",
+        "Harrow Textiles",
+        4,
+        27.4,
+        "2026-08-06",
+        "shipped"
+      ],
+      [
+        "A-1009",
+        "Iver Chemical",
+        9,
+        15.05,
+        "2026-08-07",
+        "pending"
+      ],
+      [
+        "A-1010",
+        "Jessop Freight",
+        2,
+        61,
+        "2026-08-07",
+        "shipped"
+      ],
+      [
+        "A-1002",
+        "Borel Ltd",
+        1,
+        5,
+        "2026-08-03",
+        "shipped"
+      ]
+    ]
+  }
+}

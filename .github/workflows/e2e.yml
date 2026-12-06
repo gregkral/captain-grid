@@ -1,0 +1,67 @@
+# Started by hand, never on push: `make ci-e2e` dispatches it on the current branch
+# and follows it. The UI suite (ADR-0050) on a Windows runner, which has a desktop
+# for VS Code to open a window on; macOS runs it at the developer's desk, and Linux
+# would need a virtual display besides. Each run's report, with every failure's
+# trace, screenshot and video, and VS Code's own logs (the extension host's and
+# Captain Grid's output among them), comes back as the e2e-report artifact.
+name: e2e
+
+on:
+  workflow_dispatch:
+    inputs:
+      grep:
+        description: Run only the tests whose titles match (blank runs them all)
+        required: false
+        default: ""
+
+defaults:
+  run:
+    # Git Bash, so the Makefile's recipes run as they do everywhere else.
+    shell: bash
+
+env:
+  UV_LOCKED: "1"
+
+jobs:
+  e2e:
+    name: make test-e2e (windows-latest)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: npm
+      - name: Install GNU make
+        run: command -v make || choco install make --no-progress
+      # The runner's desktop is 1024x768, where the notebook toolbar folds its
+      # Jupyter Variables button away under More Actions.
+      - name: Make the screen 1920x1080
+        shell: pwsh
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      # Defender scans every file a fresh profile's first window reads: with it
+      # on, that window took over a minute and a half to activate its extensions.
+      - name: Turn off Defender's real-time scanning
+        shell: pwsh
+        run: Set-MpPreference -DisableRealtimeMonitoring $true
+      # The portable zip: a folder with Code.exe in it, which is what CODE= names
+      # on Windows, and no installer to run.
+      - name: Fetch VS Code
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/vscode.zip" \
+            https://update.code.visualstudio.com/latest/win32-x64-archive/stable
+          7z x -y -o"$RUNNER_TEMP/vscode" "$RUNNER_TEMP/vscode.zip" >/dev/null
+      - run: npm ci
+      - run: make test-e2e CODE="$RUNNER_TEMP/vscode" GREP="$GREP"
+        env:
+          GREP: ${{ inputs.grep }}
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: e2e-report
+          path: |
+            tmp/e2e/report/
+            tmp/e2e/results/
+            tmp/e2e/profile/data/logs/
+          if-no-files-found: ignore

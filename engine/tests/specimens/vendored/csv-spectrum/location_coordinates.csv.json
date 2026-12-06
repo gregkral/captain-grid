@@ -1,0 +1,45 @@
+{
+  "origin": {
+    "producer": "csv-spectrum",
+    "version": "2.0.0, its package's version at the commit",
+    "made": "Taken unchanged from https://github.com/max-mapper/csv-spectrum at d30e80f8b99d2eecb3778f1d7b9ed1cb425502ec, csvs/location_coordinates.csv (engine/tests/vendored.py)",
+    "license": "BSD-2-Clause, as csv-spectrum's test files; LICENSE reproduced beside it",
+    "why": "Headers with spaces, and coordinates holding U+FFFD where degree signs were lost before csv-spectrum took them, and a quote for seconds.",
+    "source": {
+      "repository": "https://github.com/max-mapper/csv-spectrum",
+      "commit": "d30e80f8b99d2eecb3778f1d7b9ed1cb425502ec",
+      "path": "csvs/location_coordinates.csv",
+      "sha256": "0c68aedc167b8fbc748240ac08e628e972c454bfb69d5c530afd5bfbe8992a9f"
+    }
+  },
+  "expects": {
+    "said_by": "csv-spectrum's json/location_coordinates.json",
+    "headers": ["Contact Phone Number", "Location Coordinates", "Cities", "Counties"],
+    "rows": [
+      ["1234567890", "37�36'37.8\"N 121�2'17.9\"W", "Modesto", "Stanislaus"]
+    ],
+    "apart_from": "csv-spectrum's json gives the phone number as 1234567890 where its csv holds 2095257564: the case's two files disagree, and this reads the csv."
+  },
+  "reading": {
+    "comparison": {
+      "headers": ["Contact Phone Number", "Location Coordinates", "Cities", "Counties"],
+      "header_row": ["Contact Phone Number", "Location Coordinates", "Cities", "Counties"],
+      "rows": [
+        ["2095257564", "37�36'37.8\"N 121�2'17.9\"W", "Modesto", "Stanislaus"]
+      ],
+      "sheets": [],
+      "sheet": null,
+      "encoding": "utf-8",
+      "delimiter": ","
+    },
+    "viewer": {
+      "schema": [
+        ["Contact Phone Number", "Int64"],
+        ["Location Coordinates", "String"],
+        ["Cities", "String"],
+        ["Counties", "String"]
+      ],
+      "missing": ["vvvv"]
+    }
+  }
+}

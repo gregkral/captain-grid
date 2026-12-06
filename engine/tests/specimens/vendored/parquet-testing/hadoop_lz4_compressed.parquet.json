@@ -1,0 +1,40 @@
+{
+  "origin": {
+    "producer": "parquet-mr",
+    "version": "1.10.1, in created_by",
+    "made": "Taken unchanged from https://github.com/apache/parquet-testing at 56653c437c8092f704a092d0d1d4e600124cd49f, data/hadoop_lz4_compressed.parquet (engine/tests/vendored.py)",
+    "license": "Apache-2.0, as parquet-testing's test files; LICENSE.txt reproduced beside it",
+    "why": "LZ4 as Hadoop frames it, which parquet-mr wrote for the LZ4 codec: the same table as non_hadoop_lz4_compressed.parquet and lz4_raw_compressed.parquet.",
+    "source": {
+      "repository": "https://github.com/apache/parquet-testing",
+      "commit": "56653c437c8092f704a092d0d1d4e600124cd49f",
+      "path": "data/hadoop_lz4_compressed.parquet",
+      "sha256": "b43a31978e5c28c251523ab4610989881175c5ea84c8e533c22286c0f193a77a"
+    }
+  },
+  "agrees_with": "lz4",
+  "reading": {
+    "comparison": {
+      "headers": ["c0", "c1", "v11"],
+      "header_row": ["c0", "c1", "v11"],
+      "rows": [
+        ["1593604800", "616263", "42.0"],
+        ["1593604800", "646566", "7.7"],
+        ["1593604801", "616263", "42.125"],
+        ["1593604801", "646566", "7.7"]
+      ],
+      "sheets": [],
+      "sheet": null,
+      "encoding": null,
+      "delimiter": null
+    },
+    "viewer": {
+      "schema": [
+        ["c0", "Int64"],
+        ["c1", "Binary"],
+        ["v11", "Float64"]
+      ],
+      "missing": ["vvv", "vvv", "vvv", "vvv"]
+    }
+  }
+}

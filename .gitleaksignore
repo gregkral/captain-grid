@@ -1,0 +1,4 @@
+# Findings that make leak-check reports and that we accept, by fingerprint.
+# The encryption header of Apache POI's protected test workbook: a published
+# test file's key material, not a secret of this project.
+engine/tests/specimens/vendored/poi/protected_passtika.xlsb:generic-api-key:45

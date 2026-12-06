@@ -1,0 +1,54 @@
+{
+  "fixture": "float-precision",
+  "title": "Numbers that differ below what anyone displays",
+  "question": "Two tools compute the same total and one of them lands on 19.990000000000002. The cells display identically. Is the stored double compared, or what it shows?",
+  "format": "xlsx",
+  "left": {
+    "columns": [
+      "order_id",
+      "total",
+      "rate"
+    ],
+    "rows": [
+      [
+        "A-1001",
+        19.99,
+        0.3
+      ],
+      [
+        "A-1002",
+        45,
+        0.3
+      ],
+      [
+        "A-1003",
+        12.5,
+        0.7
+      ]
+    ]
+  },
+  "right": {
+    "columns": [
+      "order_id",
+      "total",
+      "rate"
+    ],
+    "rows": [
+      [
+        "A-1001",
+        19.990000000000002,
+        0.3
+      ],
+      [
+        "A-1002",
+        45,
+        0.30000000000000004
+      ],
+      [
+        "A-1003",
+        12.500000001,
+        0.7
+      ]
+    ]
+  }
+}

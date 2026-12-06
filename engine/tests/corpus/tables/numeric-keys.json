@@ -1,0 +1,110 @@
+{
+  "fixture": "numeric-keys",
+  "title": "The key column holds numbers written two ways",
+  "question": "ADR-0006 infers types per value, and the key join hashes those values. So does the join match key 007 to key 7? If not, inference stops at the key column.",
+  "format": "xlsx",
+  "left": {
+    "columns": [
+      "order_id",
+      "customer",
+      "qty",
+      "price",
+      "ship_date",
+      "status"
+    ],
+    "rows": [
+      [
+        "007",
+        "Acme Metals",
+        3,
+        19.99,
+        "2026-08-03",
+        "shipped"
+      ],
+      [
+        "0042",
+        "Borel Ltd",
+        1,
+        5,
+        "2026-08-03",
+        "shipped"
+      ],
+      [
+        "10",
+        "Corvid Foods",
+        7,
+        12.5,
+        "2026-08-04",
+        "shipped"
+      ],
+      [
+        "1e3",
+        "Dunmore Bros",
+        2,
+        45,
+        "2026-08-04",
+        "pending"
+      ],
+      [
+        "5.0",
+        "Eastly Group",
+        5,
+        8.75,
+        "2026-08-05",
+        "shipped"
+      ]
+    ]
+  },
+  "right": {
+    "columns": [
+      "order_id",
+      "customer",
+      "qty",
+      "price",
+      "ship_date",
+      "status"
+    ],
+    "rows": [
+      [
+        7,
+        "Acme Metals",
+        3,
+        19.99,
+        "2026-08-03",
+        "shipped"
+      ],
+      [
+        42,
+        "Borel Ltd",
+        1,
+        5,
+        "2026-08-03",
+        "shipped"
+      ],
+      [
+        "10",
+        "Corvid Foods",
+        7,
+        13.75,
+        "2026-08-04",
+        "shipped"
+      ],
+      [
+        1000,
+        "Dunmore Bros",
+        2,
+        45,
+        "2026-08-04",
+        "pending"
+      ],
+      [
+        5,
+        "Eastly Group",
+        5,
+        8.75,
+        "2026-08-05",
+        "shipped"
+      ]
+    ]
+  }
+}

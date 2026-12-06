@@ -1,0 +1,134 @@
+{
+  "fixture": "crossing-move",
+  "title": "Two rows trade places, and one of them is edited",
+  "question": "ADR-0001 says pairs may not cross, because the left file's order is the spine. This is the smallest case where honouring that costs something: the crossing pairing is the one a human would draw.",
+  "format": "xlsx",
+  "session": "key=order_id",
+  "keyColumns": [
+    "order_id"
+  ],
+  "rows": [
+    {
+      "status": "unchanged",
+      "changedColumns": [],
+      "left": [
+        "A-1001",
+        "Acme Metals",
+        "3",
+        "19.99",
+        "2026-08-03",
+        "shipped"
+      ],
+      "right": [
+        "A-1001",
+        "Acme Metals",
+        "3",
+        "19.99",
+        "2026-08-03",
+        "shipped"
+      ]
+    },
+    {
+      "status": "unchanged",
+      "changedColumns": [],
+      "left": [
+        "A-1002",
+        "Borel Ltd",
+        "1",
+        "5",
+        "2026-08-03",
+        "shipped"
+      ],
+      "right": [
+        "A-1002",
+        "Borel Ltd",
+        "1",
+        "5",
+        "2026-08-03",
+        "shipped"
+      ]
+    },
+    {
+      "status": "changed",
+      "changedColumns": [
+        "price"
+      ],
+      "left": [
+        "A-1003",
+        "Corvid Foods",
+        "7",
+        "12.5",
+        "2026-08-04",
+        "shipped"
+      ],
+      "right": [
+        "A-1003",
+        "Corvid Foods",
+        "7",
+        "13.75",
+        "2026-08-04",
+        "shipped"
+      ]
+    },
+    {
+      "status": "unchanged",
+      "changedColumns": [],
+      "left": [
+        "A-1004",
+        "Dunmore Bros",
+        "2",
+        "45",
+        "2026-08-04",
+        "pending"
+      ],
+      "right": [
+        "A-1004",
+        "Dunmore Bros",
+        "2",
+        "45",
+        "2026-08-04",
+        "pending"
+      ]
+    },
+    {
+      "status": "unchanged",
+      "changedColumns": [],
+      "left": [
+        "A-1005",
+        "Eastly Group",
+        "5",
+        "8.75",
+        "2026-08-05",
+        "shipped"
+      ],
+      "right": [
+        "A-1005",
+        "Eastly Group",
+        "5",
+        "8.75",
+        "2026-08-05",
+        "shipped"
+      ]
+    },
+    {
+      "status": "unchanged",
+      "changedColumns": [],
+      "left": [
+        "A-1006",
+        "Fenwick Supply",
+        "12",
+        "3.2",
+        "2026-08-05",
+        "shipped"
+      ],
+      "right": [
+        "A-1006",
+        "Fenwick Supply",
+        "12",
+        "3.2",
+        "2026-08-05",
+        "shipped"
+      ]
+    }
+  ]
+}

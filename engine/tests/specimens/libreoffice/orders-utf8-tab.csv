@@ -1,0 +1,5 @@
+id	customer	city	price	quantity	total	ordered	note
+1	Zoë	Köln	10.25	3	30.75	2024-01-15	first order
+2	Renée	São Paulo	1234.5	2	2469	2024-02-29	"boxed, taped; ""fragile"""
+							
+3	François	Zürich	-7	1	-7	1999-12-31	refund of €7

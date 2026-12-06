@@ -1,0 +1,103 @@
+{
+  "fixture": "repeated-key-uneven",
+  "title": "A key repeats three times on the left and twice on the right",
+  "question": "duplicate-keys established that repeated keys pair by order of occurrence, but with equal counts on both sides there is only one way to do it. Three against two forces a choice: which of the three left rows is left over?",
+  "format": "xlsx",
+  "session": "defaults",
+  "keyColumns": [],
+  "rows": [
+    {
+      "status": "unchanged",
+      "changedColumns": [],
+      "left": [
+        "A-1001",
+        "Acme Metals",
+        "9",
+        "4.2",
+        "2026-08-01",
+        "shipped"
+      ],
+      "right": [
+        "A-1001",
+        "Acme Metals",
+        "9",
+        "4.2",
+        "2026-08-01",
+        "shipped"
+      ]
+    },
+    {
+      "status": "removed",
+      "changedColumns": [],
+      "left": [
+        "A-1001",
+        "Acme Metals",
+        "3",
+        "19.99",
+        "2026-08-03",
+        "shipped"
+      ],
+      "right": null
+    },
+    {
+      "status": "unchanged",
+      "changedColumns": [],
+      "left": [
+        "A-1001",
+        "Acme Metals",
+        "5",
+        "7.5",
+        "2026-08-04",
+        "pending"
+      ],
+      "right": [
+        "A-1001",
+        "Acme Metals",
+        "5",
+        "7.5",
+        "2026-08-04",
+        "pending"
+      ]
+    },
+    {
+      "status": "unchanged",
+      "changedColumns": [],
+      "left": [
+        "A-1002",
+        "Borel Ltd",
+        "1",
+        "5",
+        "2026-08-03",
+        "shipped"
+      ],
+      "right": [
+        "A-1002",
+        "Borel Ltd",
+        "1",
+        "5",
+        "2026-08-03",
+        "shipped"
+      ]
+    },
+    {
+      "status": "unchanged",
+      "changedColumns": [],
+      "left": [
+        "A-1003",
+        "Corvid Foods",
+        "7",
+        "12.5",
+        "2026-08-04",
+        "shipped"
+      ],
+      "right": [
+        "A-1003",
+        "Corvid Foods",
+        "7",
+        "12.5",
+        "2026-08-04",
+        "shipped"
+      ]
+    }
+  ]
+}

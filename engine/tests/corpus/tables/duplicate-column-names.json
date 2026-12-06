@@ -1,0 +1,84 @@
+{
+  "fixture": "duplicate-column-names",
+  "title": "Two columns share a name",
+  "question": "The report names a difference by its column, so two columns called amount collide in the output. Are they kept apart, and is the right one named as changed?",
+  "format": "xlsx",
+  "left": {
+    "columns": [
+      "order_id",
+      "customer",
+      "amount",
+      "amount",
+      "status"
+    ],
+    "rows": [
+      [
+        "A-1001",
+        "Acme Metals",
+        19.99,
+        23.99,
+        "shipped"
+      ],
+      [
+        "A-1002",
+        "Borel Ltd",
+        5,
+        6,
+        "shipped"
+      ],
+      [
+        "A-1003",
+        "Corvid Foods",
+        12.5,
+        15,
+        "shipped"
+      ],
+      [
+        "A-1004",
+        "Dunmore Bros",
+        45,
+        54,
+        "pending"
+      ]
+    ]
+  },
+  "right": {
+    "columns": [
+      "order_id",
+      "customer",
+      "amount",
+      "amount",
+      "status"
+    ],
+    "rows": [
+      [
+        "A-1001",
+        "Acme Metals",
+        19.99,
+        23.99,
+        "shipped"
+      ],
+      [
+        "A-1002",
+        "Borel Ltd",
+        5.5,
+        6,
+        "shipped"
+      ],
+      [
+        "A-1003",
+        "Corvid Foods",
+        12.5,
+        15.75,
+        "shipped"
+      ],
+      [
+        "A-1004",
+        "Dunmore Bros",
+        46,
+        55.2,
+        "pending"
+      ]
+    ]
+  }
+}

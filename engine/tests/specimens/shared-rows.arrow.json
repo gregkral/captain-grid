@@ -1,0 +1,33 @@
+{
+  "origin": {
+    "producer": "polars",
+    "version": "1.44.2",
+    "made": "pl.read_parquet('shared-rows.parquet').write_ipc(...): the parquet specimen's frame, written as an uncompressed Arrow IPC file by polars' default writer settings",
+    "license": "MIT, as TabDiff",
+    "why": "The shared rows as an Arrow file, a typed source read through a typed parquet in the cache, held to read as the parquet, csv and workbook of the same rows do."
+  },
+  "agrees_with": "shared-rows",
+  "reading": {
+    "comparison": {
+      "headers": ["id", "name", "amount"],
+      "header_row": ["id", "name", "amount"],
+      "rows": [
+        ["1", "alice", "10"],
+        ["2", "bob", "20"],
+        ["3", "carol", "30"]
+      ],
+      "sheets": [],
+      "sheet": null,
+      "encoding": null,
+      "delimiter": null
+    },
+    "viewer": {
+      "schema": [
+        ["id", "Int64"],
+        ["name", "String"],
+        ["amount", "Int64"]
+      ],
+      "missing": ["vvv", "vvv", "vvv"]
+    }
+  }
+}

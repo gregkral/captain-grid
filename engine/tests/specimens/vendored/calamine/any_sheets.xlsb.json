@@ -1,0 +1,38 @@
+{
+  "origin": {
+    "producer": "Microsoft Excel for Windows",
+    "version": "AppVersion 16.0300 (Excel 2016 or later), its sheets headed in Russian",
+    "made": "Taken unchanged from https://github.com/tafia/calamine at 0af05f4f6030351e3b8a999ea0810c8618368776, tests/any_sheets.xlsb (engine/tests/vendored.py)",
+    "license": "MIT, as calamine's test files; LICENSE-MIT.md reproduced beside it",
+    "why": "any_sheets.xlsx as a binary workbook: its row with nothing stored is gone, as ADR-0017 rules for the .xlsx, and every sheet, the chart's too, is offered.",
+    "source": {
+      "repository": "https://github.com/tafia/calamine",
+      "commit": "0af05f4f6030351e3b8a999ea0810c8618368776",
+      "path": "tests/any_sheets.xlsb",
+      "sha256": "ad645571475f1e30875610fc51ad7726d8b7af296850135bc593e15ead0e28c6"
+    }
+  },
+  "agrees_with": "any-sheets",
+  "reading": {
+    "comparison": {
+      "headers": ["1", "2"],
+      "header_row": ["1", "2"],
+      "rows": [
+        ["3", "4"],
+        ["5", "6"],
+        ["This workbook contains 4 sheets: Visible, Hidden, VeryHidden and Chart", null]
+      ],
+      "sheets": ["Visible", "Hidden", "VeryHidden", "Chart"],
+      "sheet": "Visible",
+      "encoding": null,
+      "delimiter": null
+    },
+    "viewer": {
+      "schema": [
+        ["1", "String"],
+        ["2", "Int64"]
+      ],
+      "missing": ["vv", "vv", "v-"]
+    }
+  }
+}

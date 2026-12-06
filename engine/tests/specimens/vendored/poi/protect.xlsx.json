@@ -1,0 +1,29 @@
+{
+  "origin": {
+    "producer": "Microsoft Office",
+    "version": "not recorded: its properties are inside the encryption; known as Office's by its Standard Encryption header, `EncryptionInfo` 3.2, as Office 2007 writes it",
+    "made": "Taken unchanged from https://github.com/apache/poi at 942d95d85b15d0dfdb3bc9ba1b4f273f277757c8, test-data/poifs/protect.xlsx (engine/tests/vendored.py)",
+    "license": "Apache-2.0, as poi's test files; LICENSE, NOTICE reproduced beside it",
+    "why": "A workbook Office encrypted with a password: a compound file, not a zip, which must be refused by name on both paths as encrypted, with how to take the password off.",
+    "source": {
+      "repository": "https://github.com/apache/poi",
+      "commit": "942d95d85b15d0dfdb3bc9ba1b4f273f277757c8",
+      "path": "test-data/poifs/protect.xlsx",
+      "sha256": "b0b9fc98374334f39f3ebde005894ae9be69bbaed11788b54ae1dafb954e980d"
+    }
+  },
+  "reading": {
+    "comparison": {
+      "error": {
+        "code": "unreadable_file",
+        "message": "protect.xlsx could not be read: it is encrypted with a password. Open it in Excel, clear the password under File > Info > Protect Workbook > Encrypt with Password, save a copy, and open that copy."
+      }
+    },
+    "viewer": {
+      "error": {
+        "code": "unreadable_file",
+        "message": "protect.xlsx could not be read: it is encrypted with a password. Open it in Excel, clear the password under File > Info > Protect Workbook > Encrypt with Password, save a copy, and open that copy."
+      }
+    }
+  }
+}

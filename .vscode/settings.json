@@ -1,0 +1,10 @@
+{
+  // Python Environments re-activates .venv in every open terminal whenever the
+  // extension host starts (a window reload, an extension install), and to do it
+  // interrupts whatever is running there with a Ctrl+C first: a Claude session
+  // mid-turn. Its own switch,
+  // python-envs.terminal.autoActivationType, is machine-scoped and ignored here;
+  // with that left unset it falls back to this one. Commands here go through
+  // `uv run`, which needs no activated shell.
+  "python.terminal.activateEnvironment": false
+}

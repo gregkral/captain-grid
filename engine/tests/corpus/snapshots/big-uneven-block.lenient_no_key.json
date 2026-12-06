@@ -1,0 +1,189 @@
+{
+  "fixture": "big-uneven-block",
+  "title": "Five rows on the left, three on the right, in one block",
+  "question": "Every block fixture so far is 1-vs-2 or 2-vs-1, where 'fewest orphans then highest similarity' has almost no room to choose. Five against three has ten order-preserving pairings, so this is the first fixture that can actually tell the rule apart from a lucky guess.",
+  "format": "xlsx",
+  "session": "lenient_no_key",
+  "keyColumns": [],
+  "insigColumns": [
+    "customer",
+    "status"
+  ],
+  "rows": [
+    {
+      "status": "unchanged",
+      "changedColumns": [],
+      "left": [
+        "A-1001",
+        "Acme Metals",
+        "3",
+        "19.99",
+        "2026-08-03",
+        "shipped"
+      ],
+      "right": [
+        "A-1001",
+        "Acme Metals",
+        "3",
+        "19.99",
+        "2026-08-03",
+        "shipped"
+      ]
+    },
+    {
+      "status": "unchanged",
+      "changedColumns": [],
+      "left": [
+        "A-1002",
+        "Borel Ltd",
+        "1",
+        "5",
+        "2026-08-03",
+        "shipped"
+      ],
+      "right": [
+        "A-1002",
+        "Borel Ltd",
+        "1",
+        "5",
+        "2026-08-03",
+        "shipped"
+      ]
+    },
+    {
+      "status": "removed",
+      "changedColumns": [],
+      "left": [
+        "A-1003",
+        "Corvid Foods",
+        "7",
+        "12.5",
+        "2026-08-04",
+        "shipped"
+      ],
+      "right": null
+    },
+    {
+      "status": "changed",
+      "changedColumns": [
+        "price"
+      ],
+      "left": [
+        "A-1004",
+        "Dunmore Bros",
+        "2",
+        "45",
+        "2026-08-04",
+        "pending"
+      ],
+      "right": [
+        "A-1004",
+        "Dunmore Bros",
+        "2",
+        "47.5",
+        "2026-08-04",
+        "pending"
+      ]
+    },
+    {
+      "status": "removed",
+      "changedColumns": [],
+      "left": [
+        "A-1005",
+        "Eastly Group",
+        "5",
+        "8.75",
+        "2026-08-05",
+        "shipped"
+      ],
+      "right": null
+    },
+    {
+      "status": "changed",
+      "changedColumns": [
+        "qty"
+      ],
+      "left": [
+        "A-1006",
+        "Fenwick Supply",
+        "12",
+        "3.2",
+        "2026-08-05",
+        "shipped"
+      ],
+      "right": [
+        "A-1006",
+        "Fenwick Supply",
+        "15",
+        "3.2",
+        "2026-08-05",
+        "shipped"
+      ]
+    },
+    {
+      "status": "changed",
+      "changedColumns": [
+        "order_id",
+        "qty",
+        "price",
+        "ship_date"
+      ],
+      "left": [
+        "A-1007",
+        "Glenn & Sons",
+        "1",
+        "99",
+        "2026-08-06",
+        "cancelled"
+      ],
+      "right": [
+        "Z-7000",
+        "Unrelated Trading",
+        "88",
+        "1.05",
+        "2026-01-01",
+        "cancelled"
+      ]
+    },
+    {
+      "status": "unchanged",
+      "changedColumns": [],
+      "left": [
+        "A-1008",
+        "Harrow Textiles",
+        "4",
+        "27.4",
+        "2026-08-06",
+        "shipped"
+      ],
+      "right": [
+        "A-1008",
+        "Harrow Textiles",
+        "4",
+        "27.4",
+        "2026-08-06",
+        "shipped"
+      ]
+    },
+    {
+      "status": "unchanged",
+      "changedColumns": [],
+      "left": [
+        "A-1009",
+        "Iver Chemical",
+        "9",
+        "15.05",
+        "2026-08-07",
+        "pending"
+      ],
+      "right": [
+        "A-1009",
+        "Iver Chemical",
+        "9",
+        "15.05",
+        "2026-08-07",
+        "pending"
+      ]
+    }
+  ]
+}

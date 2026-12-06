@@ -1,0 +1,32 @@
+{
+  "origin": {
+    "producer": "Microsoft Excel for Windows",
+    "version": "AppVersion 16.0300 (Excel 2016 or later)",
+    "made": "Taken unchanged from https://github.com/tafia/calamine at 0af05f4f6030351e3b8a999ea0810c8618368776, tests/has_x000D_.xlsx (engine/tests/vendored.py)",
+    "license": "MIT, as calamine's test files; LICENSE-MIT.md reproduced beside it",
+    "why": "Excel's escape for a character XML cannot hold, `_x000D_` for a carriage return in a shared string, which reads as the character.",
+    "source": {
+      "repository": "https://github.com/tafia/calamine",
+      "commit": "0af05f4f6030351e3b8a999ea0810c8618368776",
+      "path": "tests/has_x000D_.xlsx",
+      "sha256": "c69c913718bfdeea38ac4f4347334967c9beae9e8a3ba260cdc8ddf568392bb1"
+    }
+  },
+  "reading": {
+    "comparison": {
+      "headers": ["ABC\r\nDEF"],
+      "header_row": ["ABC\r\nDEF"],
+      "rows": [],
+      "sheets": ["Sheet1"],
+      "sheet": "Sheet1",
+      "encoding": null,
+      "delimiter": null
+    },
+    "viewer": {
+      "schema": [
+        ["ABC\r\nDEF", "String"]
+      ],
+      "missing": []
+    }
+  }
+}

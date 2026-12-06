@@ -1,0 +1,41 @@
+{
+  "origin": {
+    "producer": "LibreOffice",
+    "version": "7.3.7.2 (Linux)",
+    "made": "Taken unchanged from https://github.com/tafia/calamine at 0af05f4f6030351e3b8a999ea0810c8618368776, tests/date_1904.xlsx (engine/tests/vendored.py)",
+    "license": "MIT, as calamine's test files; LICENSE-MIT.md reproduced beside it",
+    "why": "The 1904 date system, which Excel for Mac used by default: the same dates as date.xlsx stored four years and a day fewer, which must read as the same dates.",
+    "source": {
+      "repository": "https://github.com/tafia/calamine",
+      "commit": "0af05f4f6030351e3b8a999ea0810c8618368776",
+      "path": "tests/date_1904.xlsx",
+      "sha256": "8b9f2b71a46833d7b9d2250d60b3c0948024f3d2b26f38ef990c0f2b2683fe08"
+    }
+  },
+  "agrees_with": "date-systems",
+  "expected_failure": {
+    "ticket": "README.md",
+    "why": "Its duration, 255:10:10, reads as a date counted from 1904, where date.xlsx reads the same duration counted from 1900."
+  },
+  "reading": {
+    "comparison": {
+      "headers": ["2021-01-01 00:00:00", "15"],
+      "header_row": ["2021-01-01 00:00:00", "15"],
+      "rows": [
+        ["2021-01-02 00:00:00", "16"],
+        ["1904-01-11 15:10:10", "17"]
+      ],
+      "sheets": ["Sheet1"],
+      "sheet": "Sheet1",
+      "encoding": null,
+      "delimiter": null
+    },
+    "viewer": {
+      "schema": [
+        ["2021-01-01 00:00:00", "Datetime(time_unit='us', time_zone=None)"],
+        ["15", "Int64"]
+      ],
+      "missing": ["vv", "vv"]
+    }
+  }
+}

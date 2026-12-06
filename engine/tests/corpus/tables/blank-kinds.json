@@ -1,0 +1,44 @@
+{
+  "fixture": "blank-kinds",
+  "title": "Empty string against a missing value",
+  "question": "Are the different kinds of blank distinct? Our design says they are.",
+  "format": "csv",
+  "left": {
+    "columns": [
+      "order_id",
+      "customer",
+      "note"
+    ],
+    "rows": [
+      [
+        "A-1001",
+        "Acme Metals",
+        "ok"
+      ],
+      [
+        "A-1002",
+        "Borel Ltd",
+        ""
+      ]
+    ]
+  },
+  "right": {
+    "columns": [
+      "order_id",
+      "customer",
+      "note"
+    ],
+    "rows": [
+      [
+        "A-1001",
+        "Acme Metals",
+        ""
+      ],
+      [
+        "A-1002",
+        "Borel Ltd",
+        ""
+      ]
+    ]
+  }
+}

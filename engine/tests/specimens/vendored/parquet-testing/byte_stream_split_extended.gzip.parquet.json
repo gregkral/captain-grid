@@ -1,0 +1,29 @@
+{
+  "origin": {
+    "producer": "Apache Arrow C++ (pyarrow)",
+    "version": "parquet-cpp-arrow 16.0.0-SNAPSHOT, in created_by",
+    "made": "Taken unchanged from https://github.com/apache/parquet-testing at 56653c437c8092f704a092d0d1d4e600124cd49f, data/byte_stream_split_extended.gzip.parquet (engine/tests/vendored.py)",
+    "license": "Apache-2.0, as parquet-testing's test files; LICENSE.txt reproduced beside it",
+    "why": "BYTE_STREAM_SPLIT over every type it was extended to, float16, integers, a fixed-length binary and a decimal, each beside the same column encoded PLAIN, compressed with gzip. polars decodes all but the fixed-length binary, so the file is refused by name on both paths: polars' limitation, not TabDiff's (ticket 23).",
+    "source": {
+      "repository": "https://github.com/apache/parquet-testing",
+      "commit": "56653c437c8092f704a092d0d1d4e600124cd49f",
+      "path": "data/byte_stream_split_extended.gzip.parquet",
+      "sha256": "86a96259c2c82e50aa2826b91d6de9514e538235343eed9c2a98318424b46cd8"
+    }
+  },
+  "reading": {
+    "comparison": {
+      "error": {
+        "code": "unreadable_file",
+        "message": "byte_stream_split_extended.gzip.parquet could not be read: parquet: Not yet supported: Decoding FixedLenByteArray(5) \"ByteStreamSplit\"-encoded optional parquet pages not yet supported"
+      }
+    },
+    "viewer": {
+      "error": {
+        "code": "unreadable_file",
+        "message": "byte_stream_split_extended.gzip.parquet could not be read: parquet: Not yet supported: Decoding FixedLenByteArray(5) \"ByteStreamSplit\"-encoded optional parquet pages not yet supported"
+      }
+    }
+  }
+}

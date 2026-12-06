@@ -1,0 +1,42 @@
+{
+  "origin": {
+    "producer": "parquet-rs",
+    "version": "0.3.0, in created_by",
+    "made": "Taken unchanged from https://github.com/apache/parquet-testing at 56653c437c8092f704a092d0d1d4e600124cd49f, data/repeated_no_annotation.parquet (engine/tests/vendored.py)",
+    "license": "Apache-2.0, as parquet-testing's test files; LICENSE.txt reproduced beside it",
+    "why": "A repeated group inside an optional one with no LIST annotation, the layout the format's backward-compatibility rules describe: users and their phone numbers, none to three each. Refused by name, since polars reads it as no rows (ticket 24).",
+    "source": {
+      "repository": "https://github.com/apache/parquet-testing",
+      "commit": "56653c437c8092f704a092d0d1d4e600124cd49f",
+      "path": "data/repeated_no_annotation.parquet",
+      "sha256": "97d35acb9721e40fc0f66fba916a442c4a1cf77a35992dc891ad0cdcc5a24cfb"
+    }
+  },
+  "expects": {
+    "said_by": "the file's schema, as pyarrow reads it",
+    "headers": ["id", "phoneNumbers"],
+    "rows": [
+      ["1", null],
+      ["2", null],
+      ["3", "{\"phone\":[]}"],
+      ["4", "{\"phone\":[{\"number\":5555555555,\"kind\":null}]}"],
+      ["5", "{\"phone\":[{\"number\":1111111111,\"kind\":\"home\"}]}"],
+      ["6", "{\"phone\":[{\"number\":1111111111,\"kind\":\"home\"},{\"number\":2222222222,\"kind\":null},{\"number\":3333333333,\"kind\":\"mobile\"}]}"]
+    ],
+    "apart_from": "polars reads a list in this legacy layout with its values lost, so the file is refused by name rather than misread"
+  },
+  "reading": {
+    "comparison": {
+      "error": {
+        "code": "unreadable_file",
+        "message": "repeated_no_annotation.parquet could not be read: its column phoneNumbers stores a list in one of parquet's legacy layouts, which polars reads with its values lost"
+      }
+    },
+    "viewer": {
+      "error": {
+        "code": "unreadable_file",
+        "message": "repeated_no_annotation.parquet could not be read: its column phoneNumbers stores a list in one of parquet's legacy layouts, which polars reads with its values lost"
+      }
+    }
+  }
+}

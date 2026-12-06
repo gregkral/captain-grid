@@ -1,0 +1,37 @@
+{
+  "origin": {
+    "producer": "Google Sheets",
+    "version": "not recorded: it writes no document properties; known by the workbook Google writes, `xmlns:mx`, `state=\"visible\"` on every sheet and an empty `<definedNames/>` and `<calcPr/>`",
+    "made": "Taken unchanged from https://github.com/tafia/calamine at 0af05f4f6030351e3b8a999ea0810c8618368776, tests/temperature.xlsx (engine/tests/vendored.py)",
+    "license": "MIT, as calamine's test files; LICENSE-MIT.md reproduced beside it",
+    "why": "A workbook Google Sheets exported: no document properties, Google's own styles, and a drawing part on a sheet with no drawing. It holds the table of temperature-in-middle.xlsx and temperature-table.xlsx, and reads as they do.",
+    "source": {
+      "repository": "https://github.com/tafia/calamine",
+      "commit": "0af05f4f6030351e3b8a999ea0810c8618368776",
+      "path": "tests/temperature.xlsx",
+      "sha256": "1b7b26626405830d3f39cca681e77eee7fc4975dd987502470d8e750982ff6a1"
+    }
+  },
+  "agrees_with": "temperature",
+  "reading": {
+    "comparison": {
+      "headers": ["label", "value"],
+      "header_row": ["label", "value"],
+      "rows": [
+        ["celsius", "22.2222"],
+        ["fahrenheit", "72"]
+      ],
+      "sheets": ["Sheet1"],
+      "sheet": "Sheet1",
+      "encoding": null,
+      "delimiter": null
+    },
+    "viewer": {
+      "schema": [
+        ["label", "String"],
+        ["value", "Float64"]
+      ],
+      "missing": ["vv", "vv"]
+    }
+  }
+}

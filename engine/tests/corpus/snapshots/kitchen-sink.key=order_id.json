@@ -1,0 +1,252 @@
+{
+  "fixture": "kitchen-sink",
+  "title": "One of every diff type at once",
+  "question": "Does the whole catalogue of diff types survive being in the same file together?",
+  "format": "xlsx",
+  "session": "key=order_id",
+  "keyColumns": [
+    "order_id"
+  ],
+  "rows": [
+    {
+      "status": "changed",
+      "changedColumns": [
+        "channel"
+      ],
+      "left": [
+        "A-1001",
+        "Acme Metals",
+        "3",
+        "19.99",
+        "2026-08-03",
+        "shipped"
+      ],
+      "right": [
+        "A-1001",
+        "Acme Metals",
+        "3",
+        "19.99",
+        "2026-08-03",
+        "shipped",
+        "web"
+      ]
+    },
+    {
+      "status": "changed",
+      "changedColumns": [
+        "customer",
+        "channel"
+      ],
+      "left": [
+        "A-1002",
+        "Borel Ltd",
+        "1",
+        "5",
+        "2026-08-03",
+        "shipped"
+      ],
+      "right": [
+        "A-1002",
+        "Borel Limited",
+        "1",
+        "5",
+        "2026-08-03",
+        "shipped",
+        "web"
+      ]
+    },
+    {
+      "status": "changed",
+      "changedColumns": [
+        "price",
+        "channel"
+      ],
+      "left": [
+        "A-1003",
+        "Corvid Foods",
+        "7",
+        "12.5",
+        "2026-08-04",
+        "shipped"
+      ],
+      "right": [
+        "A-1003",
+        "Corvid Foods",
+        "7",
+        "13.75",
+        "2026-08-04",
+        "shipped",
+        "phone"
+      ]
+    },
+    {
+      "status": "changed",
+      "changedColumns": [
+        "status",
+        "channel"
+      ],
+      "left": [
+        "A-1004",
+        "Dunmore Bros",
+        "2",
+        "45",
+        "2026-08-04",
+        "pending"
+      ],
+      "right": [
+        "A-1004",
+        "Dunmore Bros",
+        "2",
+        "45",
+        "2026-08-04",
+        "shipped",
+        "web"
+      ]
+    },
+    {
+      "status": "changed",
+      "changedColumns": [
+        "channel"
+      ],
+      "left": [
+        "A-1005",
+        "Eastly Group",
+        "5",
+        "8.75",
+        "2026-08-05",
+        "shipped"
+      ],
+      "right": [
+        "A-1005",
+        "Eastly Group",
+        "5",
+        "8.75",
+        "2026-08-05",
+        "shipped",
+        "edi"
+      ]
+    },
+    {
+      "status": "changed",
+      "changedColumns": [
+        "price",
+        "channel"
+      ],
+      "left": [
+        "A-1006",
+        "Fenwick Supply",
+        "12",
+        "3.2",
+        "2026-08-05",
+        "shipped"
+      ],
+      "right": [
+        "A-1006",
+        "Fenwick Supply",
+        "12",
+        "3.2000001",
+        "2026-08-05",
+        "shipped",
+        "phone"
+      ]
+    },
+    {
+      "status": "removed",
+      "changedColumns": [],
+      "left": [
+        "A-1007",
+        "Glenn & Sons",
+        "1",
+        "99",
+        "2026-08-06",
+        "cancelled"
+      ],
+      "right": null
+    },
+    {
+      "status": "changed",
+      "changedColumns": [
+        "channel"
+      ],
+      "left": [
+        "A-1008",
+        "Harrow Textiles",
+        "4",
+        "27.4",
+        "2026-08-06",
+        "shipped"
+      ],
+      "right": [
+        "A-1008",
+        "Harrow Textiles",
+        "4",
+        "27.4",
+        "2026-08-06",
+        "shipped",
+        "web"
+      ]
+    },
+    {
+      "status": "changed",
+      "changedColumns": [
+        "qty",
+        "channel"
+      ],
+      "left": [
+        "A-1009",
+        "Iver Chemical",
+        "9",
+        "15.05",
+        "2026-08-07",
+        "pending"
+      ],
+      "right": [
+        "A-1009",
+        "Iver Chemical",
+        "10",
+        "15.05",
+        "2026-08-07",
+        "pending",
+        "edi"
+      ]
+    },
+    {
+      "status": "changed",
+      "changedColumns": [
+        "price",
+        "channel"
+      ],
+      "left": [
+        "A-1010",
+        "Jessop Freight",
+        "2",
+        "61",
+        "2026-08-07",
+        "shipped"
+      ],
+      "right": [
+        "A-1010",
+        "Jessop Freight",
+        "2",
+        null,
+        "2026-08-07",
+        "shipped",
+        "phone"
+      ]
+    },
+    {
+      "status": "added",
+      "changedColumns": [],
+      "left": null,
+      "right": [
+        "A-1099",
+        "New Vendor Co",
+        "4",
+        "30",
+        "2026-08-04",
+        "pending",
+        "edi"
+      ]
+    }
+  ]
+}

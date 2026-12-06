@@ -1,0 +1,37 @@
+{
+  "origin": {
+    "producer": "Microsoft Excel for Windows",
+    "version": "AppVersion 16.0300 (Excel 2016 or later)",
+    "made": "Taken unchanged from https://github.com/tafia/calamine at 0af05f4f6030351e3b8a999ea0810c8618368776, tests/temperature-table.xlsx (engine/tests/vendored.py)",
+    "license": "MIT, as calamine's test files; LICENSE-MIT.md reproduced beside it",
+    "why": "The same table as an Excel table, a ListObject with its own part, and a second table on a second sheet: reads as the plain range the other two save it as.",
+    "source": {
+      "repository": "https://github.com/tafia/calamine",
+      "commit": "0af05f4f6030351e3b8a999ea0810c8618368776",
+      "path": "tests/temperature-table.xlsx",
+      "sha256": "2770aa2fdf782414e83ee80c7b25b4a102204a28a19f15fe5177661e1174eb4b"
+    }
+  },
+  "agrees_with": "temperature",
+  "reading": {
+    "comparison": {
+      "headers": ["label", "value"],
+      "header_row": ["label", "value"],
+      "rows": [
+        ["celsius", "22.2222"],
+        ["fahrenheit", "72"]
+      ],
+      "sheets": ["Sheet1", "Sheet2"],
+      "sheet": "Sheet1",
+      "encoding": null,
+      "delimiter": null
+    },
+    "viewer": {
+      "schema": [
+        ["label", "String"],
+        ["value", "Float64"]
+      ],
+      "missing": ["vv", "vv"]
+    }
+  }
+}

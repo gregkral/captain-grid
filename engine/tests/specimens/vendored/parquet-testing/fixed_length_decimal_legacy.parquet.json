@@ -1,0 +1,32 @@
+{
+  "origin": {
+    "producer": "parquet-mr",
+    "version": "1.8.2, in created_by",
+    "made": "Taken unchanged from https://github.com/apache/parquet-testing at 56653c437c8092f704a092d0d1d4e600124cd49f, data/fixed_length_decimal_legacy.parquet (engine/tests/vendored.py)",
+    "license": "Apache-2.0, as parquet-testing's test files; LICENSE.txt reproduced beside it",
+    "why": "Decimals as fixed-length binary with only the legacy converted type and no logical type.",
+    "source": {
+      "repository": "https://github.com/apache/parquet-testing",
+      "commit": "56653c437c8092f704a092d0d1d4e600124cd49f",
+      "path": "data/fixed_length_decimal_legacy.parquet",
+      "sha256": "323ff9d3379903d528cbf7b00f93e4598ed71d39aa6eeff3d322fff541c1fb2a"
+    }
+  },
+  "reading": {
+    "comparison": {
+      "headers": ["value"],
+      "header_row": ["value"],
+      "rows": ["1.00", "2.00", "3.00", "4.00", "5.00", "6.00", "7.00", "8.00", "9.00", "10.00", "11.00", "12.00", "13.00", "14.00", "15.00", "16.00", "17.00", "18.00", "19.00", "20.00", "21.00", "22.00", "23.00", "24.00"],
+      "sheets": [],
+      "sheet": null,
+      "encoding": null,
+      "delimiter": null
+    },
+    "viewer": {
+      "schema": [
+        ["value", "Decimal(precision=13, scale=2)"]
+      ],
+      "missing": ["v", "v", "v", "v", "v", "v", "v", "v", "v", "v", "v", "v", "v", "v", "v", "v", "v", "v", "v", "v", "v", "v", "v", "v"]
+    }
+  }
+}

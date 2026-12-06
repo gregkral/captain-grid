@@ -1,0 +1,42 @@
+{
+  "origin": {
+    "producer": "parquet-mr",
+    "version": "1.8.1, in created_by",
+    "made": "Taken unchanged from https://github.com/apache/parquet-testing at 56653c437c8092f704a092d0d1d4e600124cd49f, data/datapage_v2.snappy.parquet (engine/tests/vendored.py)",
+    "license": "Apache-2.0, as parquet-testing's test files; LICENSE.txt reproduced beside it",
+    "why": "Data pages v2, compressed with snappy, over strings, numbers, booleans and a list, with missing values among them.",
+    "source": {
+      "repository": "https://github.com/apache/parquet-testing",
+      "commit": "56653c437c8092f704a092d0d1d4e600124cd49f",
+      "path": "data/datapage_v2.snappy.parquet",
+      "sha256": "44f29191b5fa8cfe0ab848495bd8ef89344ac0d8f87b3dff12e267631e2b5c03"
+    }
+  },
+  "reading": {
+    "comparison": {
+      "headers": ["a", "b", "c", "d", "e"],
+      "header_row": ["a", "b", "c", "d", "e"],
+      "rows": [
+        ["abc", "1", "2.0", "true", "[1,2,3]"],
+        ["abc", "2", "3.0", "true", null],
+        ["abc", "3", "4.0", "true", null],
+        [null, "4", "5.0", "false", "[1,2,3]"],
+        ["abc", "5", "2.0", "true", "[1,2]"]
+      ],
+      "sheets": [],
+      "sheet": null,
+      "encoding": null,
+      "delimiter": null
+    },
+    "viewer": {
+      "schema": [
+        ["a", "String"],
+        ["b", "Int32"],
+        ["c", "Float64"],
+        ["d", "Boolean"],
+        ["e", "List(Int32)"]
+      ],
+      "missing": ["vvvvv", "vvvv-", "vvvv-", "-vvvv", "vvvvv"]
+    }
+  }
+}

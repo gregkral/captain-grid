@@ -1,0 +1,47 @@
+{
+  "origin": {
+    "producer": "csv-spectrum",
+    "version": "2.0.0, its package's version at the commit",
+    "made": "Taken unchanged from https://github.com/max-mapper/csv-spectrum at d30e80f8b99d2eecb3778f1d7b9ed1cb425502ec, csvs/newlines_crlf.csv, its line ends CRLF as a checkout writes them: the repository's .gitattributes says `csvs/*_crlf.csv eol=crlf`, and git stores the file LF (engine/tests/vendored.py)",
+    "license": "BSD-2-Clause, as csv-spectrum's test files; LICENSE reproduced beside it",
+    "why": "A CRLF inside a quoted field, in a file of CRLF line ends: the CR is kept.",
+    "source": {
+      "repository": "https://github.com/max-mapper/csv-spectrum",
+      "commit": "d30e80f8b99d2eecb3778f1d7b9ed1cb425502ec",
+      "path": "csvs/newlines_crlf.csv",
+      "sha256": "20e00691b31630d2413c3972d7ca63303ee51a178675bbccac99c5359a8c03b4"
+    }
+  },
+  "expects": {
+    "said_by": "csv-spectrum's json/newlines_crlf.json",
+    "headers": ["a", "b", "c"],
+    "rows": [
+      ["1", "2", "3"],
+      ["Once upon \r\na time", "5", "6"],
+      ["7", "8", "9"]
+    ]
+  },
+  "reading": {
+    "comparison": {
+      "headers": ["a", "b", "c"],
+      "header_row": ["a", "b", "c"],
+      "rows": [
+        ["1", "2", "3"],
+        ["Once upon \r\na time", "5", "6"],
+        ["7", "8", "9"]
+      ],
+      "sheets": [],
+      "sheet": null,
+      "encoding": "utf-8",
+      "delimiter": ","
+    },
+    "viewer": {
+      "schema": [
+        ["a", "String"],
+        ["b", "Int64"],
+        ["c", "Int64"]
+      ],
+      "missing": ["vvv", "vvv", "vvv"]
+    }
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "fixture": "date-formats-xlsx",
+  "title": "The same date written two ways, in a workbook",
+  "question": "date-formats, in a workbook. Date equality ships as a rule the user can switch off rather than as a value identity, so with no rule on, are these the same?",
+  "format": "xlsx",
+  "session": "key=order_id",
+  "keyColumns": [
+    "order_id"
+  ],
+  "rows": [
+    {
+      "status": "changed",
+      "changedColumns": [
+        "ship_date"
+      ],
+      "left": [
+        "A-1001",
+        "2026-08-03",
+        "2026-08-01 09:30"
+      ],
+      "right": [
+        "A-1001",
+        "2026-08-03T00:00:00",
+        "2026-08-01 09:30"
+      ]
+    },
+    {
+      "status": "changed",
+      "changedColumns": [
+        "ship_date"
+      ],
+      "left": [
+        "A-1002",
+        "2026-08-03",
+        "2026-08-01 09:31"
+      ],
+      "right": [
+        "A-1002",
+        "03/08/2026",
+        "2026-08-01 09:31"
+      ]
+    },
+    {
+      "status": "changed",
+      "changedColumns": [
+        "created_at"
+      ],
+      "left": [
+        "A-1003",
+        "2026-08-04",
+        "2026-08-02 14:05"
+      ],
+      "right": [
+        "A-1003",
+        "2026-08-04",
+        "2026-08-02 14:05:00"
+      ]
+    }
+  ]
+}

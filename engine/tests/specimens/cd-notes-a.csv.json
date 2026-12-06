@@ -1,0 +1,42 @@
+{
+  "origin": {
+    "producer": "Captain Grid's developers, with a Python script",
+    "version": "the commit this was added in",
+    "made": "Made by hand for the column-details-frame spec (tmp/cd-notes-a.csv): comma-separated UTF-8, LF line ends",
+    "license": "MIT, as Captain Grid",
+    "why": "The left file of the column details mockup (.scratch/column-details-frame/mockup.html), whose numbers come from it: 400 orders, a qty column with 3 values far above its fences. The UI suite compares it with cd-notes-b.csv to check the far links."
+  },
+  "reading": {
+    "comparison": {
+      "headers": ["order_id", "customer", "qty", "amount", "zip_code", "ship_date", "status", "currency", "comment", "discount", "is_priority"],
+      "header_row": ["order_id", "customer", "qty", "amount", "zip_code", "ship_date", "status", "currency", "comment", "discount", "is_priority"],
+      "rows": {
+        "count": 400,
+        "sha256": "9978863d948e89820e01fdf35ec407883a17dc622d5dfae0869fcbb02eb5ffa1"
+      },
+      "sheets": [],
+      "sheet": null,
+      "encoding": "utf-8",
+      "delimiter": ","
+    },
+    "viewer": {
+      "schema": [
+        ["order_id", "String"],
+        ["customer", "String"],
+        ["qty", "Int64"],
+        ["amount", "Float64"],
+        ["zip_code", "String"],
+        ["ship_date", "Date"],
+        ["status", "String"],
+        ["currency", "String"],
+        ["comment", "String"],
+        ["discount", "Float64"],
+        ["is_priority", "Boolean"]
+      ],
+      "missing": {
+        "count": 400,
+        "sha256": "c48b88f876271e829871dfdf84e96583415c6b149ddde21ef6b9cfcf416c1e5a"
+      }
+    }
+  }
+}

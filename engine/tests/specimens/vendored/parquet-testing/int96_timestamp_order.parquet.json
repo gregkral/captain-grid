@@ -1,0 +1,29 @@
+{
+  "origin": {
+    "producer": "parquet-java",
+    "version": "parquet-mr 1.18.0-SNAPSHOT, in created_by",
+    "made": "Taken unchanged from https://github.com/apache/parquet-testing at 56653c437c8092f704a092d0d1d4e600124cd49f, data/int96_timestamp_order.parquet (engine/tests/vendored.py)",
+    "license": "Apache-2.0, as parquet-testing's test files; LICENSE.txt reproduced beside it",
+    "why": "INT96 timestamps under the column order parquet-format added for them (parquet-format #584), from a parquet-java snapshot. Refused in TabDiff's words, for a well-formed footer polars' reader does not know (ticket 25).",
+    "source": {
+      "repository": "https://github.com/apache/parquet-testing",
+      "commit": "56653c437c8092f704a092d0d1d4e600124cd49f",
+      "path": "data/int96_timestamp_order.parquet",
+      "sha256": "e35f8748d286a729e719a01c5411f81c79802d61a55046d5cf9a663918a14644"
+    }
+  },
+  "reading": {
+    "comparison": {
+      "error": {
+        "code": "unreadable_file",
+        "message": "int96_timestamp_order.parquet could not be read: polars' parquet reader does not accept its footer, where a parquet says what it holds (ColumnOrder union has no variant set). The footer is well formed, so this is most likely a part of the format newer than that reader, or one the file's writer set down its own way, rather than damage"
+      }
+    },
+    "viewer": {
+      "error": {
+        "code": "unreadable_file",
+        "message": "int96_timestamp_order.parquet could not be read: polars' parquet reader does not accept its footer, where a parquet says what it holds (ColumnOrder union has no variant set). The footer is well formed, so this is most likely a part of the format newer than that reader, or one the file's writer set down its own way, rather than damage"
+      }
+    }
+  }
+}

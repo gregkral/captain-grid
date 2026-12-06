@@ -1,0 +1,33 @@
+{
+  "origin": {
+    "producer": "polars",
+    "version": "1.44.2",
+    "made": "test_readers.write_parquet: id and amount Int64, name String, polars' default writer settings",
+    "license": "MIT, as TabDiff",
+    "why": "The same three rows test_readers.py's shared_data fixture writes in each format, committed so the comparison and the viewer read a real file of each and the three readings are held to agree."
+  },
+  "agrees_with": "shared-rows",
+  "reading": {
+    "comparison": {
+      "headers": ["id", "name", "amount"],
+      "header_row": ["id", "name", "amount"],
+      "rows": [
+        ["1", "alice", "10"],
+        ["2", "bob", "20"],
+        ["3", "carol", "30"]
+      ],
+      "sheets": [],
+      "sheet": null,
+      "encoding": null,
+      "delimiter": null
+    },
+    "viewer": {
+      "schema": [
+        ["id", "Int64"],
+        ["name", "String"],
+        ["amount", "Int64"]
+      ],
+      "missing": ["vvv", "vvv", "vvv"]
+    }
+  }
+}

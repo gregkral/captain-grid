@@ -1,0 +1,37 @@
+{
+  "origin": {
+    "producer": "Apple Numbers",
+    "version": "not recorded: its document properties are empty; known by what Numbers writes, Helvetica Neue, no gridlines, and the table drawn in a frame of styled empty cells",
+    "made": "Taken unchanged from https://github.com/tafia/calamine at 0af05f4f6030351e3b8a999ea0810c8618368776, tests/temperature-in-middle.xlsx (engine/tests/vendored.py)",
+    "license": "MIT, as calamine's test files; LICENSE-MIT.md reproduced beside it",
+    "why": "A table exported from Numbers, set off from A1 in a frame of styled empty cells as Numbers draws one: the empty rows and columns fall away and it reads as the same table saved by Google Sheets and by Excel.",
+    "source": {
+      "repository": "https://github.com/tafia/calamine",
+      "commit": "0af05f4f6030351e3b8a999ea0810c8618368776",
+      "path": "tests/temperature-in-middle.xlsx",
+      "sha256": "23da8d6463707d1286cb1ad64491ce98ccd0e2f4c30a0ab45e6282d6f036f872"
+    }
+  },
+  "agrees_with": "temperature",
+  "reading": {
+    "comparison": {
+      "headers": ["label", "value"],
+      "header_row": ["label", "value"],
+      "rows": [
+        ["celsius", "22.2222"],
+        ["fahrenheit", "72"]
+      ],
+      "sheets": ["Sheet1"],
+      "sheet": "Sheet1",
+      "encoding": null,
+      "delimiter": null
+    },
+    "viewer": {
+      "schema": [
+        ["label", "String"],
+        ["value", "Float64"]
+      ],
+      "missing": ["vv", "vv"]
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "compilerOptions": {
+    // The extension bundle is built by esbuild; tsc only ever typechecks, so
+    // it can use the same module semantics Node itself applies when it runs
+    // the sources directly (`node --test src/engine/*.test.ts`). That is why
+    // imports carry their .ts extension and why nothing is emitted from here.
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    // Node strips types rather than compiling them, so anything it cannot
+    // strip - enums, namespaces, parameter properties - must not appear.
+    // This makes tsc enforce that rather than leaving it to a runtime error.
+    "erasableSyntaxOnly": true,
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM"],
+    "strict": true,
+    "sourceMap": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true
+  },
+  // The UI suite is run by hand and held by nothing in make check (ADR-0050),
+  // and tmp/ holds its profile, whose extensions ship TypeScript of their own.
+  "exclude": ["node_modules", ".vscode-test", "dist", "out", "e2e", "tmp"]
+}

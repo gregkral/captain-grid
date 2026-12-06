@@ -1,0 +1,38 @@
+{
+  "origin": {
+    "producer": "parquet-mr",
+    "version": "1.13.0-SNAPSHOT, in created_by",
+    "made": "Taken unchanged from https://github.com/apache/parquet-testing at 56653c437c8092f704a092d0d1d4e600124cd49f, data/fixed_length_byte_array.parquet (engine/tests/vendored.py)",
+    "license": "Apache-2.0, as parquet-testing's test files; LICENSE.txt reproduced beside it",
+    "why": "A fixed-length binary column with no annotation, and its bytes not text: what a hash or a uuid stored raw is.",
+    "source": {
+      "repository": "https://github.com/apache/parquet-testing",
+      "commit": "56653c437c8092f704a092d0d1d4e600124cd49f",
+      "path": "data/fixed_length_byte_array.parquet",
+      "sha256": "a5a24cfabf2d8882db861502a0fe1e4539a80772f472f014637a0d01519836a7"
+    }
+  },
+  "reading": {
+    "comparison": {
+      "headers": ["flba_field"],
+      "header_row": ["flba_field"],
+      "rows": {
+        "count": 1000,
+        "sha256": "de7292df8755f7ddd799a3d0be90ce535248106deae00265f2bc619857aab944"
+      },
+      "sheets": [],
+      "sheet": null,
+      "encoding": null,
+      "delimiter": null
+    },
+    "viewer": {
+      "schema": [
+        ["flba_field", "Binary"]
+      ],
+      "missing": {
+        "count": 1000,
+        "sha256": "2bda05dfaf2af9eebe34ca7d37590dc9ff2b9356e3ed8a242689ef2d191cafd1"
+      }
+    }
+  }
+}

@@ -1,0 +1,110 @@
+{
+  "fixture": "identical-files",
+  "title": "The two files are the same file",
+  "question": "The control nobody writes. Is every row listed as unchanged, or is nothing listed at all? The summary counts identical rows, so an empty table would read as five missing rows rather than five matching ones.",
+  "format": "xlsx",
+  "left": {
+    "columns": [
+      "order_id",
+      "customer",
+      "qty",
+      "price",
+      "ship_date",
+      "status"
+    ],
+    "rows": [
+      [
+        "A-1001",
+        "Acme Metals",
+        3,
+        19.99,
+        "2026-08-03",
+        "shipped"
+      ],
+      [
+        "A-1002",
+        "Borel Ltd",
+        1,
+        5,
+        "2026-08-03",
+        "shipped"
+      ],
+      [
+        "A-1003",
+        "Corvid Foods",
+        7,
+        12.5,
+        "2026-08-04",
+        "shipped"
+      ],
+      [
+        "A-1004",
+        "Dunmore Bros",
+        2,
+        45,
+        "2026-08-04",
+        "pending"
+      ],
+      [
+        "A-1005",
+        "Eastly Group",
+        5,
+        8.75,
+        "2026-08-05",
+        "shipped"
+      ]
+    ]
+  },
+  "right": {
+    "columns": [
+      "order_id",
+      "customer",
+      "qty",
+      "price",
+      "ship_date",
+      "status"
+    ],
+    "rows": [
+      [
+        "A-1001",
+        "Acme Metals",
+        3,
+        19.99,
+        "2026-08-03",
+        "shipped"
+      ],
+      [
+        "A-1002",
+        "Borel Ltd",
+        1,
+        5,
+        "2026-08-03",
+        "shipped"
+      ],
+      [
+        "A-1003",
+        "Corvid Foods",
+        7,
+        12.5,
+        "2026-08-04",
+        "shipped"
+      ],
+      [
+        "A-1004",
+        "Dunmore Bros",
+        2,
+        45,
+        "2026-08-04",
+        "pending"
+      ],
+      [
+        "A-1005",
+        "Eastly Group",
+        5,
+        8.75,
+        "2026-08-05",
+        "shipped"
+      ]
+    ]
+  }
+}

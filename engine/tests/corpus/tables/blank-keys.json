@@ -1,0 +1,110 @@
+{
+  "fixture": "blank-keys",
+  "title": "Some rows have no key value at all",
+  "question": "Real exports leave the key empty. Do two blank-keyed rows join to each other, join in order of occurrence like any repeated key, or fall out as orphans on both sides?",
+  "format": "xlsx",
+  "left": {
+    "columns": [
+      "order_id",
+      "customer",
+      "qty",
+      "price",
+      "ship_date",
+      "status"
+    ],
+    "rows": [
+      [
+        "A-1001",
+        "Acme Metals",
+        3,
+        19.99,
+        "2026-08-03",
+        "shipped"
+      ],
+      [
+        "",
+        "Borel Ltd",
+        1,
+        5,
+        "2026-08-03",
+        "shipped"
+      ],
+      [
+        "A-1003",
+        "Corvid Foods",
+        7,
+        12.5,
+        "2026-08-04",
+        "shipped"
+      ],
+      [
+        "",
+        "Dunmore Bros",
+        2,
+        45,
+        "2026-08-04",
+        "pending"
+      ],
+      [
+        "A-1005",
+        "Eastly Group",
+        5,
+        8.75,
+        "2026-08-05",
+        "shipped"
+      ]
+    ]
+  },
+  "right": {
+    "columns": [
+      "order_id",
+      "customer",
+      "qty",
+      "price",
+      "ship_date",
+      "status"
+    ],
+    "rows": [
+      [
+        "A-1001",
+        "Acme Metals",
+        3,
+        19.99,
+        "2026-08-03",
+        "shipped"
+      ],
+      [
+        "",
+        "Borel Ltd",
+        1,
+        5.5,
+        "2026-08-03",
+        "shipped"
+      ],
+      [
+        "A-1003",
+        "Corvid Foods",
+        7,
+        12.5,
+        "2026-08-04",
+        "shipped"
+      ],
+      [
+        "",
+        "Dunmore Bros",
+        3,
+        45,
+        "2026-08-04",
+        "pending"
+      ],
+      [
+        "A-1005",
+        "Eastly Group",
+        5,
+        8.75,
+        "2026-08-05",
+        "shipped"
+      ]
+    ]
+  }
+}

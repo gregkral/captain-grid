@@ -1,0 +1,143 @@
+{
+  "fixture": "narrow-file",
+  "title": "The same near-miss, two columns wide",
+  "question": "Does the pairing bar move with the file's width, as a percentage would?",
+  "format": "xlsx",
+  "session": "key=order_id",
+  "keyColumns": [
+    "order_id"
+  ],
+  "rows": [
+    {
+      "status": "unchanged",
+      "changedColumns": [],
+      "left": [
+        "A-1001",
+        "Acme Metals"
+      ],
+      "right": [
+        "A-1001",
+        "Acme Metals"
+      ]
+    },
+    {
+      "status": "changed",
+      "changedColumns": [
+        "customer"
+      ],
+      "left": [
+        "A-1002",
+        "Borel Ltd"
+      ],
+      "right": [
+        "A-1002",
+        "Borel Limited"
+      ]
+    },
+    {
+      "status": "unchanged",
+      "changedColumns": [],
+      "left": [
+        "A-1003",
+        "Corvid Foods"
+      ],
+      "right": [
+        "A-1003",
+        "Corvid Foods"
+      ]
+    },
+    {
+      "status": "unchanged",
+      "changedColumns": [],
+      "left": [
+        "A-1004",
+        "Dunmore Bros"
+      ],
+      "right": [
+        "A-1004",
+        "Dunmore Bros"
+      ]
+    },
+    {
+      "status": "unchanged",
+      "changedColumns": [],
+      "left": [
+        "A-1005",
+        "Eastly Group"
+      ],
+      "right": [
+        "A-1005",
+        "Eastly Group"
+      ]
+    },
+    {
+      "status": "unchanged",
+      "changedColumns": [],
+      "left": [
+        "A-1006",
+        "Fenwick Supply"
+      ],
+      "right": [
+        "A-1006",
+        "Fenwick Supply"
+      ]
+    },
+    {
+      "status": "unchanged",
+      "changedColumns": [],
+      "left": [
+        "A-1007",
+        "Glenn & Sons"
+      ],
+      "right": [
+        "A-1007",
+        "Glenn & Sons"
+      ]
+    },
+    {
+      "status": "unchanged",
+      "changedColumns": [],
+      "left": [
+        "A-1008",
+        "Harrow Textiles"
+      ],
+      "right": [
+        "A-1008",
+        "Harrow Textiles"
+      ]
+    },
+    {
+      "status": "unchanged",
+      "changedColumns": [],
+      "left": [
+        "A-1009",
+        "Iver Chemical"
+      ],
+      "right": [
+        "A-1009",
+        "Iver Chemical"
+      ]
+    },
+    {
+      "status": "unchanged",
+      "changedColumns": [],
+      "left": [
+        "A-1010",
+        "Jessop Freight"
+      ],
+      "right": [
+        "A-1010",
+        "Jessop Freight"
+      ]
+    },
+    {
+      "status": "added",
+      "changedColumns": [],
+      "left": null,
+      "right": [
+        "A-1099",
+        "New Vendor Co"
+      ]
+    }
+  ]
+}

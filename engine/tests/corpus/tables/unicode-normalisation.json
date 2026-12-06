@@ -1,0 +1,38 @@
+{
+  "fixture": "unicode-normalisation",
+  "title": "The same accented name, composed two ways",
+  "question": "A macOS export writes Café decomposed and a Windows one writes Café composed. They are the same word and they render identically, so a difference here is one the user cannot see and cannot act on. Is the text normalised before comparing, or is it a difference with no rule on?",
+  "format": "xlsx",
+  "left": {
+    "columns": [
+      "order_id",
+      "customer"
+    ],
+    "rows": [
+      [
+        "A-1001",
+        "Café Noir"
+      ],
+      [
+        "A-1002",
+        "Borel Ltd"
+      ]
+    ]
+  },
+  "right": {
+    "columns": [
+      "order_id",
+      "customer"
+    ],
+    "rows": [
+      [
+        "A-1001",
+        "Café Noir"
+      ],
+      [
+        "A-1002",
+        "Borel Ltd"
+      ]
+    ]
+  }
+}

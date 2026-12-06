@@ -1,0 +1,40 @@
+{
+  "origin": {
+    "producer": "Microsoft Excel for Windows",
+    "version": "AppVersion 15.0300 (Excel 2013)",
+    "made": "Taken unchanged from https://github.com/apache/poi at 942d95d85b15d0dfdb3bc9ba1b4f273f277757c8, test-data/spreadsheet/TestShiftRowSharedFormula.xlsx (engine/tests/vendored.py)",
+    "license": "Apache-2.0, as poi's test files; LICENSE, NOTICE reproduced beside it",
+    "why": "Shared formulas from Excel 2013 for Windows, a totals row filled across, over a table whose first column is blank but for the totals' label.",
+    "source": {
+      "repository": "https://github.com/apache/poi",
+      "commit": "942d95d85b15d0dfdb3bc9ba1b4f273f277757c8",
+      "path": "test-data/spreadsheet/TestShiftRowSharedFormula.xlsx",
+      "sha256": "21f222c39b70fee2aad244b70a06123aa3bbd2e99ba29cfbc2ed157bcae095cd"
+    }
+  },
+  "reading": {
+    "comparison": {
+      "headers": ["column_1", "1", "2", "3"],
+      "header_row": ["", "1", "2", "3"],
+      "rows": [
+        [null, "4", "5", "6"],
+        [null, "7", "8", "9"],
+        ["Total", "12", "15", "18"],
+        [null, "23", "28", "33"]
+      ],
+      "sheets": ["Sheet1"],
+      "sheet": "Sheet1",
+      "encoding": null,
+      "delimiter": null
+    },
+    "viewer": {
+      "schema": [
+        ["column_1", "String"],
+        ["1", "Int64"],
+        ["2", "Int64"],
+        ["3", "Int64"]
+      ],
+      "missing": ["-vvv", "-vvv", "vvvv", "-vvv"]
+    }
+  }
+}

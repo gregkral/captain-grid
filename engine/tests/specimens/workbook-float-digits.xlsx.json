@@ -1,0 +1,37 @@
+{
+  "origin": {
+    "producer": "polars write_excel (xlsxwriter)",
+    "version": "polars 1.44.2, xlsxwriter 3.2.9",
+    "made": "Written by polars from a table of hand-picked values, of the kind the generated-value property of ticket 02 found failing",
+    "license": "MIT, as TabDiff",
+    "why": "The workbook of a table of five numbers the workbook text reading rounds or spells out in full, as ADR-0043 accepts. Its approved reading is the default one, and the tripwire for a fastexcel that stops rounding, which is when ADR-0045's setting should go. With tabdiff.exactWorkbookNumbers on, test_readers.py holds it to the doubles it stores. Since ADR-0044 the viewer holds the same text cast to floats, so it rounds too by default: 1e-10 is 0 in the viewer as in the comparison."
+  },
+  "written": {
+    "width": 2,
+    "missing": ["vv", "vv", "vv", "vv", "vv"]
+  },
+  "reading": {
+    "comparison": {
+      "headers": ["id", "value"],
+      "header_row": ["id", "value"],
+      "rows": [
+        ["1", "0"],
+        ["2", "0.333333333"],
+        ["3", "0.3"],
+        ["4", "123456789.123456806"],
+        ["5", "100000000000000001097906362944045541740492309677311846336810682903157585404911491537163328978494688899061249669721172515611590283743140088328307009198146046031271664502933027185697489699588559043338384466165001178426897626212945177628091195786707458122783970171784415105291802893207873272974885715430223118336"]
+      ],
+      "sheets": ["Sheet1"],
+      "sheet": "Sheet1",
+      "encoding": null,
+      "delimiter": null
+    },
+    "viewer": {
+      "schema": [
+        ["id", "Int64"],
+        ["value", "Float64"]
+      ],
+      "missing": ["vv", "vv", "vv", "vv", "vv"]
+    }
+  }
+}

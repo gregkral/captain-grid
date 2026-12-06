@@ -1,0 +1,30 @@
+{
+  "origin": {
+    "producer": "Microsoft Excel for Windows",
+    "version": "AppVersion 12.0000 (Excel 2007)",
+    "made": "Taken unchanged from https://github.com/tafia/calamine at 0af05f4f6030351e3b8a999ea0810c8618368776, tests/errors.xlsx (engine/tests/vendored.py)",
+    "license": "MIT, as calamine's test files; LICENSE-MIT.md reproduced beside it",
+    "why": "Every error Excel writes, `#DIV/0!` to `#N/A`, each a formula's cached error, in a sheet with nothing else in it.",
+    "source": {
+      "repository": "https://github.com/tafia/calamine",
+      "commit": "0af05f4f6030351e3b8a999ea0810c8618368776",
+      "path": "tests/errors.xlsx",
+      "sha256": "8d2b17a3170a47647f18798dc3dbe7504aaeb256f9b73485c69d103b0e0021f8"
+    }
+  },
+  "reading": {
+    "comparison": {
+      "headers": [],
+      "header_row": [],
+      "rows": [],
+      "sheets": ["Feuil1", "Feuil2", "Feuil3"],
+      "sheet": "Feuil1",
+      "encoding": null,
+      "delimiter": null
+    },
+    "viewer": {
+      "schema": [],
+      "missing": []
+    }
+  }
+}

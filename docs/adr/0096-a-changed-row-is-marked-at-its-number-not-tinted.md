@@ -1,0 +1,29 @@
+---
+Status: accepted
+---
+
+# A changed row is marked at its number, not tinted
+
+> **Superseded in part by ADR-0105.** An orphan row's number has no fill: it has a 4px bar and the number in its side's added or removed ink. Only a changed row's number takes the changed fill.
+
+> **Superseded in part by ADR-0100.** The column pointers are in the pane divider's two lanes, in the editor's ink, with no chip, no 20px scrollbar offset and no high-contrast outline. The rest of this decision stands.
+
+Each cell of a changed row had a faint tint of its side's colour, and the changed cells had the strong fill (ADR-0025, ADR-0086). Most cells of a changed row do not change, so the tint coloured many cells that are the same on both sides. But the tint did one job: when the user scrolled fast, it showed which rows differ, also when the changed cell was in a column off screen. The `≠` in the [[pane divider]] did that job too, but users missed it at speed. **Now the cells of a changed row that did not change are blank. The [[row mark]] and the [[column pointer]] do the tint's job.**
+
+**The row mark.** The row number of a changed, added or removed row is filled in its side's changed-cell fill, with bold ink. The row-number column is pinned at the pane's edge, so the mark is always on screen, and the user looks in one column for all three kinds of row. An [[orphan row]]'s number takes the same fill. Its cells keep their orphan fill, because each of its cells is a difference, and the divider's `+` or `−` tells it from a changed row. While `captainGrid.rowNumbers` is off, the mark is a 4px stripe in the side's changed ink at the pane's left edge.
+
+**The column pointer.** On a changed row, a small chevron, `‹` or `›`, at the pane's left or right edge points to the nearest changed column off screen on that side. It is about 18 by 18 pixels, in grey ink on the pane's own background, so no cell text shows through it; on hover it takes the foreground ink on the toolbar's hover fill. Its hover card, the tab's own (`hover.ts`), names the column in full and says how many more changed columns are past that edge, and that a click goes there. A column counts as off screen while less than half of it shows. A click scrolls sideways only, with the [[difference cursor]]'s reveal. It does not point at an [[unimportant difference]] or a [[hidden column]]. It points at a column that only one file has only when that column is the row's only difference. A [[pinned column]] never needs one, and an orphan row has none. It is for the mouse only: it is not a Tab stop, its card opens on hover only, and a screen reader hears the changed columns from the difference cursor. The pointer is under the header: no part of it is drawn over the header, and a row half under the header has its pointer cut at the header's lower edge.
+
+*Changed after the first release.* The pointer was first a chip in the changed-cell fill that named the column (`≠ greg3 +26 →`), with names cut at 16 characters and a short form, `≠ →`, in a pane narrower than 400 pixels. Users found it too wide, because it hid the cells at the edge, and too loud, because it had the same colour as the real changes. The `≠` said again what the row mark says. So the pointer is now a grey chevron and the name is in its card. Two chevrons never overlap, so the short form and its width limit went. The chip was also drawn over the header when its row scrolled under it; the pointer is now cut at the header. The right pane's right pointer is 20 pixels in from the edge and not 4: where the platform draws the grid's vertical scrollbar over the content, as macOS does, the scrollbar takes the mouse over that edge.
+
+**Cost.** The grid draws only the rows on screen and the rows just above and below, and each drawn row already knows its changed columns. The grid scrolls sideways by a transform, so `position: sticky` cannot hold the pointer at the edge. The pointer is in the pane's clipping box, outside the transformed columns, as one of its row's parts, so a vertical scroll costs no code. A sideways scroll checks the rows on screen against the column offsets the grid already holds, and never measures the page.
+
+**The high-contrast themes** draw no fills, so they had no tint to remove. The changed row keeps its dashed line. The row number gets a box, dashed for a changed row and solid for an orphan row, and the pointer has a dashed outline in the theme's changed colour, with the foreground ink.
+
+**The viewer** has neither, since its rows have no status.
+
+This replaces the row tint (`--changed-left-row`, `--changed-right-row`) in ADR-0025 and ADR-0086. The rest of both ADRs stays in force. Under ADR-0095 the colour is still only in the grid: the row number is part of the grid.
+
+**Consequences**: on the left pane, a removed row's number and a changed row's number look the same; the cells and the divider tell them apart. `src/view/contrast.test.ts` holds the bold ink on the changed fill.
+
+**Considered Options**: *keep the tint* (rejected — it colours cells that did not change); *blank cells only* (rejected — a change in an off-screen column cannot be seen at speed); *a stripe on the row number* (kept only for when numbers are off — too thin at speed); *the pointer as a chip in the changed fill, or a grey `→ 27`, a 3-pixel notch, a red arrow, or a chevron that opens to the name on hover* (rejected after the first release — the chip was too wide and too loud; the chevron with a card is the smallest and quietest; see `.scratch/column-pointer-quiet/mockup.html`); *a two-colour band in the divider* (rejected for now — it is in the strip users already missed; it can be added if the row mark is not enough); *rules above and below the row* (rejected — they read as a selection); *orphan numbers in a new, stronger orphan fill* (rejected — one fill for all three kinds keeps the row-number column simple).

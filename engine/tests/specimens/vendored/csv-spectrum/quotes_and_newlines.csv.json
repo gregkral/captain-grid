@@ -1,0 +1,44 @@
+{
+  "origin": {
+    "producer": "csv-spectrum",
+    "version": "2.0.0, its package's version at the commit",
+    "made": "Taken unchanged from https://github.com/max-mapper/csv-spectrum at d30e80f8b99d2eecb3778f1d7b9ed1cb425502ec, csvs/quotes_and_newlines.csv (engine/tests/vendored.py)",
+    "license": "BSD-2-Clause, as csv-spectrum's test files; LICENSE reproduced beside it",
+    "why": "Doubled quotes and line ends inside one quoted field.",
+    "source": {
+      "repository": "https://github.com/max-mapper/csv-spectrum",
+      "commit": "d30e80f8b99d2eecb3778f1d7b9ed1cb425502ec",
+      "path": "csvs/quotes_and_newlines.csv",
+      "sha256": "f4d99e9a37ab4e7384c494f75a1f252e5e13efed0b7de0dc00050f3517930c2f"
+    }
+  },
+  "expects": {
+    "said_by": "csv-spectrum's json/quotes_and_newlines.json",
+    "headers": ["a", "b"],
+    "rows": [
+      ["1", "ha \n\"ha\" \nha"],
+      ["3", "4"]
+    ]
+  },
+  "reading": {
+    "comparison": {
+      "headers": ["a", "b"],
+      "header_row": ["a", "b"],
+      "rows": [
+        ["1", "ha \n\"ha\" \nha"],
+        ["3", "4"]
+      ],
+      "sheets": [],
+      "sheet": null,
+      "encoding": "utf-8",
+      "delimiter": ","
+    },
+    "viewer": {
+      "schema": [
+        ["a", "Int64"],
+        ["b", "String"]
+      ],
+      "missing": ["vv", "vv"]
+    }
+  }
+}

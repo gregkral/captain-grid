@@ -1,0 +1,21 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  // oxfmt will format Markdown, JSON and TOML as well as TypeScript if it is
+  // pointed at them, and it must not: the ADRs and CONTEXT.md are prose that
+  // is wrapped by hand, the corpus snapshots are test data that is compared
+  // byte for byte, and pyproject.toml belongs to ruff. The `format` target in
+  // the Makefile names the TypeScript and JavaScript it is allowed to touch;
+  // these patterns are the second lock, for when it is run by hand.
+  "ignorePatterns": [
+    "dist/**",
+    "docs/**",
+    "*.md",
+    "engine/tests/corpus/snapshots/**",
+    "engine/tests/corpus/tables/**",
+    // Tables laid out by hand, column by column, so that the fixture reads
+    // as the spreadsheet it stands for. There is nothing in it for a
+    // formatter to improve and a whole file of alignment for it to lose.
+    "engine/tests/corpus/fixtures.mjs",
+    "src/core/prototypes/**"
+  ]
+}
