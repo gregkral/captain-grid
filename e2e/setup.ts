@@ -180,15 +180,23 @@ const SHOW_SETUP_KEY = "ctrl+alt+shift+f12";
 /** The same key, as Playwright spells it. */
 const SHOW_SETUP_PRESS = "Control+Alt+Shift+F12";
 
-/** Open the setup tab again by its key, wait for its Ready card, and answer with its page. */
+/**
+ * Open the setup tab again by its key, wait for its Ready card in the tab in
+ * front, and answer with its page.
+ */
 async function reopenSetupTab(window: Page, setupTab: Locator): Promise<FrameLocator> {
-  // VS Code can read the keybindings file late: press again until it opens.
+  // VS Code can read the keybindings file late, and then a press does
+  // nothing: press again until the Ready card is in front. The setup tab can
+  // be open behind another tab, so that it is visible does not show that the
+  // key worked.
+  const page = activeWebview(window);
   await expect(async () => {
     await window.keyboard.press(SHOW_SETUP_PRESS);
     await expect(setupTab).toBeVisible({ timeout: 2_000 * PACE });
+    await expect(page.getByText("Captain Grid is ready", { exact: true })).toBeVisible({
+      timeout: 2_000 * PACE,
+    });
   }).toPass({ timeout: 30_000 * PACE });
-  const page = activeWebview(window);
-  await expect(page.getByText("Captain Grid is ready", { exact: true })).toBeVisible();
   return page;
 }
 
