@@ -40,7 +40,11 @@ export default defineConfig<object, { ownProfile: boolean }>({
   expect: { timeout: 15_000 * PACE },
   reporter: LOOK
     ? [["list"]]
-    : [["list"], ["html", { outputFolder: join(E2E, "report"), open: "never" }]],
+    : [
+        ["list"],
+        ["html", { outputFolder: join(E2E, "report"), open: "never" }],
+        ["./timing-reporter.ts"],
+      ],
   globalSetup: "./prepare.ts",
   projects: [
     { name: "setup", testMatch: /setup\.ts$/, use: { ownProfile: false } },
