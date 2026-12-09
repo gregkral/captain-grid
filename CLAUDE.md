@@ -61,8 +61,11 @@ The viewer and the comparison are one app, held to *parity*: what a user can
 do, see or wait on in one works and reads the same in the other. A change to
 either — a control, a wait, a notice, a wording — lands in both in the same
 change, drawn by one shared function where both draw it (`viewer.ts`,
-`profile.ts`, `loading.ts`), with a UI test on each side. Where the two must
-differ, the ADR says why.
+`profile.ts`, `loading.ts`). Where the two must differ, the ADR says why.
+
+Where one shared function draws a behaviour on both sides, put its UI test on
+one side only. Put a UI test on each side only where the code of the two sides
+differs (ADR-0117, a UI test is only for what needs a real window).
 
 ## Gates
 
@@ -80,6 +83,11 @@ UI. A change to what the tab, the menus or the palette show or do, or to
 `messages.ts`, updates the specs it breaks. A new thing a user can do in the UI
 gets a test there in the same change. `make check` does not run the suite, so
 run the tests you touched with `make test-e2e GREP=…` before the change is done.
+
+A new UI test is only for what needs a real window: focus, the menus, the host
+round-trip, the drawing. Logic (a count format, a wording, a list filter) goes
+to `node --test` (`make test-ts`, part of `make check`), over an exported pure
+function (ADR-0117).
 
 On macOS, `make test-e2e` runs the suite in a Docker container, off the
 developer's screen (ADR-0079, the UI suite runs in a container). Run the suite
