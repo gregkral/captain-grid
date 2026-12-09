@@ -3,13 +3,15 @@
  * [[setup]] on the setup card, over the ghost grid.
  *
  * It opens by itself after a fresh install, and on a click of the status-bar
- * item for any setup. After Ready it stays until the user closes it. It has
+ * item for any setup. After Ready it stays until the user closes it. Its
+ * Ready card has Open a File…, Compare Two Files… and Close, which only this
+ * tab handles; Cancel, Retry and Show Log go to the shared handler. It has
  * no serializer: VS Code does not restore it after a reload, because
  * activation opens it again while setup is still needed, and a restored copy
  * would be a second one.
  */
 import * as vscode from "vscode";
-import type { Setup, SetupButton } from "../engine/setup.ts";
+import type { Setup, SharedSetupButton } from "../engine/setup.ts";
 import type { FromSetupTab, ToSetupTab } from "./messages.ts";
 import { tabIcon, tabOptions, tabPage } from "./panel.ts";
 
@@ -25,13 +27,13 @@ export class SetupTab {
   #focus: boolean;
 
   /**
-   * Open the setup tab on `setup`, with `pressed` for its card's buttons.
-   * With `preserveFocus`, the focus stays where the user has it.
+   * Open the setup tab on `setup`, with `pressed` for its card's shared
+   * buttons. With `preserveFocus`, the focus stays where the user has it.
    */
   constructor(
     assets: vscode.Uri,
     setup: Setup,
-    pressed: (action: SetupButton) => void,
+    pressed: (action: SharedSetupButton) => void,
     preserveFocus: boolean,
   ) {
     const panel = vscode.window.createWebviewPanel(
@@ -53,7 +55,18 @@ export class SetupTab {
         }
         return;
       }
-      pressed(message.action);
+      const { action } = message;
+      // A click in the tab makes its group the active one, and both
+      // commands open their tab in the active group: in this tab's group.
+      if (action === "open") {
+        void vscode.commands.executeCommand("captainGrid.pickViewer");
+      } else if (action === "compare") {
+        void vscode.commands.executeCommand("captainGrid.compareTwoFiles");
+      } else if (action === "close") {
+        panel.dispose();
+      } else {
+        pressed(action);
+      }
     });
     panel.onDidDispose(() => this.#unsubscribe());
     panel.webview.html = tabPage(panel.webview, assets, SETUP_TAB_TITLE, { script: "setup.js" });

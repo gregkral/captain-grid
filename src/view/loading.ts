@@ -286,13 +286,14 @@ export function setupCard(shown: SetupShown): SetupCard {
   }
   if (ended?.state === "ready" && files.length === 0) {
     // Only the setup tab says Ready: a file's tab goes on to read its file.
-    const promise = "Open any CSV, Excel or Parquet file.";
+    // So only the setup tab shows open, compare and close, and handles them.
+    const promise = "You can now open a file or compare two files.";
     return {
       heading: "Captain Grid is ready",
       promise,
       file,
       steps,
-      buttons: [],
+      buttons: ["open", "compare", "close"],
       running: false,
       news: promise,
     };
@@ -648,6 +649,9 @@ const SETUP_LABELS: Record<SetupButton, string> = {
   cancel: "Cancel",
   retry: "Retry",
   log: "Show Log",
+  open: "Open a File…",
+  compare: "Compare Two Files…",
+  close: "Close",
 };
 
 /**
@@ -838,11 +842,15 @@ function setupRowNodes(label: string): SetupRowNodes {
   };
 }
 
-/** A setup card's button, as the unopened card draws its buttons: Retry is the primary one. */
+/**
+ * A setup card's button, as the unopened card draws its buttons: Retry, and
+ * Open a File… on the Ready card, are the primary ones.
+ */
 function setupButton(button: SetupButton, act: (button: SetupButton) => void): HTMLButtonElement {
   const made = document.createElement("button");
   made.type = "button";
-  made.className = button === "retry" ? "unopenedbutton primary" : "unopenedbutton";
+  made.className =
+    button === "retry" || button === "open" ? "unopenedbutton primary" : "unopenedbutton";
   made.textContent = SETUP_LABELS[button];
   made.addEventListener("click", () => {
     if (button === "cancel") {

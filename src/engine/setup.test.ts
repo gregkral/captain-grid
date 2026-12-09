@@ -178,4 +178,15 @@ describe("SetupButtons", () => {
     pressed.press("retry");
     assert.equal(shut.tab.opened, 0);
   });
+
+  test("the setup tab's own buttons do nothing here: no setup starts and no tab opens", () => {
+    const { pressed, did } = buttons();
+    const one = waiting();
+    pressed.wait(one.tab, one.again);
+    for (const button of ["open", "compare", "close"] as const) {
+      pressed.press(button);
+    }
+    assert.deepEqual(did, []);
+    assert.equal(one.tab.opened, 0);
+  });
 });

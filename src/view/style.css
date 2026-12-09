@@ -6176,6 +6176,20 @@ body.vscode-high-contrast-light .setupbar {
   margin-left: auto;
 }
 
+/*
+ * The Ready card's three buttons do not fit beside the clock: they go on a
+ * row of their own under it, the primary one first, at the left. The card is
+ * wider, so that the three stay on one row.
+ */
+.setupbuttons:has(> :nth-child(3)) {
+  flex-basis: 100%;
+  margin-left: 0;
+}
+
+.ghostcard.setupcard:has(.setupbuttons > :nth-child(3)) {
+  width: 440px;
+}
+
 .setupbuttons .unopenedbutton:disabled {
   opacity: 0.6;
   cursor: default;

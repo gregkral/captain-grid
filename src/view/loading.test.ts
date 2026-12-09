@@ -364,23 +364,25 @@ describe("what the setup card says in the setup tab", () => {
     assert.equal(card.running, true);
   });
 
-  test("at the end it says Captain Grid is ready, with no Cancel, and stops", () => {
+  test("at the end it says Captain Grid is ready, offers open, compare and close, and stops", () => {
     const card = tab(
       progress("fresh", { installer: done, python: done, engine: done }, { state: "ready" }),
       started + 60_000,
     );
     assert.equal(card.heading, "Captain Grid is ready");
-    assert.equal(card.promise, "Open any CSV, Excel or Parquet file.");
+    assert.equal(card.promise, "You can now open a file or compare two files.");
     assert.equal(card.free, undefined);
     assert.equal(card.slow, undefined);
-    assert.deepEqual(card.buttons, []);
+    assert.deepEqual(card.buttons, ["open", "compare", "close"]);
     assert.equal(card.running, false);
-    assert.equal(card.news, "Open any CSV, Excel or Parquet file.");
+    assert.equal(card.news, "You can now open a file or compare two files.");
   });
 
-  test("an update says it is ready the same way", () => {
+  test("an update says it is ready the same way, with the same buttons", () => {
     const card = tab(progress("update", { engine: done }, { state: "ready" }));
     assert.equal(card.heading, "Captain Grid is ready");
+    assert.equal(card.promise, "You can now open a file or compare two files.");
+    assert.deepEqual(card.buttons, ["open", "compare", "close"]);
   });
 
   test("a failure and a stop show with Retry, and no line about opening a file", () => {

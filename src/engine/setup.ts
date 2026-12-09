@@ -56,8 +56,15 @@ export type SetupEvent = StepEvent | { kind: SetupKind } | { end: SetupEnd };
 /** How the parts of the build that do the steps report them. */
 export type ReportStep = (event: StepEvent) => void;
 
-/** A button on the setup card, in the order it shows. */
-export type SetupButton = "cancel" | "retry" | "log";
+/**
+ * A button on the setup card, in the order it shows. Open, compare and close
+ * show only on the [[setup tab]]'s Ready card, and only the setup tab handles
+ * them (`SetupTab`). The shared ones go to `SetupButtons`.
+ */
+export type SetupButton = SharedSetupButton | "open" | "compare" | "close";
+
+/** A button that every setup card can show, which `SetupButtons` handles. */
+export type SharedSetupButton = "cancel" | "retry" | "log";
 
 /**
  * A tab or an output whose opening can wait on setup, which its ghost
@@ -185,8 +192,11 @@ export class SetupButtons {
     if (action === "cancel") {
       return this.#stop?.stop();
     }
-    this.#actions.start();
-    this.#waiting.openAgain();
+    // Open, compare and close are the setup tab's own (`SetupTab`).
+    if (action === "retry") {
+      this.#actions.start();
+      this.#waiting.openAgain();
+    }
   };
 }
 

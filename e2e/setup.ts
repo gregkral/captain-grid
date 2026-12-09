@@ -25,7 +25,8 @@ const SETUP = 9 * 60_000 * PACE;
  * the setup card. A viewer and a comparison opened while setup runs each
  * show the setup card in their tab, with their files' names and no
  * notification, and each opens when setup is done, and the setup tab then
- * says Ready (ADR-0080). This one test holds the viewer and the comparison to
+ * says Ready (ADR-0080), with Open a File…, Compare Two Files… and Close,
+ * which open their tabs in its group or close it. This one test holds the viewer and the comparison to
  * parity. Setup in the container can end before the test looks, or before a
  * tab shows its card (the 300 ms quiet rule): the test then holds only that
  * the environment is there with no click, and that the file opens.
@@ -99,12 +100,36 @@ test("setup starts with no click and opens the setup tab, and a file opened duri
   expect(existsSync(stamp)).toBe(true);
   // Setup ended, and its status-bar item went with it.
   await expect(status).not.toBeVisible();
-  // The setup tab is still there, and says Ready, with no Cancel.
+  // The setup tab is still there, and says Ready, with no Cancel: what the
+  // user can do now, and its three buttons, Open a File… the primary one.
   await setupTab.click();
   const done = activeWebview(window);
   await expect(done.getByText("Captain Grid is ready", { exact: true })).toBeVisible();
-  await expect(done.getByText("Open any CSV, Excel or Parquet file.", { exact: true })).toBeVisible();
+  await expect(
+    done.getByText("You can now open a file or compare two files.", { exact: true }),
+  ).toBeVisible();
   await expect(done.getByRole("button", { name: "Cancel", exact: true })).toHaveCount(0);
+  await expect(done.locator(".setupbuttons button")).toHaveText([
+    "Open a File…",
+    "Compare Two Files…",
+    "Close",
+  ]);
+  await expect(done.getByRole("button", { name: "Open a File…", exact: true })).toHaveClass(
+    /primary/,
+  );
+  // Each button opens its tab in the setup tab's group, as its command does.
+  const group = window.locator(".editor-group-container").filter({ has: setupTab });
+  await done.getByRole("button", { name: "Open a File…", exact: true }).click();
+  await expect(group.getByRole("tab", { name: /^Viewer/ })).toBeVisible();
+  await setupTab.click();
+  await activeWebview(window)
+    .getByRole("button", { name: "Compare Two Files…", exact: true })
+    .click();
+  await expect(group.getByRole("tab", { name: /^New Comparison/ })).toBeVisible();
+  // Close closes the setup tab.
+  await setupTab.click();
+  await activeWebview(window).getByRole("button", { name: "Close", exact: true }).click();
+  await expect(setupTab).toHaveCount(0);
 });
 
 /**
