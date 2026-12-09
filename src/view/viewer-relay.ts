@@ -36,7 +36,7 @@ import { dirname } from "node:path";
 import * as vscode from "vscode";
 import type { Viewer } from "../engine/viewer.ts";
 import type { Source } from "../engine/comparison.ts";
-import type { SetupButton, SetupProgress } from "../engine/setup.ts";
+import type { SharedSetupButton, SetupProgress } from "../engine/setup.ts";
 import type { Explained, FromView, RecentPath, RemedyAction, ToView } from "./messages.ts";
 import { TableReads } from "../stale.ts";
 import { stampOf } from "../stamp.ts";
@@ -114,7 +114,7 @@ export class ViewerRelay {
   /** The [[setup]] the first read waits on, which the ghost's card shows. */
   #setup: SetupProgress | undefined;
   /** What the buttons on the setup card do. */
-  #setupPressed: (action: SetupButton) => void = () => {};
+  #setupPressed: (action: SharedSetupButton) => void = () => {};
   /** The file's size, looked at once; nothing when it cannot be, which the read will say. */
   #bytes: Promise<number | undefined> | undefined;
   /** The file as its pane names it, measured when what is on screen was read. */
@@ -402,7 +402,7 @@ export class ViewerRelay {
   }
 
   /** Be told when a button on the setup card is pressed. */
-  onSetupPressed(listener: (action: SetupButton) => void): void {
+  onSetupPressed(listener: (action: SharedSetupButton) => void): void {
     this.#setupPressed = listener;
   }
 

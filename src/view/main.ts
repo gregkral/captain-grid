@@ -238,7 +238,7 @@ import {
   pairGhost,
 } from "./loading.ts";
 import type { Ghost } from "./loading.ts";
-import type { SetupButton } from "../engine/setup.ts";
+import type { SharedSetupButton } from "../engine/setup.ts";
 import { unopened } from "./unopened.ts";
 import type { Control, Reading } from "./reading.ts";
 import { columnOrder, drawnColumns, leastPane, roomToPin, withPin, withoutPin } from "./order.ts";
@@ -7761,7 +7761,7 @@ function unghostApply(): void {
 }
 
 /** A button pressed on the setup card, which the host carries out for every tab that waits (ADR-0080). */
-function setupPressed(action: SetupButton): void {
+function setupPressed(action: SharedSetupButton): void {
   host.postMessage({ type: "setup", action });
 }
 

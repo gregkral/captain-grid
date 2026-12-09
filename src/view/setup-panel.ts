@@ -2,13 +2,15 @@
  * The [[setup tab]] (ADR-0080): a tab of its own that shows the one current
  * [[setup]] on the setup card, over the ghost grid.
  *
- * It opens by itself after a fresh install, and on a click of the status-bar
- * item for any setup. After Ready it stays until the user closes it, or
- * until a viewer or comparison tab opens, which closes it (`extension.ts`). Its
- * Ready card has Open a File…, Compare Two Files… and Close, which only this
- * tab handles; Cancel, Retry and Show Log go to the shared handler. It has
- * no serializer: VS Code does not restore it after a reload, because
- * activation opens it again while setup is still needed, and a restored copy
+ * It opens by itself after a fresh install. It also opens on a click of the
+ * status-bar item for any setup. After Ready it stays until the user closes
+ * it. A viewer or comparison tab that opens after Ready also closes it
+ * (`extension.ts`). Its Ready card has Open a File…, Compare Two Files… and
+ * Close. Only this tab handles them. Cancel, Retry and Show Log go to the
+ * shared handler.
+ *
+ * It has no serializer, so VS Code does not restore it after a reload.
+ * Activation opens it again while setup is still necessary. A restored copy
  * would be a second one.
  */
 import * as vscode from "vscode";

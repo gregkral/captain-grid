@@ -49,7 +49,7 @@ import type {
   SidedFigures,
   Tally,
 } from "../engine/questions.ts";
-import type { SetupButton, SetupProgress } from "../engine/setup.ts";
+import type { SetupButton, SetupProgress, SharedSetupButton } from "../engine/setup.ts";
 import type { ColumnStats, ColumnType, ViewerColumn } from "../engine/viewer.ts";
 import type { Explained, RemedyAction } from "../explain.ts";
 import type { Side } from "../stale.ts";
@@ -640,7 +640,7 @@ export type FromView =
    * The user pressed a button on the setup card: stop the one shared [[setup]],
    * start it again for every tab that waits on it, or show the log (ADR-0080).
    */
-  | { type: "setup"; action: SetupButton }
+  | { type: "setup"; action: SharedSetupButton }
   /**
    * The user pressed the control: read both files and compare them.
    *
@@ -840,6 +840,9 @@ export type ToSetupTab = { type: "setup"; progress: SetupProgress } | { type: "f
 
 /**
  * What the setup tab asks: its progress, as its page is built, and the
- * buttons pressed on its card, which a file tab's card sends the same way.
+ * buttons pressed on its card. A file tab's card sends the shared buttons
+ * the same way. Open, compare and close come only from the setup tab.
  */
-export type FromSetupTab = Extract<FromView, { type: "ready" } | { type: "setup" }>;
+export type FromSetupTab =
+  | Extract<FromView, { type: "ready" }>
+  | { type: "setup"; action: SetupButton };

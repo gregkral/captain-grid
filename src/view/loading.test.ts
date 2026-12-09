@@ -131,7 +131,7 @@ describe("what the setup card says in a file's tab", () => {
     kind,
     started,
     steps: { installer: next, python: next, engine: next, waiting: next, ...steps },
-    ...(ended ? { ended } : {}),
+    ...(ended ? { ended: { ...ended, at: started } } : {}),
   });
 
   test("a fresh install promises once, about its download, and names the file", () => {
@@ -349,7 +349,7 @@ describe("what the setup card says in the setup tab", () => {
     kind,
     started,
     steps: { installer: next, python: next, engine: next, waiting: next, ...steps },
-    ...(ended ? { ended } : {}),
+    ...(ended ? { ended: { ...ended, at: started } } : {}),
   });
   /** The setup tab's card: no file waits on it, and it has a Cancel. */
   const tab = (shown: SetupProgress, now = started) =>
@@ -374,6 +374,7 @@ describe("what the setup card says in the setup tab", () => {
     assert.equal(card.free, undefined);
     assert.equal(card.slow, undefined);
     assert.deepEqual(card.buttons, ["open", "compare", "close"]);
+    assert.equal(card.ready, true);
     assert.equal(card.running, false);
     assert.equal(card.news, "You can now open a file or compare two files.");
   });
@@ -381,7 +382,7 @@ describe("what the setup card says in the setup tab", () => {
   test("a ready card's clock says how long setup took, under a minute and over", () => {
     const ready = (took: number) =>
       tab(
-        { ...progress("fresh", {}, { state: "ready" }), endedAt: started + took },
+        { ...progress("fresh"), ended: { state: "ready", at: started + took } },
         started + 99_000,
       );
     assert.equal(ready(24_400).clock, "Done in 24 s");
@@ -389,9 +390,15 @@ describe("what the setup card says in the setup tab", () => {
     assert.equal(ready(120_000).clock, "Done in 2 min 0 s");
   });
 
-  test("a running, failed and stopped card has no fixed clock", () => {
-    assert.equal(tab(progress("fresh")).clock, undefined);
-    assert.equal(tab(progress("fresh", {}, { state: "stopped" })).clock, undefined);
+  test("a running, failed and stopped card has no fixed clock, and is not ready", () => {
+    for (const card of [
+      tab(progress("fresh")),
+      tab(progress("fresh", {}, { state: "stopped" })),
+      tab(progress("fresh", {}, { state: "failed", reason: "download Python" })),
+    ]) {
+      assert.equal(card.clock, undefined);
+      assert.equal(card.ready, undefined);
+    }
   });
 
   test("an update says it is ready the same way, with the same buttons", () => {

@@ -21,9 +21,15 @@
  */
 
 import { SETUP_DOWNLOAD_MB } from "../engine/pins.ts";
-import { STEP_LABELS, currentStep } from "../engine/setup.ts";
+import { STEP_LABELS, currentStep, isSharedSetupButton } from "../engine/setup.ts";
 import { engineMemory } from "../engine-memory.ts";
-import type { SetupButton, SetupProgress, StepProgress, StepState } from "../engine/setup.ts";
+import type {
+  SetupButton,
+  SetupProgress,
+  SharedSetupButton,
+  StepProgress,
+  StepState,
+} from "../engine/setup.ts";
 import { CHECK_GLYPH, ERROR_GLYPH, glyphIcon } from "./dom.ts";
 import { size } from "./numeral.ts";
 import { ORPHANED, REOPEN } from "./messages.ts";
@@ -38,17 +44,23 @@ const CELLS = 14;
 /** Bar lengths, as shares of a cell, cycled so the rows do not line up like a pattern. */
 const LENGTHS = [0.62, 0.38, 0.8, 0.5, 0.7, 0.44, 0.9, 0.56, 0.33, 0.74, 0.48, 0.66];
 
+/** Milliseconds as whole minutes and seconds, never negative. */
+function minutesSeconds(milliseconds: number): [number, number] {
+  const seconds = Math.max(0, Math.floor(milliseconds / 1000));
+  return [Math.floor(seconds / 60), seconds % 60];
+}
+
 /** How long setup took, in words: `24 s`, `1 min 23 s`. */
 function tookTime(milliseconds: number): string {
-  const seconds = Math.max(0, Math.floor(milliseconds / 1000));
-  return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
+  const [minutes, seconds] = minutesSeconds(milliseconds);
+  return minutes === 0 ? `${seconds} s` : `${minutes} min ${seconds} s`;
 }
 
 /** Milliseconds as a clock reads them, in whole seconds: `01:23`. */
 export function elapsed(milliseconds: number): string {
-  const seconds = Math.max(0, Math.floor(milliseconds / 1000));
   const pad = (n: number): string => String(n).padStart(2, "0");
-  return `${pad(Math.floor(seconds / 60))}:${pad(seconds % 60)}`;
+  const [minutes, seconds] = minutesSeconds(milliseconds);
+  return `${pad(minutes)}:${pad(seconds)}`;
 }
 
 /**
@@ -206,6 +218,8 @@ export interface SetupCard {
   alert?: string;
   /** A clock that no longer ticks, which replaces the running time: "Done in 24 s" at Ready. */
   clock?: string;
+  /** The setup tab's Ready card: its buttons go on a row of their own. */
+  ready?: true;
 }
 
 /** How long setup runs before its card says that it still works. */
@@ -304,9 +318,8 @@ export function setupCard(shown: SetupShown): SetupCard {
       buttons: ["open", "compare", "close"],
       running: false,
       news: promise,
-      ...(progress.endedAt === undefined
-        ? {}
-        : { clock: `Done in ${tookTime(progress.endedAt - progress.started)}` }),
+      ready: true,
+      clock: `Done in ${tookTime(ended.at - progress.started)}`,
     };
   }
   const fresh = progress.kind === "fresh";
@@ -523,7 +536,7 @@ export interface Ghost {
 export function ghost(
   loading: Loading,
   cancel: () => void,
-  act: (button: SetupButton) => void = () => {},
+  act: (button: SharedSetupButton) => void = () => {},
 ): Ghost {
   const words = readCard(loading);
   const root = shell(loading.since, words.heading);
@@ -541,7 +554,13 @@ export function ghost(
     read.append(cancelButton(cancel));
   }
   card.append(read);
-  const face = setupFace(root, read, [loading.title], loading.cancellable ?? false, act);
+  const face = setupFace(
+    root,
+    read,
+    [loading.title],
+    loading.cancellable ?? false,
+    sharedOnly(act),
+  );
   face.show(loading.setup);
 
   root.append(card);
@@ -570,7 +589,7 @@ export function ghost(
 export function pairGhost(
   pairing: Pairing,
   cancel: () => void,
-  act: (button: SetupButton) => void = () => {},
+  act: (button: SharedSetupButton) => void = () => {},
 ): Ghost {
   const words = pairCard(pairing);
   const root = shell(pairing.since, `${words.heading} ${words.files[0]} with ${words.files[1]}`);
@@ -611,7 +630,7 @@ export function pairGhost(
   read.append(heading, files, step, clock, cancelButton(cancel));
   card.append(read);
   const names = [tabTitle(pairing.left.title), tabTitle(pairing.right.title)];
-  const face = setupFace(root, read, names, true, act);
+  const face = setupFace(root, read, names, true, sharedOnly(act));
   face.show(pairing.setup);
 
   root.append(card);
@@ -656,14 +675,27 @@ export function setupGhost(act: (button: SetupButton) => void): {
   };
 }
 
-const SETUP_LABELS: Record<SetupButton, string> = {
-  cancel: "Cancel",
-  retry: "Retry",
-  log: "Show Log",
-  open: "Open a File…",
-  compare: "Compare Two Files…",
-  close: "Close",
+/** Each setup card button's label, and whether it is the card's primary one. */
+const SETUP_BUTTONS: Record<SetupButton, { label: string; primary?: true }> = {
+  cancel: { label: "Cancel" },
+  retry: { label: "Retry", primary: true },
+  log: { label: "Show Log" },
+  open: { label: "Open a File…", primary: true },
+  compare: { label: "Compare Two Files…" },
+  close: { label: "Close" },
 };
+
+/**
+ * A file tab's `act`, for the card's buttons: a file tab's card shows only
+ * the shared ones (`setupCard`). The setup tab's own buttons go nowhere here.
+ */
+function sharedOnly(act: (button: SharedSetupButton) => void): (button: SetupButton) => void {
+  return (button) => {
+    if (isSharedSetupButton(button)) {
+      act(button);
+    }
+  };
+}
 
 /**
  * The setup card on a ghost's card: the one function that draws it, for a
@@ -760,6 +792,7 @@ function setupDrawing(act: (button: SetupButton) => void): SetupDrawing {
     element,
     draw: (card, time) => {
       element.classList.toggle("running", card.running);
+      element.classList.toggle("ready", card.ready === true);
       heading.textContent = card.heading;
       promise.textContent = card.promise;
       file.textContent = card.file;
@@ -854,16 +887,13 @@ function setupRowNodes(label: string): SetupRowNodes {
   };
 }
 
-/**
- * A setup card's button, as the unopened card draws its buttons: Retry, and
- * Open a File… on the Ready card, are the primary ones.
- */
+/** A setup card's button, as the unopened card draws its buttons (`SETUP_BUTTONS`). */
 function setupButton(button: SetupButton, act: (button: SetupButton) => void): HTMLButtonElement {
   const made = document.createElement("button");
   made.type = "button";
-  made.className =
-    button === "retry" || button === "open" ? "unopenedbutton primary" : "unopenedbutton";
-  made.textContent = SETUP_LABELS[button];
+  const { label, primary } = SETUP_BUTTONS[button];
+  made.className = primary ? "unopenedbutton primary" : "unopenedbutton";
+  made.textContent = label;
   made.addEventListener("click", () => {
     if (button === "cancel") {
       made.disabled = true;

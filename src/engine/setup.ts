@@ -66,13 +66,21 @@ export type SetupButton = SharedSetupButton | "open" | "compare" | "close";
 /** A button that every setup card can show, which `SetupButtons` handles. */
 export type SharedSetupButton = "cancel" | "retry" | "log";
 
+/** The shared buttons: the compiler holds this list to `SharedSetupButton`. */
+const SHARED: Record<SharedSetupButton, true> = { cancel: true, retry: true, log: true };
+
+/** Whether every setup card can show `button`, and `SetupButtons` handles it. */
+export function isSharedSetupButton(button: SetupButton): button is SharedSetupButton {
+  return Object.hasOwn(SHARED, button);
+}
+
 /**
  * A tab or an output whose opening can wait on setup, which its ghost
  * shows (ADR-0080): a viewer's, a comparison's, or a notebook output's.
  */
 export type SetupShowing = {
   setup(progress: SetupProgress | undefined): void;
-  onSetupPressed(listener: (action: SetupButton) => void): void;
+  onSetupPressed(listener: (action: SharedSetupButton) => void): void;
   readonly closed: boolean;
   readonly cancellation: Cancellation;
 };
@@ -82,10 +90,8 @@ export type SetupProgress = {
   /** When the setup began, in `Date.now()` milliseconds. */
   started: number;
   steps: Readonly<Record<SetupStep, StepProgress>>;
-  /** How it ended, or nothing while it runs. */
-  ended?: SetupEnd;
-  /** When it ended, in `Date.now()` milliseconds; absent while it runs. */
-  endedAt?: number;
+  /** How it ended, and when, in `Date.now()` milliseconds; nothing while it runs. */
+  ended?: SetupEnd & { at: number };
 };
 
 /** The progress after `event`. A step that no setup began changes nothing. */
@@ -106,7 +112,7 @@ function fold(
     return undefined;
   }
   if ("end" in event) {
-    return { ...progress, ended: event.end, endedAt: now };
+    return { ...progress, ended: { ...event.end, at: now } };
   }
   const { step, ...where } = event;
   return { ...progress, steps: { ...progress.steps, [step]: where } };
@@ -187,18 +193,15 @@ export class SetupButtons {
   }
 
   /** A button pressed on any setup card. Bound, so it can be handed on as it is. */
-  press = (action: SetupButton): void => {
+  press = (action: SharedSetupButton): void => {
     if (action === "log") {
       return this.#actions.showLog();
     }
     if (action === "cancel") {
       return this.#stop?.stop();
     }
-    // Open, compare and close are the setup tab's own (`SetupTab`).
-    if (action === "retry") {
-      this.#actions.start();
-      this.#waiting.openAgain();
-    }
+    this.#actions.start();
+    this.#waiting.openAgain();
   };
 }
 

@@ -22,18 +22,21 @@ test.setTimeout(10 * 60_000 * PACE);
 const SETUP = 9 * 60_000 * PACE;
 
 /**
- * Setup starts as Captain Grid starts, with no click, and the status bar says
- * so while it runs. On a fresh install the setup tab opens by itself, with
- * the setup card. A viewer and a comparison opened while setup runs each
- * show the setup card in their tab, with their files' names and no
- * notification, and each opens when setup is done, and the setup tab then
- * says Ready (ADR-0080): the tabs opened before Ready do not close it. Its
- * Open a File…, Compare Two Files… and Close open their tabs in its group or
- * close it, and any Captain Grid tab that opens after Ready closes it, from
- * its card or from the Explorer. This one test holds the viewer and the comparison to
- * parity. Setup in the container can end before the test looks, or before a
- * tab shows its card (the 300 ms quiet rule): the test then holds only that
- * the environment is there with no click, and that the file opens.
+ * Setup starts as Captain Grid starts, with no click. The status bar says so
+ * while it runs. On a fresh install the setup tab opens by itself, with the
+ * setup card. A viewer and a comparison opened while setup runs each show
+ * the setup card in their tab. The card names their files, and there is no
+ * notification. Each tab opens when setup is done. Then the setup tab says
+ * Ready (ADR-0080). The tabs opened before Ready do not close it.
+ *
+ * On the Ready card, Open a File… and Compare Two Files… open their tabs in
+ * its group. Close closes it. Any Captain Grid tab that opens after Ready
+ * closes it, from its card or from the Explorer. This one test holds the
+ * viewer and the comparison to parity.
+ *
+ * Setup in the container can end before the test looks. It can also end
+ * before a tab shows its card (the 300 ms quiet rule). Then the test holds
+ * only that the environment is there with no click, and that the file opens.
  */
 test("setup starts with no click and opens the setup tab, and a file opened during it shows the setup card, and then opens", async ({
   window,
@@ -109,10 +112,14 @@ test("setup starts with no click and opens the setup tab, and a file opened duri
   await expect(status).not.toBeVisible();
   // Tabs opened while setup runs do not close the setup tab: it is still
   // there at Ready. When setup ended before they opened, they closed it.
+  // When setup ended between the two, either can be true. But there is
+  // never more than one setup tab.
   if (runningAfterOpen) {
     await expect(setupTab).toBeVisible();
   } else if (!runningBeforeOpen) {
     await expect(setupTab).toHaveCount(0);
+  } else {
+    expect(await setupTab.count(), "one setup tab at most").toBeLessThanOrEqual(1);
   }
   // The status-bar item is gone after Ready, and the palette does not show
   // *showSetup*, so a key shows the setup tab, or opens it again.
@@ -135,6 +142,8 @@ test("setup starts with no click and opens the setup tab, and a file opened duri
     await expect(done.getByRole("button", { name: "Open a File…", exact: true })).toHaveClass(
       /primary/,
     );
+    // The user opened it, so Open a File… takes the focus: Enter opens a file.
+    await expect(done.getByRole("button", { name: "Open a File…", exact: true })).toBeFocused();
     // After Ready, the setup tab has done its work: each Captain Grid tab that
     // opens now opens in its group and closes it. Compare Two Files… first.
     const group = await groupOf(window, setupTab);

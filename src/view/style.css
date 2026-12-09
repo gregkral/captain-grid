@@ -6181,12 +6181,12 @@ body.vscode-high-contrast-light .setupbar {
  * row of their own under it, the primary one first, at the left. The card is
  * wider, so that the three stay on one row.
  */
-.setupbuttons:has(> :nth-child(3)) {
+.setup.ready .setupbuttons {
   flex-basis: 100%;
   margin-left: 0;
 }
 
-.ghostcard.setupcard:has(.setupbuttons > :nth-child(3)) {
+.ghostcard.setupcard:has(> .setup.ready) {
   width: 440px;
 }
 

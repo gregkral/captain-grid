@@ -36,7 +36,7 @@ import { homedir } from "node:os";
 import { dirname } from "node:path";
 import * as vscode from "vscode";
 import type { Comparison, ComparisonPaths } from "../engine/comparison.ts";
-import type { SetupButton, SetupProgress } from "../engine/setup.ts";
+import type { SharedSetupButton, SetupProgress } from "../engine/setup.ts";
 import type { Reading } from "./reading.ts";
 import { Stop } from "../engine/supervise.ts";
 import type { Cancellation } from "../engine/supervise.ts";
@@ -176,7 +176,7 @@ export class ComparisonTab {
   /** The [[setup]] the opening waits on, which the ghost's card shows. */
   #setup: SetupProgress | undefined;
   /** What the buttons on the setup card do. */
-  #setupPressed: (action: SetupButton) => void = () => {};
+  #setupPressed: (action: SharedSetupButton) => void = () => {};
   /** Why the pair could not be opened, held so a rebuilt view still says it. */
   #unopened: Explained | undefined;
   /** What the buttons under `#unopened` do. */
@@ -419,7 +419,7 @@ export class ComparisonTab {
   }
 
   /** Be told when a button on the setup card is pressed. */
-  onSetupPressed(listener: (action: SetupButton) => void): void {
+  onSetupPressed(listener: (action: SharedSetupButton) => void): void {
     this.#setupPressed = listener;
   }
 

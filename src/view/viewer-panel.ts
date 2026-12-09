@@ -22,7 +22,7 @@
 import * as vscode from "vscode";
 import type { Viewer } from "../engine/viewer.ts";
 import type { Source } from "../engine/comparison.ts";
-import type { SetupButton, SetupProgress } from "../engine/setup.ts";
+import type { SharedSetupButton, SetupProgress } from "../engine/setup.ts";
 import type { Cancellation } from "../engine/supervise.ts";
 import { Stop } from "../engine/supervise.ts";
 import type {
@@ -330,7 +330,7 @@ export class ViewerTab {
   }
 
   /** Be told when a button on the setup card is pressed. */
-  onSetupPressed(listener: (action: SetupButton) => void): void {
+  onSetupPressed(listener: (action: SharedSetupButton) => void): void {
     this.#relay.onSetupPressed(listener);
   }
 

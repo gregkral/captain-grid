@@ -41,17 +41,16 @@ describe("Setup", () => {
     assert.deepEqual(current.steps.installer, { state: "done" });
     assert.deepEqual(current.steps.python, { state: "failed" });
     assert.deepEqual(current.steps.engine, { state: "next" });
-    assert.deepEqual(current.ended, { state: "failed", reason: "no network" });
+    assert.deepEqual(current.ended, { state: "failed", reason: "no network", at: 1_000 });
   });
 
-  test("records when setup ended, and has no end time while it runs", () => {
+  test("records when setup ended, with how it ended", () => {
     let at = 1_000;
     const setup = new Setup(() => at);
     setup.report({ kind: "fresh" });
-    assert.equal(setup.current!.endedAt, undefined);
     at = 25_000;
     setup.report({ end: { state: "ready" } });
-    assert.equal(setup.current!.endedAt, 25_000);
+    assert.deepEqual(setup.current!.ended, { state: "ready", at: 25_000 });
   });
 
   test("a new setup starts again from nothing", () => {
@@ -189,14 +188,15 @@ describe("SetupButtons", () => {
     assert.equal(shut.tab.opened, 0);
   });
 
-  test("the setup tab's own buttons do nothing here: no setup starts and no tab opens", () => {
-    const { pressed, did } = buttons();
-    const one = waiting();
-    pressed.wait(one.tab, one.again);
-    for (const button of ["open", "compare", "close"] as const) {
-      pressed.press(button);
-    }
-    assert.deepEqual(did, []);
-    assert.equal(one.tab.opened, 0);
+  test("takes only the shared buttons: the setup tab's own do not typecheck here", () => {
+    // The typecheck holds this test: each value below must be a type error.
+    type Pressed = Parameters<SetupButtons["press"]>[0];
+    // @ts-expect-error Open a File… is the setup tab's own (`SetupTab`).
+    const open: Pressed = "open";
+    // @ts-expect-error Compare Two Files… is the setup tab's own.
+    const compare: Pressed = "compare";
+    // @ts-expect-error Close is the setup tab's own.
+    const close: Pressed = "close";
+    assert.deepEqual([open, compare, close], ["open", "compare", "close"]);
   });
 });

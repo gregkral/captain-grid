@@ -6,29 +6,30 @@
  * at each event. The card's buttons go back to the host as a file tab's do.
  * Here, and in no file tab, the focus can start on the card's first button:
  * only when the host says the user opened or showed the tab, so a tab that
- * opened by itself does not take the focus from where the user works.
+ * opened by itself does not take the focus from where the user works
+ * (`SetupFocus`).
  */
 import { setupGhost } from "./loading.ts";
 import type { FromSetupTab, ToSetupTab } from "./messages.ts";
+import { SetupFocus } from "./setup-focus.ts";
 
 declare function acquireVsCodeApi(): { postMessage(message: FromSetupTab): void };
 
 const host = acquireVsCodeApi();
 const page = setupGhost((action) => host.postMessage({ type: "setup", action }));
 document.body.append(page.element);
-/** The host asked for the focus, and no button had it yet: the card may not have come. */
-let focusWanted = false;
+const focus = new SetupFocus({
+  first: () => page.element.querySelector<HTMLButtonElement>(".setupbuttons button") ?? undefined,
+  holdsFocus: () =>
+    page.element.querySelector(".setupbuttons")?.contains(document.activeElement) ?? false,
+});
 
 window.addEventListener("message", (event: MessageEvent<ToSetupTab>) => {
-  if (event.data.type === "focus") {
-    focusWanted = true;
-  } else if (event.data.type === "setup") {
-    page.setup(event.data.progress);
-  }
-  const first = page.element.querySelector<HTMLButtonElement>(".setupbuttons button");
-  if (focusWanted && first) {
-    focusWanted = false;
-    first.focus();
+  const { data } = event;
+  if (data.type === "focus") {
+    focus.want();
+  } else if (data.type === "setup") {
+    focus.redraw(() => page.setup(data.progress));
   }
 });
 

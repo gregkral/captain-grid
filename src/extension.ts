@@ -535,7 +535,7 @@ export function activate(context: vscode.ExtensionContext) {
    */
   function held(tab: ComparisonTab): void {
     tabs.add(tab);
-    setupTabDone();
+    closeSetupTabAfterReady();
     tab.reopensUnder(linkBase);
     tab.onClose(() => {
       tabs.delete(tab);
@@ -2029,7 +2029,7 @@ export function activate(context: vscode.ExtensionContext) {
   /** A viewer tab held for as long as it is open, so its file is not opened twice. */
   function viewerHeld(tab: ViewerTab): void {
     viewerTabs.add(tab);
-    setupTabDone();
+    closeSetupTabAfterReady();
     tab.reopensUnder(linkBase);
     tab.onClose(() => {
       viewerTabs.delete(tab);
@@ -3671,7 +3671,7 @@ export function activate(context: vscode.ExtensionContext) {
    * after the current setup ended in Ready: the setup tab has done its work.
    * A tab opened before Ready leaves it open, so the user sees Ready.
    */
-  function setupTabDone(): void {
+  function closeSetupTabAfterReady(): void {
     if (setup.current?.ended?.state === "ready") {
       setupTab?.dispose();
     }
