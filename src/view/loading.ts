@@ -475,12 +475,43 @@ export function orphaning(
 }
 
 /**
+ * Schemes that a link must not have to be an orphaned tab's Reopen: each runs
+ * script in the page, or opens a web page or a file in place of the app.
+ */
+const UNSAFE_SCHEMES = new Set([
+  "javascript",
+  "vbscript",
+  "data",
+  "blob",
+  "file",
+  "about",
+  "http",
+  "https",
+  "ftp",
+  "ws",
+  "wss",
+]);
+
+/**
+ * Whether `link` is a link to an app, which an orphaned tab's Reopen may draw:
+ * it starts with a scheme, and the scheme is not one in `UNSAFE_SCHEMES`. The
+ * host writes the link under `vscode.env.uriScheme`, so `vscode:`, and
+ * `vscode-insiders:` or a fork's own scheme (such as `cursor:`) all pass.
+ */
+export function isAppLink(link: string): boolean {
+  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(link)?.[1];
+  return scheme !== undefined && !UNSAFE_SCHEMES.has(scheme.toLowerCase());
+}
+
+/**
  * What an [[orphaned tab]] shows in `into`, its banner, for the comparison and
  * the [[viewer]] alike (ADR-0081). The words are said once, as a status: the
  * status is on the page before its words come, so a screen reader hears them.
  *
  * Beside them, Reopen: a link, drawn as a button, to what `reopen` writes. A
- * tab with nothing to reopen on, which `reopen` is not given for, has none.
+ * tab with nothing to reopen on, which `reopen` is not given for, has none,
+ * and so does a tab whose link is not a link to an app (`isAppLink`): a click
+ * on that link would run script, or leave for another site.
  *
  * A link and not a button, because only a click on a link in the page leaves
  * it: VS Code's workbench, not the host that is gone, opens it, and gives a
@@ -495,12 +526,20 @@ export function orphanedNotice(into: HTMLElement, reopen: (() => string) | undef
   const words = document.createElement("span");
   notice.append(words);
   into.replaceChildren(notice);
-  if (reopen !== undefined) {
+  const first = reopen?.();
+  if (reopen !== undefined && first !== undefined && isAppLink(first)) {
     const link = document.createElement("a");
     link.className = "unopenedbutton primary";
     link.textContent = REOPEN;
-    link.href = reopen();
-    link.addEventListener("click", () => (link.href = reopen()));
+    link.href = first;
+    link.addEventListener("click", (event) => {
+      const now = reopen();
+      if (isAppLink(now)) {
+        link.href = now;
+      } else {
+        event.preventDefault();
+      }
+    });
     into.append(link);
   }
   requestAnimationFrame(() => {

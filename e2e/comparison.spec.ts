@@ -2620,7 +2620,7 @@ test("a comparison's Columns page draws a changed stat as a changed cell of the 
   const cell = (table: Locator, column: string, value: string) =>
     statsTableRow(grid, table, column)
       .locator(".differs")
-      .filter({ hasText: new RegExp(`^${value.replaceAll(".", "\\.")}$`) });
+      .filter({ hasText: new RegExp(`^${literal(value)}$`) });
 
   // The mean 2.00 against 2.50 shares most of its text: only the 0 and the 5 are marked.
   await expect(cell(leftTable, "id", "2.00").locator(".edit")).toHaveText(["0"]);
@@ -9295,7 +9295,7 @@ test("a comparison's Columns page reads a column only one file has as an orphan 
         await expect(name, column).not.toHaveClass(/rowmark/);
         await expect(name, column).toHaveCSS(
           "box-shadow",
-          new RegExp(`^${ink.replace(/[()]/g, "\\$&")} `),
+          new RegExp(`^${literal(ink)} `),
         );
         await expect(statsTableRow(grid, has, column).locator("td").last(), column).toHaveCSS(
           "background-image",
@@ -9409,7 +9409,7 @@ test("a comparison's Columns page keeps a marked stat's mark when selected, and 
         "Missing",
       );
       // The ring's left and top edges, layers of the stat's shadow on its neighbours' grid lines.
-      const red = RED.ink.replace(/[()]/g, "\\$&");
+      const red = literal(RED.ink);
       const ring = new RegExp(`${red} -1px 0px 0px 0px, ${red} 0px -1px 0px 0px`);
       await expect(missing).toHaveClass(/\bdiffers\b/);
       await expect(missing).toHaveCSS("box-shadow", ring);
@@ -14269,7 +14269,7 @@ test("Alt+Down opens the active cell's column menu, and no ⋮ is a Tab stop", a
   for (let at = 0; at < (await more.count()); at++) {
     await expect(more.nth(at)).toHaveAttribute(
       "title",
-      new RegExp(`^Key, skip, pin, sort or hide .+ \\(${key.replace("+", "\\+")}\\)$`),
+      new RegExp(`^Key, skip, pin, sort or hide .+ \\(${literal(key)}\\)$`),
     );
   }
 

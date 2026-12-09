@@ -29,6 +29,11 @@ on:
         type: boolean
         default: false
 
+# The jobs only read the repository: none pushes, comments, writes a release
+# or reads a secret, and an artifact upload needs no token scope.
+permissions:
+  contents: read
+
 defaults:
   run:
     # Git Bash on Windows, so the Makefile's recipes run as they do everywhere else.

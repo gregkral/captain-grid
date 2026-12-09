@@ -2,6 +2,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import {
   elapsed,
+  isAppLink,
   orphaning,
   pairCard,
   pairClock,
@@ -586,5 +587,37 @@ describe("how a tab finds out that its host is gone", () => {
     assert.equal(gone.seen.orphaned, 0);
     gone.advance(1);
     assert.equal(gone.seen.orphaned, 1);
+  });
+});
+
+describe("which links an orphaned tab's Reopen draws", () => {
+  test("draws a link to VS Code, with its query", () => {
+    assert.equal(isAppLink("vscode://kralgreg.captain-grid/view?reopen=1&left=%252Fa.csv"), true);
+  });
+
+  test("draws a link under a fork's or Insiders' own scheme, as the host writes it", () => {
+    assert.equal(isAppLink("vscode-insiders://kralgreg.captain-grid/compare?reopen=1"), true);
+    assert.equal(isAppLink("cursor://kralgreg.captain-grid/view?reopen=1"), true);
+  });
+
+  test("refuses a link that runs script, or opens a web page or a file", () => {
+    for (const link of [
+      "javascript:alert(1)",
+      " JavaScript:alert(1)",
+      "https://example.com/?vscode://x",
+      "HTTP://example.com",
+      "data:text/html,<script>alert(1)</script>",
+      "vbscript:x",
+      "file:///etc/passwd",
+      "blob:https://example.com/x",
+    ]) {
+      assert.equal(isAppLink(link), false, link);
+    }
+  });
+
+  test("refuses an empty link, and one with its scheme only in the middle", () => {
+    assert.equal(isAppLink(""), false);
+    assert.equal(isAppLink("/view?vscode://kralgreg.captain-grid/view"), false);
+    assert.equal(isAppLink("x vscode://kralgreg.captain-grid/view"), false);
   });
 });
