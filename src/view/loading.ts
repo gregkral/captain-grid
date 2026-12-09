@@ -517,11 +517,12 @@ export function orphanedNotice(into: HTMLElement, reopen: (() => string) | undef
   const words = document.createElement("span");
   notice.append(words);
   into.replaceChildren(notice);
-  if (reopen !== undefined && isAppLink(reopen())) {
+  const target = reopen === undefined ? undefined : reopen();
+  if (reopen !== undefined && target !== undefined && isAppLink(target)) {
     const link = document.createElement("a");
     link.className = "unopenedbutton primary";
     link.textContent = REOPEN;
-    link.href = reopen();
+    link.href = target;
     link.addEventListener("click", (event) => {
       const now = reopen();
       if (isAppLink(now)) {
