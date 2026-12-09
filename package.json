@@ -2,7 +2,7 @@
   "name": "captain-grid",
   "displayName": "Captain Grid",
   "description": "Fast viewing and comparing of tabular data in VS Code.",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "publisher": "gregkral",
   "icon": "media/icon.png",
   "license": "MIT",
