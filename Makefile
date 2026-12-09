@@ -207,31 +207,14 @@ package: ## Build a .vsix, for installing without the Development Host
 
 # Each release is a new version, so VS Code restarts for the update.
 # BUMP= is the npm version part: patch, minor or major.
-# GitHub and the Marketplace get the same .vsix.
-# The Marketplace token stays in `vsce login` on this machine. It is never in
-# the repo or in CI. The Marketplace cannot use a version two times, even after
-# an unpublish.
-# PACKAGE_VERSION was read before the bump, so the recipe reads it again.
-RELEASE_REPO := gregkral/captain-grid
-PUBLISHER := $(shell node -p "require('./package.json').publisher")
+# scripts/publish.sh does the steps (ADR-0116). The Marketplace upload is
+# manual, because Microsoft retired the global tokens that vsce needs. GitHub
+# and the Marketplace get the same .vsix. The Marketplace cannot use a version
+# two times, even after an unpublish.
 BUMP ?= patch
 
-publish: leak-check ## Bump the version (BUMP=patch|minor|major, default patch), build the .vsix, publish it to GitHub and the Marketplace, commit the bump
-	gh auth status >/dev/null
-	@$(VSCE) verify-pat $(PUBLISHER) >/dev/null \
-	  || { echo "Cannot verify the Marketplace login of $(PUBLISHER). If you are not logged in, run: npx @vscode/vsce login $(PUBLISHER)" >&2; exit 2; }
-	npm version $(BUMP) --no-git-tag-version
-	$(MAKE) package
-	v=$$(node -p "require('./package.json').version"); vsix=captain-grid-$$v.vsix; \
-	files="package.json $$(git ls-files package-lock.json)"; \
-	gh release create v$$v $$vsix --repo $(RELEASE_REPO) --target main \
-	  --title "Captain Grid extension for Visual Studio Code" \
-	  --notes "Install: code --install-extension $$vsix" && \
-	{ $(VSCE) publish --packagePath $$vsix \
-	  || { echo "The GitHub release v$$v is up. The Marketplace publish failed." >&2; \
-	       echo "To publish the same .vsix again, run: $(VSCE) publish --packagePath $$vsix" >&2; \
-	       echo "Then commit the bump: git commit -m 'Release v$$v' -- $$files" >&2; exit 1; }; } && \
-	git commit -m "Release v$$v" -- $$files
+publish: leak-check ## Bump (BUMP=patch|minor|major), build, commit, push, create the GitHub release; the Marketplace upload is manual
+	BUMP=$(BUMP) scripts/publish.sh
 
 install: package ## Build the .vsix and install it into the VS Code on this machine
 	code --install-extension $(VSIX) --force
