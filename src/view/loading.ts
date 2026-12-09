@@ -475,32 +475,23 @@ export function orphaning(
 }
 
 /**
- * Schemes that a link must not have to be an orphaned tab's Reopen: each runs
- * script in the page, or opens a web page or a file in place of the app.
+ * The schemes of the apps that an [[orphaned tab]]'s Reopen link can open:
+ * VS Code and its own builds (`vscode-insiders`), and the forks that take a
+ * VS Code extension. The host writes the link under `vscode.env.uriScheme`,
+ * which is one of these.
+ *
+ * shortcut: a fork that is not in this list gets no Reopen button, add its
+ * scheme when a user of that fork asks for it.
  */
-const UNSAFE_SCHEMES = new Set([
-  "javascript",
-  "vbscript",
-  "data",
-  "blob",
-  "file",
-  "about",
-  "http",
-  "https",
-  "ftp",
-  "ws",
-  "wss",
-]);
+const APP_LINK = /^(?:vscode(?:-[a-z]+)?|vscodium(?:-insiders)?|cursor|windsurf):\/\//i;
 
 /**
- * Whether `link` is a link to an app, which an orphaned tab's Reopen may draw:
- * it starts with a scheme, and the scheme is not one in `UNSAFE_SCHEMES`. The
- * host writes the link under `vscode.env.uriScheme`, so `vscode:`, and
- * `vscode-insiders:` or a fork's own scheme (such as `cursor:`) all pass.
+ * Whether `link` is a link to the app, which an [[orphaned tab]]'s Reopen can
+ * draw. A link with any other scheme can run script in the page, or open a
+ * web page or another app.
  */
 export function isAppLink(link: string): boolean {
-  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(link)?.[1];
-  return scheme !== undefined && !UNSAFE_SCHEMES.has(scheme.toLowerCase());
+  return APP_LINK.test(link);
 }
 
 /**
@@ -510,8 +501,8 @@ export function isAppLink(link: string): boolean {
  *
  * Beside them, Reopen: a link, drawn as a button, to what `reopen` writes. A
  * tab with nothing to reopen on, which `reopen` is not given for, has none,
- * and so does a tab whose link is not a link to an app (`isAppLink`): a click
- * on that link would run script, or leave for another site.
+ * and so does a tab whose link is not a link to the app (`isAppLink`): a click
+ * on that link could run script, or leave for another site or app.
  *
  * A link and not a button, because only a click on a link in the page leaves
  * it: VS Code's workbench, not the host that is gone, opens it, and gives a
@@ -526,18 +517,19 @@ export function orphanedNotice(into: HTMLElement, reopen: (() => string) | undef
   const words = document.createElement("span");
   notice.append(words);
   into.replaceChildren(notice);
-  const first = reopen?.();
-  if (reopen !== undefined && first !== undefined && isAppLink(first)) {
+  if (reopen !== undefined && isAppLink(reopen())) {
     const link = document.createElement("a");
     link.className = "unopenedbutton primary";
     link.textContent = REOPEN;
-    link.href = first;
+    link.href = reopen();
     link.addEventListener("click", (event) => {
       const now = reopen();
       if (isAppLink(now)) {
         link.href = now;
       } else {
+        // The link is not to the app now: no click goes to it, and no button stays.
         event.preventDefault();
+        link.remove();
       }
     });
     into.append(link);

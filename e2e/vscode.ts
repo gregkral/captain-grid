@@ -6603,7 +6603,7 @@ export async function expectQtyFarLinks(
 /** The histogram of the column details on the side whose file is `file`, or the only one. */
 export function detailsHistogram(grid: FrameLocator, file?: string): Locator {
   return columnDetails(grid).getByRole("group", {
-    name: file === undefined ? /^Histogram of / : new RegExp(`^Histogram of .* in ${file.replaceAll(".", "\\.")}$`),
+    name: file === undefined ? /^Histogram of / : new RegExp(`^Histogram of .* in ${literal(file)}$`),
   });
 }
 

@@ -6991,7 +6991,7 @@ test("a staged header and the staged strip are drawn with an ink hatch and no am
 
 /** What the strip says first while the last key is staged away. */
 const LOST_KEY = "No key column: rows will pair by their content and order, not by a key.";
-const LOST_KEY_PATTERN = LOST_KEY.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const LOST_KEY_PATTERN = literal(LOST_KEY);
 
 /**
  * Removing the only key changes how every row pairs, so the strip says that

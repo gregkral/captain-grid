@@ -600,8 +600,12 @@ describe("which links an orphaned tab's Reopen draws", () => {
     assert.equal(isAppLink("cursor://kralgreg.captain-grid/view?reopen=1"), true);
   });
 
-  test("refuses a link that runs script, or opens a web page or a file", () => {
+  test("refuses a link that runs script, or opens a web page, a file or another app", () => {
     for (const link of [
+      "command:workbench.action.terminal.new",
+      "ms-msdt:/id",
+      "intent://x",
+      "javascript://kralgreg.captain-grid/%0aalert(1)",
       "javascript:alert(1)",
       " JavaScript:alert(1)",
       "https://example.com/?vscode://x",
