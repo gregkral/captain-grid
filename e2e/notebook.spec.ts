@@ -494,18 +494,6 @@ async function saveNotebook(window: Page, name = NOTEBOOK): Promise<void> {
   await expect(notebook).not.toHaveClass(/dirty/);
 }
 
-test("a notebook's DataFrame opens in the viewer from its cell's status bar", async ({
-  window,
-}) => {
-  test.setTimeout(4 * 60_000 * PACE);
-
-  await openDf(window);
-
-  await expectDf(window);
-
-  await saveNotebook(window);
-});
-
 test("a notebook's DataFrame opens in the viewer from the Notebook Variables view", async ({
   window,
 }) => {
@@ -769,8 +757,9 @@ test("a cell's compare output opens its comparison again, and a reopened noteboo
   await runCommand(window, "View: Close All Editors");
   await (await explorerItem(window, CALLED)).click();
   await expect(open).toBeVisible({ timeout: 30_000 * PACE });
-  await window.waitForTimeout(3_000 * PACE);
-  await expect(window.getByRole("tab", { name: /↔/ })).toHaveCount(0);
+  // No fixed wait for a tab that must not open: the host gets the notebook's
+  // open before the button's click, so a tab that opened by itself is there
+  // by the time the host's reply to the click is (the check after it).
   await open.click();
   await expect(outputs(window).getByText(/kernel session that has ended/)).toBeVisible({
     timeout: 60_000 * PACE,
@@ -827,10 +816,11 @@ test("a notebook snapshot's refresh follows the kernel's count, and ends with th
 }) => {
   test.setTimeout(4 * 60_000 * PACE);
 
+  // Opened from its cell's status bar: the variable, its notebook and count, and all of `df`.
   await openDf(window);
+  await expectDf(window);
   const titled = (count: number) =>
     window.getByRole("tab", { name: new RegExp(`^df · ${literal(NOTEBOOK)} \\[${count}\\]`) });
-  await expect(titled(1)).toBeVisible({ timeout: 60_000 * PACE });
   const grid = activeWebview(window);
   const refresh = grid.getByRole("button", { name: "Refresh", exact: true });
   await expect(refresh).toBeEnabled();
