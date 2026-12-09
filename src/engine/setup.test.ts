@@ -44,6 +44,16 @@ describe("Setup", () => {
     assert.deepEqual(current.ended, { state: "failed", reason: "no network" });
   });
 
+  test("records when setup ended, and has no end time while it runs", () => {
+    let at = 1_000;
+    const setup = new Setup(() => at);
+    setup.report({ kind: "fresh" });
+    assert.equal(setup.current!.endedAt, undefined);
+    at = 25_000;
+    setup.report({ end: { state: "ready" } });
+    assert.equal(setup.current!.endedAt, 25_000);
+  });
+
   test("a new setup starts again from nothing", () => {
     const setup = clocked();
     setup.report({ kind: "fresh" });

@@ -378,6 +378,22 @@ describe("what the setup card says in the setup tab", () => {
     assert.equal(card.news, "You can now open a file or compare two files.");
   });
 
+  test("a ready card's clock says how long setup took, under a minute and over", () => {
+    const ready = (took: number) =>
+      tab(
+        { ...progress("fresh", {}, { state: "ready" }), endedAt: started + took },
+        started + 99_000,
+      );
+    assert.equal(ready(24_400).clock, "Done in 24 s");
+    assert.equal(ready(83_000).clock, "Done in 1 min 23 s");
+    assert.equal(ready(120_000).clock, "Done in 2 min 0 s");
+  });
+
+  test("a running, failed and stopped card has no fixed clock", () => {
+    assert.equal(tab(progress("fresh")).clock, undefined);
+    assert.equal(tab(progress("fresh", {}, { state: "stopped" })).clock, undefined);
+  });
+
   test("an update says it is ready the same way, with the same buttons", () => {
     const card = tab(progress("update", { engine: done }, { state: "ready" }));
     assert.equal(card.heading, "Captain Grid is ready");
