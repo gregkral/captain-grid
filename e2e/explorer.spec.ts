@@ -23,8 +23,8 @@ import {
  * The explorer's two ways into a comparison (ADR-0027, ADR-0037), each over the
  * corpus pair `big-uneven-block` written out as two workbooks. What each is held
  * to is the pair its tab names, left first: which file is the left one is the
- * thing the two routes differ on, and the comparison itself is
- * `comparison.spec.ts`'s.
+ * thing the two routes differ on. The tests of the comparison itself are
+ * in `comparison-*.spec.ts`.
  */
 
 const SELECT = "Captain Grid: Select for Compare";
