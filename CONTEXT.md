@@ -241,7 +241,7 @@ Getting the [[managed environment]] ready, as the user sees it: once after a fre
 _Avoid_: build, provisioning, install, first run
 
 **Setup tab**:
-The tab that shows [[setup]] when no file waits on it: it opens by itself after a fresh install, and on a click of setup's status-bar item, and says when Captain Grid is ready (ADR-0080).
+The tab that shows [[setup]] when no file waits on it: it opens by itself after a fresh install, and on a click of setup's status-bar item, and says when Captain Grid is ready (ADR-0080). After Ready it has done its work: it closes by itself when the user opens a Captain Grid tab.
 _Avoid_: welcome tab, welcome page, onboarding
 
 **Window**:
