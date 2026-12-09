@@ -38,6 +38,12 @@ const CELLS = 14;
 /** Bar lengths, as shares of a cell, cycled so the rows do not line up like a pattern. */
 const LENGTHS = [0.62, 0.38, 0.8, 0.5, 0.7, 0.44, 0.9, 0.56, 0.33, 0.74, 0.48, 0.66];
 
+/** How long setup took, in words: `24 s`, `1 min 23 s`. */
+function tookTime(milliseconds: number): string {
+  const seconds = Math.max(0, Math.floor(milliseconds / 1000));
+  return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
+}
+
 /** Milliseconds as a clock reads them, in whole seconds: `01:23`. */
 export function elapsed(milliseconds: number): string {
   const seconds = Math.max(0, Math.floor(milliseconds / 1000));
@@ -198,6 +204,8 @@ export interface SetupCard {
   news: string;
   /** What a failed setup says at once, as an alert. */
   alert?: string;
+  /** A clock that no longer ticks, which replaces the running time: "Done in 24 s" at Ready. */
+  clock?: string;
 }
 
 /** How long setup runs before its card says that it still works. */
@@ -295,6 +303,9 @@ export function setupCard(shown: SetupShown): SetupCard {
       buttons: [],
       running: false,
       news: promise,
+      ...(progress.endedAt === undefined
+        ? {}
+        : { clock: `Done in ${tookTime(progress.endedAt - progress.started)}` }),
     };
   }
   const fresh = progress.kind === "fresh";
@@ -675,7 +686,8 @@ function setupFace(
   const draw = (): void => {
     if (drawn && progress) {
       const now = Date.now();
-      drawn.draw(setupCard({ progress, files, now, cancellable }), elapsed(now - progress.started));
+      const card = setupCard({ progress, files, now, cancellable });
+      drawn.draw(card, card.clock ?? elapsed(now - progress.started));
     }
   };
   const show = (next: SetupProgress | undefined): void => {

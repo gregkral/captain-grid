@@ -77,6 +77,8 @@ export type SetupProgress = {
   steps: Readonly<Record<SetupStep, StepProgress>>;
   /** How it ended, or nothing while it runs. */
   ended?: SetupEnd;
+  /** When it ended, in `Date.now()` milliseconds; absent while it runs. */
+  endedAt?: number;
 };
 
 /** The progress after `event`. A step that no setup began changes nothing. */
@@ -97,7 +99,7 @@ function fold(
     return undefined;
   }
   if ("end" in event) {
-    return { ...progress, ended: event.end };
+    return { ...progress, ended: event.end, endedAt: now };
   }
   const { step, ...where } = event;
   return { ...progress, steps: { ...progress.steps, [step]: where } };

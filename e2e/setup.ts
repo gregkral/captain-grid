@@ -105,6 +105,8 @@ test("setup starts with no click and opens the setup tab, and a file opened duri
   await expect(done.getByText("Captain Grid is ready", { exact: true })).toBeVisible();
   await expect(done.getByText("Open any CSV, Excel or Parquet file.", { exact: true })).toBeVisible();
   await expect(done.getByRole("button", { name: "Cancel", exact: true })).toHaveCount(0);
+  // The clock stopped and says how long setup took.
+  await expect(done.locator(".setupclock")).toHaveText(/^Done in (\d+ min )?\d+ s$/);
 });
 
 /**
