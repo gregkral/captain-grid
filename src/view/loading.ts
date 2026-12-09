@@ -517,23 +517,25 @@ export function orphanedNotice(into: HTMLElement, reopen: (() => string) | undef
   const words = document.createElement("span");
   notice.append(words);
   into.replaceChildren(notice);
-  const target = reopen === undefined ? undefined : reopen();
-  if (reopen !== undefined && target !== undefined && isAppLink(target)) {
-    const link = document.createElement("a");
-    link.className = "unopenedbutton primary";
-    link.textContent = REOPEN;
-    link.href = target;
-    link.addEventListener("click", (event) => {
-      const now = reopen();
-      if (isAppLink(now)) {
-        link.href = now;
-      } else {
-        // The link is not to the app now: no click goes to it, and no button stays.
-        event.preventDefault();
-        link.remove();
-      }
-    });
-    into.append(link);
+  if (reopen !== undefined) {
+    const drawn = reopen();
+    if (isAppLink(drawn)) {
+      const link = document.createElement("a");
+      link.className = "unopenedbutton primary";
+      link.textContent = REOPEN;
+      link.href = drawn;
+      link.addEventListener("click", (event) => {
+        const now = reopen();
+        if (isAppLink(now)) {
+          link.href = now;
+        } else {
+          // The link is not to the app now: no click goes to it, and no button stays.
+          event.preventDefault();
+          link.remove();
+        }
+      });
+      into.append(link);
+    }
   }
   requestAnimationFrame(() => {
     words.textContent = ORPHANED;
