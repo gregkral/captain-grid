@@ -8,8 +8,10 @@ import {
   explorerMenu,
   openLink,
   PACE,
+  runCommand,
   STORAGE,
   test,
+  userKeybindings,
   WORKSPACE,
 } from "./vscode.ts";
 
@@ -25,8 +27,10 @@ const SETUP = 9 * 60_000 * PACE;
  * the setup card. A viewer and a comparison opened while setup runs each
  * show the setup card in their tab, with their files' names and no
  * notification, and each opens when setup is done, and the setup tab then
- * says Ready (ADR-0080), with Open a File…, Compare Two Files… and Close,
- * which open their tabs in its group or close it. This one test holds the viewer and the comparison to
+ * says Ready (ADR-0080): the tabs opened before Ready do not close it. Its
+ * Open a File…, Compare Two Files… and Close open their tabs in its group or
+ * close it, and any Captain Grid tab that opens after Ready closes it, from
+ * its card or from the Explorer. This one test holds the viewer and the comparison to
  * parity. Setup in the container can end before the test looks, or before a
  * tab shows its card (the 300 ms quiet rule): the test then holds only that
  * the environment is there with no click, and that the file opens.
@@ -69,6 +73,8 @@ test("setup starts with no click and opens the setup tab, and a file opened duri
   writeFileSync(left, "id,who\n1,ann\n2,bob\n");
   writeFileSync(right, "id,who\n1,ann\n2,bea\n");
 
+  // Whether setup still ran before the first tab opened, and after the last.
+  const runningBeforeOpen = await status.isVisible();
   await explorerMenu(window, file, "Open with Captain Grid");
   const viewer = activeWebview(window);
   await cardOrGrid(
@@ -86,6 +92,7 @@ test("setup starts with no click and opens the setup tab, and a file opened duri
     "setup-old.csv and setup-new.csv open when setup is done.",
     pair.getByText("bea", { exact: true }),
   );
+  const runningAfterOpen = await status.isVisible();
 
   // Both open when setup is done, with no second click.
   await expect(pair.getByText("bea", { exact: true })).toBeVisible({ timeout: SETUP });
@@ -100,39 +107,93 @@ test("setup starts with no click and opens the setup tab, and a file opened duri
   expect(existsSync(stamp)).toBe(true);
   // Setup ended, and its status-bar item went with it.
   await expect(status).not.toBeVisible();
-  // The setup tab is still there, and says Ready, with no Cancel: what the
-  // user can do now, and its three buttons, Open a File… the primary one.
-  await setupTab.click();
-  const done = activeWebview(window);
-  await expect(done.getByText("Captain Grid is ready", { exact: true })).toBeVisible();
-  await expect(
-    done.getByText("You can now open a file or compare two files.", { exact: true }),
-  ).toBeVisible();
-  await expect(done.getByRole("button", { name: "Cancel", exact: true })).toHaveCount(0);
-  // The clock stopped and says how long setup took.
-  await expect(done.locator(".setupclock")).toHaveText(/^Done in (\d+ min )?\d+ s$/);
-  await expect(done.locator(".setupbuttons button")).toHaveText([
-    "Open a File…",
-    "Compare Two Files…",
-    "Close",
-  ]);
-  await expect(done.getByRole("button", { name: "Open a File…", exact: true })).toHaveClass(
-    /primary/,
-  );
-  // Each button opens its tab in the setup tab's group, as its command does.
-  const group = window.locator(".editor-group-container").filter({ has: setupTab });
-  await done.getByRole("button", { name: "Open a File…", exact: true }).click();
-  await expect(group.getByRole("tab", { name: /^Viewer/ })).toBeVisible();
-  await setupTab.click();
-  await activeWebview(window)
-    .getByRole("button", { name: "Compare Two Files…", exact: true })
-    .click();
-  await expect(group.getByRole("tab", { name: /^New Comparison/ })).toBeVisible();
-  // Close closes the setup tab.
-  await setupTab.click();
-  await activeWebview(window).getByRole("button", { name: "Close", exact: true }).click();
-  await expect(setupTab).toHaveCount(0);
+  // Tabs opened while setup runs do not close the setup tab: it is still
+  // there at Ready. When setup ended before they opened, they closed it.
+  if (runningAfterOpen) {
+    await expect(setupTab).toBeVisible();
+  } else if (!runningBeforeOpen) {
+    await expect(setupTab).toHaveCount(0);
+  }
+  // The status-bar item is gone after Ready, and the palette does not show
+  // *showSetup*, so a key shows the setup tab, or opens it again.
+  userKeybindings([{ key: SHOW_SETUP_KEY, command: "captainGrid.showSetup" }]);
+  try {
+    // It says Ready, with no Cancel: what the user can do now, and its three
+    // buttons, Open a File… the primary one.
+    const done = await reopenSetupTab(window, setupTab);
+    await expect(
+      done.getByText("You can now open a file or compare two files.", { exact: true }),
+    ).toBeVisible();
+    await expect(done.getByRole("button", { name: "Cancel", exact: true })).toHaveCount(0);
+    // The clock stopped and says how long setup took.
+    await expect(done.locator(".setupclock")).toHaveText(/^Done in (\d+ min )?\d+ s$/);
+    await expect(done.locator(".setupbuttons button")).toHaveText([
+      "Open a File…",
+      "Compare Two Files…",
+      "Close",
+    ]);
+    await expect(done.getByRole("button", { name: "Open a File…", exact: true })).toHaveClass(
+      /primary/,
+    );
+    // After Ready, the setup tab has done its work: each Captain Grid tab that
+    // opens now opens in its group and closes it. Compare Two Files… first.
+    const group = await groupOf(window, setupTab);
+    await done.getByRole("button", { name: "Compare Two Files…", exact: true }).click();
+    await expect(group.getByRole("tab", { name: /^New Comparison/ })).toBeVisible();
+    await expect(setupTab).toHaveCount(0);
+    // Open a File… opens an empty Viewer in the setup tab's group.
+    let again = await reopenSetupTab(window, setupTab);
+    const viewerGroup = await groupOf(window, setupTab);
+    await again.getByRole("button", { name: "Open a File…", exact: true }).click();
+    await expect(viewerGroup.getByRole("tab", { name: /^Viewer/ })).toBeVisible();
+    await expect(setupTab).toHaveCount(0);
+    // Close closes it.
+    again = await reopenSetupTab(window, setupTab);
+    await again.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(setupTab).toHaveCount(0);
+    // A viewer opened from the Explorer closes it too.
+    await runCommand(window, "Refresh Explorer");
+    await reopenSetupTab(window, setupTab);
+    await explorerMenu(window, "setup-old.csv", "Open with Captain Grid");
+    // Its viewer, not the comparison of setup-old.csv and setup-new.csv.
+    await expect(
+      window.getByRole("tab", { name: /^setup-old\.csv(?!.*setup-new)/ }),
+    ).toBeVisible();
+    await expect(setupTab).toHaveCount(0);
+  } finally {
+    // The other workers copy this profile: leave it with no keybindings.
+    userKeybindings();
+  }
 });
+
+/** A key that runs *showSetup*: no other command and no tab takes it. */
+const SHOW_SETUP_KEY = "ctrl+alt+shift+f12";
+/** The same key, as Playwright spells it. */
+const SHOW_SETUP_PRESS = "Control+Alt+Shift+F12";
+
+/** Open the setup tab again by its key, wait for its Ready card, and answer with its page. */
+async function reopenSetupTab(window: Page, setupTab: Locator): Promise<FrameLocator> {
+  // VS Code can read the keybindings file late: press again until it opens.
+  await expect(async () => {
+    await window.keyboard.press(SHOW_SETUP_PRESS);
+    await expect(setupTab).toBeVisible({ timeout: 2_000 * PACE });
+  }).toPass({ timeout: 30_000 * PACE });
+  const page = activeWebview(window);
+  await expect(page.getByText("Captain Grid is ready", { exact: true })).toBeVisible();
+  return page;
+}
+
+/** The editor group that holds `tab`, by its place, so it is found after the tab is gone. */
+async function groupOf(window: Page, tab: Locator): Promise<Locator> {
+  const groups = window.locator(".editor-group-container");
+  const held = await tab.elementHandle();
+  const index = await groups.evaluateAll(
+    (all, inside) => all.findIndex((group) => group.contains(inside)),
+    held,
+  );
+  expect(index, "the tab is in an editor group").toBeGreaterThanOrEqual(0);
+  return groups.nth(index);
+}
 
 /**
  * Wait for the tab's setup card, naming its files as `waits` says, or for

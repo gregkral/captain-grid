@@ -353,6 +353,15 @@ export function userSettings(more: Record<string, unknown> = {}): void {
 }
 
 /**
+ * The profile's user keybindings: `bindings`, or none when called with
+ * nothing. VS Code reads the file again as it changes. A test uses it to run
+ * a command that the palette does not show.
+ */
+export function userKeybindings(bindings: { key: string; command: string }[] = []): void {
+  writeFileSync(join(USER, "keybindings.json"), JSON.stringify(bindings, null, 2));
+}
+
+/**
  * Put the window in the colour theme `theme` by the user settings, and wait
  * until the workbench's `vscode-theme-…` class changes. A window just opened
  * can miss a write of the settings file, and then stays in its theme: seen in

@@ -3,7 +3,8 @@
  * [[setup]] on the setup card, over the ghost grid.
  *
  * It opens by itself after a fresh install, and on a click of the status-bar
- * item for any setup. After Ready it stays until the user closes it. Its
+ * item for any setup. After Ready it stays until the user closes it, or
+ * until a viewer or comparison tab opens, which closes it (`extension.ts`). Its
  * Ready card has Open a File…, Compare Two Files… and Close, which only this
  * tab handles; Cancel, Retry and Show Log go to the shared handler. It has
  * no serializer: VS Code does not restore it after a reload, because
