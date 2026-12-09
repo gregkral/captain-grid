@@ -11,7 +11,7 @@ Microsoft retired global Personal Access Tokens in Azure DevOps on 2026-12-01. `
 **Considered options:**
 
 - Trusted Publishing (`vsce publish --oidc`). It works only from GitHub Actions. Publishing stays out of CI, so the release does not run there.
-- Microsoft Entra ID (`vsce publish --azure-credential`). It needs Azure Pipelines and a managed identity. That is more set-up than one manual upload per release costs.
+- Microsoft Entra ID (`vsce publish --azure-credential`). It needs Azure Pipelines and a managed identity. The set-up takes more work than one manual upload for each release.
 - A token with a narrower scope. The Marketplace accepts only a global token from `vsce`, and these are retired.
 
 **Consequences:**

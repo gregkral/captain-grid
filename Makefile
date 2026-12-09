@@ -214,7 +214,7 @@ package: ## Build a .vsix, for installing without the Development Host
 BUMP ?= patch
 
 publish: leak-check ## Bump (BUMP=patch|minor|major), build, commit, push, create the GitHub release; the Marketplace upload is manual
-	BUMP=$(BUMP) scripts/publish.sh
+	MAKE=$(MAKE) BUMP=$(BUMP) scripts/publish.sh
 
 install: package ## Build the .vsix and install it into the VS Code on this machine
 	code --install-extension $(VSIX) --force
