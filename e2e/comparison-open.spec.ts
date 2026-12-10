@@ -96,33 +96,51 @@ test("a comparison draws a number cell with its thousands grouped in both panes"
   await expect(grid.getByText("1,234,567", { exact: true })).toHaveCount(2);
 });
 
-test("comparison wraps long text to the same bounded row height in both panes", async ({
-  window,
-}) => {
+test("comparison wraps long text to the same bounded row height in both panes", async ({ window }) => {
   const { left, right } = await placeWrappedTextPair(window);
   const grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
-  const fourLines = grid.getByText(WRAPPED_FOUR, { exact: true });
-  const otherFourLines = grid.getByText("red\ngreen\nblue\nblack", { exact: true });
-  const sevenLines = grid.getByText(WRAPPED_SEVEN, { exact: true });
-  const otherSevenLines = grid.getByText("R1\nR2\nR3\nR4\nR5\nR6\nR7", { exact: true });
-  const tail = grid.getByText("tail", { exact: true });
-  const otherTail = grid.getByText("end", { exact: true });
 
-  await expect(fourLines).toBeVisible();
-  await expect(otherFourLines).toBeVisible();
-  await expect(sevenLines).toBeVisible();
-  await expect(otherSevenLines).toBeVisible();
-  await expect(tail).toBeVisible();
-  await expect(otherTail).toBeVisible();
-  const expanded = (await fourLines.boundingBox())!.height;
-  const capped = (await sevenLines.boundingBox())!;
-  expect(expanded).toBeGreaterThan(22);
-  expect(expanded).toBeLessThanOrEqual(72);
-  expect(capped.height).toBe(expanded);
-  expect((await otherFourLines.boundingBox())!.height).toBe(expanded);
-  expect((await otherSevenLines.boundingBox())!.height).toBe(capped.height);
-  expect((await tail.boundingBox())!.y).toBeGreaterThanOrEqual(capped.y + capped.height);
-  expect((await otherTail.boundingBox())!.y).toBeGreaterThanOrEqual(capped.y + capped.height);
+  await test.step("comparison wraps long text to the same bounded row height in both panes", async () => {
+    const fourLines = grid.getByText(WRAPPED_FOUR, { exact: true });
+    const otherFourLines = grid.getByText("red\ngreen\nblue\nblack", { exact: true });
+    const sevenLines = grid.getByText(WRAPPED_SEVEN, { exact: true });
+    const otherSevenLines = grid.getByText("R1\nR2\nR3\nR4\nR5\nR6\nR7", { exact: true });
+    const tail = grid.getByText("tail", { exact: true });
+    const otherTail = grid.getByText("end", { exact: true });
+
+    await expect(fourLines).toBeVisible();
+    await expect(otherFourLines).toBeVisible();
+    await expect(sevenLines).toBeVisible();
+    await expect(otherSevenLines).toBeVisible();
+    await expect(tail).toBeVisible();
+    await expect(otherTail).toBeVisible();
+    const expanded = (await fourLines.boundingBox())!.height;
+    const capped = (await sevenLines.boundingBox())!;
+    expect(expanded).toBeGreaterThan(22);
+    expect(expanded).toBeLessThanOrEqual(72);
+    expect(capped.height).toBe(expanded);
+    expect((await otherFourLines.boundingBox())!.height).toBe(expanded);
+    expect((await otherSevenLines.boundingBox())!.height).toBe(capped.height);
+    expect((await tail.boundingBox())!.y).toBeGreaterThanOrEqual(capped.y + capped.height);
+    expect((await otherTail.boundingBox())!.y).toBeGreaterThanOrEqual(capped.y + capped.height);
+  });
+
+  /**
+   * With `captainGrid.showEngineMemory` off, the engine memory is not in the
+   * status bar. On again, it comes back for the tab in front without a reload,
+   * as a viewer's (ADR-0098). Before the setting goes off, the item shows the
+   * comparison's [[engine memory]] while the comparison is in front.
+   */
+  await test.step("the setting hides a comparison's engine memory, and shows it again", async () => {
+    await expect(engineMemoryItem(window)).toHaveText(ENGINE_MEMORY);
+    try {
+      userSettings({ "captainGrid.showEngineMemory": false });
+      await expect(engineMemoryItem(window)).toHaveCount(0, { timeout: 10_000 * PACE });
+    } finally {
+      userSettings();
+    }
+    await expect(engineMemoryItem(window)).toHaveText(ENGINE_MEMORY, { timeout: 10_000 * PACE });
+  });
 });
 
 /**
@@ -565,195 +583,183 @@ test("Open Changes on a changed xlsx set to open as text opens no comparison, on
   }
 });
 
-/**
- * Each pane is a grid a screen reader can read: named for its side and its
- * file's whole shape, counting every row the lens has rather than the ones
- * drawn, and each row headed by its number in that pane's file and its status;
- * by its status alone on the side an orphan row is missing from.
- *
- * On the differences of `big-uneven-block`, the lens is eight rows: the
- * run of A-1001 and A-1002, the five rows from A-1003 to A-1007, the run of
- * A-1008 and A-1009, and Z-7000. ARIA counts the header as its row 1, so
- * A-1004 is its row 4: `aria-rowindex`, not the number drawn.
- */
 test("a screen reader reads each pane as a grid of the whole file", async ({ window }) => {
   const grid = await compare(window, UNEVEN_BLOCK);
   await counted(grid, COUNTS);
-  await differencesOnly(grid);
 
-  const left = grid.getByRole("grid", { name: /^Left: .*-left\.xlsx, \d+ rows, \d+ columns$/ });
-  const right = grid.getByRole("grid", { name: /^Right: .*-right\.xlsx, \d+ rows, \d+ columns$/ });
-  await expect(left).toHaveAttribute("aria-rowcount", "9");
-  await expect(right).toHaveAttribute("aria-rowcount", "9");
-
-  // As a screen reader is given it. The header names each column by its name
-  // alone, over the statuses' column first, so the header over a cell is the
-  // one in its place; each row starts with its status; a run is one cell; and
-  // the rows are in the grid's order, the runs among them, on each side.
-  const tree = await gridTree(window, grid);
-  inOrder(tree, [
-    'grid "Left: big-uneven-block-left.xlsx, 9 rows, 6 columns"',
-    'columnheader "Row, Status"',
-    'columnheader "order_id"',
-    'columnheader "customer"',
-    'row "2 unchanged rows"',
-    'gridcell "2 unchanged rows"',
-    'rowheader "4, removed"',
-    'gridcell "A-1003"',
-    'rowheader "5, changed"',
-    'gridcell "A-1004"',
-    'gridcell "Dunmore Bros"',
-    'gridcell "45"',
-    'row "2 unchanged rows"',
-    'rowheader "added"',
-    'grid "Right: big-uneven-block-right.xlsx, 7 rows, 6 columns"',
-    'columnheader "Row, Status"',
-    'rowheader "4, changed"',
-    'gridcell "A-1004"',
-    'gridcell "47.5"',
-    'rowheader "6, added"',
-    'gridcell "Z-7000"',
-  ]);
-
-  // Each row stands where it does in the whole lens. The row is its number's
-  // box, which takes its cells in, so it is found by its header: A-1004's on the left.
-  const row = grid.getByRole("row").filter({
-    has: grid.getByRole("rowheader", { name: "5, changed", exact: true }),
-  });
-  await expect(row.first()).toHaveAttribute("aria-rowindex", "4");
-  const run = grid.getByRole("row").filter({
-    has: grid.getByRole("button", { name: "2 unchanged rows", exact: true, expanded: false }),
-  });
-  await expect(run.first()).toHaveAttribute("aria-rowindex", "2");
-});
-
-/**
- * Each pane numbers a row by its own file, from 1 as Excel counts, the header
- * row being row 1 (`big-uneven-block`), its number over the row numbers: the
- * left file is in `order_id` order and the right is not, since its Z-7000 is
- * its fifth data row and the key join draws it last.
- *
- *              left  right
- *     header    1     1
- *     A-1001    2     2
- *     A-1003    4           removed
- *     A-1004    5     4     changed
- *     A-1008    9     7
- *     A-1009    10    8
- *     Z-7000          6     added
- *
- * A side with no row shows no number, and a collapsed run's marker none at all.
- */
-test("each pane numbers its rows by its own file", async ({ window }) => {
-  const grid = await compare(window, UNEVEN_BLOCK);
-  await counted(grid, COUNTS);
-  await differencesOnly(grid);
-
-  await expect(grid.getByTestId("header-number-left")).toHaveText("1");
-  await expect(grid.getByTestId("header-number-right")).toHaveText("1");
-  await numbersAre(grid, "A-1003", ["4", ""]);
-  await numbersAre(grid, "A-1004", ["5", "4"]);
-  await numbersAre(grid, "Z-7000", ["", "6"]);
-  const run = runs(grid).getByRole("button", { name: "2 unchanged rows", exact: true }).first();
-  expect(await numbersBeside(grid, run)).toEqual([]);
-
-  await statusTab(grid, "All").click();
-  await numbersAre(grid, "A-1001", ["2", "2"]);
-  await numbersAre(grid, "A-1008", ["9", "7"]);
-  await numbersAre(grid, "A-1009", ["10", "8"]);
-  await numbersAre(grid, "Z-7000", ["", "6"]);
-});
-
-/**
- * In each pane, a number column's type word ends where its name and its values
- * end, the header row's number sits at the bottom right of the header on the
- * type words' line, and a row's number is on the line of the row's values. One
- * code draws the header and the row numbers in a viewer too, so only this
- * side checks it (ADR-0117).
- */
-test("each pane's numbers sit on the lines of the names and values beside them", async ({
-  window,
-}) => {
-  const grid = await compare(window, UNEVEN_BLOCK);
-  await counted(grid, COUNTS);
-  const inLine = { type: 1, header: 2, headerRight: 1, row: 1 };
-  for (const [side, value] of [
-    ["left", "12"],
-    ["right", "15"],
-  ] as const) {
-    const off = await numbersOffTheirLines(grid, side, "qty", value);
-    for (const [part, most] of Object.entries(inLine)) {
-      expect(off[part as keyof typeof off], `${side} ${part}`).toBeLessThanOrEqual(most);
+  /**
+   * In each pane, a number column's type word ends where its name and its values
+   * end, the header row's number sits at the bottom right of the header on the
+   * type words' line, and a row's number is on the line of the row's values. One
+   * code draws the header and the row numbers in a viewer too, so only this
+   * side checks it (ADR-0117).
+   */
+  await test.step("each pane's numbers sit on the lines of the names and values beside them", async () => {
+    const inLine = { type: 1, header: 2, headerRight: 1, row: 1 };
+    for (const [side, value] of [
+      ["left", "12"],
+      ["right", "15"],
+    ] as const) {
+      const off = await numbersOffTheirLines(grid, side, "qty", value);
+      for (const [part, most] of Object.entries(inLine)) {
+        expect(off[part as keyof typeof off], `${side} ${part}`).toBeLessThanOrEqual(most);
+      }
     }
-  }
-});
+  });
 
-/**
- * `captainGrid.rowNumbers` turned off takes the row-number column from both panes
- * of a comparison already open, and its width goes to the columns; each row
- * keeps a header a screen reader names by its status. Turned on again, each
- * pane numbers its rows by its own file once more.
- */
-test("turning the row numbers off and on redraws an open comparison", async ({ window }) => {
-  const grid = await compare(window, UNEVEN_BLOCK);
-  await counted(grid, COUNTS);
-  await numbersAre(grid, "A-1004", ["5", "4"]);
-  const value = grid.getByText("A-1004", { exact: true }).first();
-  const numbered = (await box(value)).x;
+  /**
+   * `captainGrid.rowNumbers` turned off takes the row-number column from both panes
+   * of a comparison already open, and its width goes to the columns; each row
+   * keeps a header a screen reader names by its status. Turned on again, each
+   * pane numbers its rows by its own file once more.
+   */
+  await test.step("turning the row numbers off and on redraws an open comparison", async () => {
+    await numbersAre(grid, "A-1004", ["5", "4"]);
+    const value = grid.getByText("A-1004", { exact: true }).first();
+    const numbered = (await box(value)).x;
 
-  try {
-    userSettings({ "captainGrid.rowNumbers": false });
-    await expect(grid.getByRole("rowheader", { name: "5, changed", exact: true })).toHaveCount(0, {
-      timeout: 10_000 * PACE,
+    try {
+      userSettings({ "captainGrid.rowNumbers": false });
+      await expect(grid.getByRole("rowheader", { name: "5, changed", exact: true })).toHaveCount(0, {
+        timeout: 10_000 * PACE,
+      });
+      expect((await box(value)).x).toBeLessThan(numbered);
+      await expect(
+        grid.getByRole("rowheader", { name: "changed", exact: true }).first(),
+      ).toBeAttached();
+      await expect(grid.getByRole("columnheader", { name: "Status", exact: true })).toHaveCount(2);
+    } finally {
+      userSettings();
+    }
+    await numbersAre(grid, "A-1004", ["5", "4"]);
+    expect((await box(value)).x).toBe(numbered);
+  });
+
+  /**
+   * Each pane is a grid a screen reader can read: named for its side and its
+   * file's whole shape, counting every row the lens has rather than the ones
+   * drawn, and each row headed by its number in that pane's file and its status;
+   * by its status alone on the side an orphan row is missing from.
+   *
+   * On the differences of `big-uneven-block`, the lens is eight rows: the
+   * run of A-1001 and A-1002, the five rows from A-1003 to A-1007, the run of
+   * A-1008 and A-1009, and Z-7000. ARIA counts the header as its row 1, so
+   * A-1004 is its row 4: `aria-rowindex`, not the number drawn.
+   */
+  await test.step("a screen reader reads each pane as a grid of the whole file", async () => {
+    await differencesOnly(grid);
+    const left = grid.getByRole("grid", { name: /^Left: .*-left\.xlsx, \d+ rows, \d+ columns$/ });
+    const right = grid.getByRole("grid", { name: /^Right: .*-right\.xlsx, \d+ rows, \d+ columns$/ });
+    await expect(left).toHaveAttribute("aria-rowcount", "9");
+    await expect(right).toHaveAttribute("aria-rowcount", "9");
+
+    // As a screen reader is given it. The header names each column by its name
+    // alone, over the statuses' column first, so the header over a cell is the
+    // one in its place; each row starts with its status; a run is one cell; and
+    // the rows are in the grid's order, the runs among them, on each side.
+    const tree = await gridTree(window, grid);
+    inOrder(tree, [
+      'grid "Left: big-uneven-block-left.xlsx, 9 rows, 6 columns"',
+      'columnheader "Row, Status"',
+      'columnheader "order_id"',
+      'columnheader "customer"',
+      'row "2 unchanged rows"',
+      'gridcell "2 unchanged rows"',
+      'rowheader "4, removed"',
+      'gridcell "A-1003"',
+      'rowheader "5, changed"',
+      'gridcell "A-1004"',
+      'gridcell "Dunmore Bros"',
+      'gridcell "45"',
+      'row "2 unchanged rows"',
+      'rowheader "added"',
+      'grid "Right: big-uneven-block-right.xlsx, 7 rows, 6 columns"',
+      'columnheader "Row, Status"',
+      'rowheader "4, changed"',
+      'gridcell "A-1004"',
+      'gridcell "47.5"',
+      'rowheader "6, added"',
+      'gridcell "Z-7000"',
+    ]);
+
+    // Each row stands where it does in the whole lens. The row is its number's
+    // box, which takes its cells in, so it is found by its header: A-1004's on the left.
+    const row = grid.getByRole("row").filter({
+      has: grid.getByRole("rowheader", { name: "5, changed", exact: true }),
     });
-    expect((await box(value)).x).toBeLessThan(numbered);
-    await expect(
-      grid.getByRole("rowheader", { name: "changed", exact: true }).first(),
-    ).toBeAttached();
-    await expect(grid.getByRole("columnheader", { name: "Status", exact: true })).toHaveCount(2);
-  } finally {
-    userSettings();
-  }
-  await numbersAre(grid, "A-1004", ["5", "4"]);
-  expect((await box(value)).x).toBe(numbered);
-});
-
-/**
- * `captainGrid.firstRowNumber` set by a developer counts an open comparison's
- * rows from that number in both panes (ADR-0065), as a viewer's: the headers'
- * numbers, the rows', the Header row fields and the staged change, with
- * nothing compared again.
- */
-test("the first row's number set to -1 counts an open comparison's rows from it", async ({
-  window,
-}) => {
-  const grid = await compare(window, UNEVEN_BLOCK);
-  await counted(grid, COUNTS);
-  await numbersAre(grid, "A-1004", ["5", "4"]);
-  // A header row staged under the default count, and said again under the new one.
-  await grid.getByRole("button", { name: "Read as" }).click();
-  const row = grid.getByRole("spinbutton", { name: "Left header row" });
-  await expect(row).toHaveValue("1");
-  await row.fill("2");
-  await row.press("Enter");
-  await expect(grid.getByText("Left header row: 1 → 2")).toBeVisible();
-
-  try {
-    userSettings({ "captainGrid.firstRowNumber": -1 });
-    await expect(grid.getByTestId("header-number-left")).toHaveText("-1", {
-      timeout: 10_000 * PACE,
+    await expect(row.first()).toHaveAttribute("aria-rowindex", "4");
+    const run = grid.getByRole("row").filter({
+      has: grid.getByRole("button", { name: "2 unchanged rows", exact: true, expanded: false }),
     });
-    await expect(grid.getByTestId("header-number-right")).toHaveText("-1");
-    await numbersAre(grid, "A-1004", ["3", "2"]);
-    await counted(grid, COUNTS);
-    await expect(grid.getByText("Left header row: -1 → 0")).toBeVisible();
-    await expect(row).toHaveValue("0");
-    await expect(row).toHaveAttribute("min", "-1");
-    await grid.getByRole("button", { name: "Revert", exact: true }).click();
-  } finally {
-    userSettings();
-  }
-  await numbersAre(grid, "A-1004", ["5", "4"]);
+    await expect(run.first()).toHaveAttribute("aria-rowindex", "2");
+  });
+
+  /**
+   * Each pane numbers a row by its own file, from 1 as Excel counts, the header
+   * row being row 1 (`big-uneven-block`), its number over the row numbers: the
+   * left file is in `order_id` order and the right is not, since its Z-7000 is
+   * its fifth data row and the key join draws it last.
+   *
+   *              left  right
+   *     header    1     1
+   *     A-1001    2     2
+   *     A-1003    4           removed
+   *     A-1004    5     4     changed
+   *     A-1008    9     7
+   *     A-1009    10    8
+   *     Z-7000          6     added
+   *
+   * A side with no row shows no number, and a collapsed run's marker none at all.
+   */
+  await test.step("each pane numbers its rows by its own file", async () => {
+    await expect(grid.getByTestId("header-number-left")).toHaveText("1");
+    await expect(grid.getByTestId("header-number-right")).toHaveText("1");
+    await numbersAre(grid, "A-1003", ["4", ""]);
+    await numbersAre(grid, "A-1004", ["5", "4"]);
+    await numbersAre(grid, "Z-7000", ["", "6"]);
+    const run = runs(grid).getByRole("button", { name: "2 unchanged rows", exact: true }).first();
+    expect(await numbersBeside(grid, run)).toEqual([]);
+
+    await statusTab(grid, "All").click();
+    await numbersAre(grid, "A-1001", ["2", "2"]);
+    await numbersAre(grid, "A-1008", ["9", "7"]);
+    await numbersAre(grid, "A-1009", ["10", "8"]);
+    await numbersAre(grid, "Z-7000", ["", "6"]);
+  });
+
+  /**
+   * `captainGrid.firstRowNumber` set by a developer counts an open comparison's
+   * rows from that number in both panes (ADR-0065), as a viewer's: the headers'
+   * numbers, the rows', the Header row fields and the staged change, with
+   * nothing compared again.
+   */
+  await test.step("the first row's number set to -1 counts an open comparison's rows from it", async () => {
+    await numbersAre(grid, "A-1004", ["5", "4"]);
+    // A header row staged under the default count, and said again under the new one.
+    await grid.getByRole("button", { name: "Read as" }).click();
+    const row = grid.getByRole("spinbutton", { name: "Left header row" });
+    await expect(row).toHaveValue("1");
+    await row.fill("2");
+    await row.press("Enter");
+    await expect(grid.getByText("Left header row: 1 → 2")).toBeVisible();
+
+    try {
+      userSettings({ "captainGrid.firstRowNumber": -1 });
+      await expect(grid.getByTestId("header-number-left")).toHaveText("-1", {
+        timeout: 10_000 * PACE,
+      });
+      await expect(grid.getByTestId("header-number-right")).toHaveText("-1");
+      await numbersAre(grid, "A-1004", ["3", "2"]);
+      await counted(grid, COUNTS);
+      await expect(grid.getByText("Left header row: -1 → 0")).toBeVisible();
+      await expect(row).toHaveValue("0");
+      await expect(row).toHaveAttribute("min", "-1");
+      await grid.getByRole("button", { name: "Revert", exact: true }).click();
+    } finally {
+      userSettings();
+    }
+    await numbersAre(grid, "A-1004", ["5", "4"]);
+  });
 });
 
 test("the row numbers stay put when the grid scrolls sideways", async ({ app, window }) => {
@@ -1273,31 +1279,29 @@ async function emptySplit(grid: FrameLocator, leftField: Locator, rightField: Lo
   }).toPass();
 }
 
-/**
- * The vertical scroll bar and the rail under each side are drawn at rest on a
- * Mac too: all three use the tab's own scroll bar style (`scrollBarsAtRest`).
- * One style draws a viewer's too, so only this side checks it (ADR-0117).
- */
 test("the scroll bars use the tab's own style", async ({ window }) => {
   const { left, right } = await placeTallWidePair(window);
   const grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
   await expect(grid.getByRole("gridcell", { name: "c01 r0", exact: true }).first()).toBeVisible();
-  await scrollBarsAtRest(grid, 2);
-});
 
-/**
- * The panes share one scroll, so both take one state: the header's edge is
- * firmer in both after a scroll down, the row numbers' edge in both after a
- * scroll right, and a scroll back takes each away (ADR-0112). One code draws
- * a viewer's edges too, so only this side checks it (ADR-0117).
- */
-test("both panes' header and row-number edges are firmer while cells are hidden behind them", async ({
-  window,
-}) => {
-  const { left, right } = await placeTallWidePair(window);
-  const grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
-  await expect(grid.getByRole("gridcell", { name: "c01 r0", exact: true }).first()).toBeVisible();
-  await edgesFirmWhileHidden(grid, 2);
+  /**
+   * The vertical scroll bar and the rail under each side are drawn at rest on a
+   * Mac too: all three use the tab's own scroll bar style (`scrollBarsAtRest`).
+   * One style draws a viewer's too, so only this side checks it (ADR-0117).
+   */
+  await test.step("the scroll bars use the tab's own style", async () => {
+    await scrollBarsAtRest(grid, 2);
+  });
+
+  /**
+   * The panes share one scroll, so both take one state: the header's edge is
+   * firmer in both after a scroll down, the row numbers' edge in both after a
+   * scroll right, and a scroll back takes each away (ADR-0112). One code draws
+   * a viewer's edges too, so only this side checks it (ADR-0117).
+   */
+  await test.step("both panes' header and row-number edges are firmer while cells are hidden behind them", async () => {
+    await edgesFirmWhileHidden(grid, 2);
+  });
 });
 
 /**
@@ -1542,23 +1546,4 @@ test("a jump far down a long comparison shows the values of the rows it lands on
   await expect(
     grid.getByRole("grid", { name: `Right: ${right}, 50,000 rows, 2 columns` }),
   ).toBeVisible();
-});
-
-/**
- * With `captainGrid.showEngineMemory` off, the engine memory is not in the
- * status bar. On again, it comes back for the tab in front without a reload,
- * as a viewer's (ADR-0098). Before the setting goes off, the item shows the
- * comparison's [[engine memory]] while the comparison is in front.
- */
-test("the setting hides a comparison's engine memory, and shows it again", async ({ window }) => {
-  const { left, right } = await placeWrappedTextPair(window);
-  await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
-  await expect(engineMemoryItem(window)).toHaveText(ENGINE_MEMORY);
-  try {
-    userSettings({ "captainGrid.showEngineMemory": false });
-    await expect(engineMemoryItem(window)).toHaveCount(0, { timeout: 10_000 * PACE });
-  } finally {
-    userSettings();
-  }
-  await expect(engineMemoryItem(window)).toHaveText(ENGINE_MEMORY, { timeout: 10_000 * PACE });
 });
