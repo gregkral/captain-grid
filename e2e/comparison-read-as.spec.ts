@@ -7,12 +7,7 @@ import type {
   Locator,
   Page,
 } from "@playwright/test";
-import {
-  placeSheets,
-  placeTitledTyped,
-  placeTyped,
-  UNEVEN_BLOCK,
-} from "./files.ts";
+import { placeSheets, UNEVEN_BLOCK } from "./files.ts";
 import {
   differencesOnly,
   counted,
@@ -658,55 +653,6 @@ test("a comparison's sheet that fails to read leaves the sheet before it", async
   await expect(header(grid, "name")).toHaveCount(0);
 });
 
-/**
- * A narrowed pane's sheet tabs scroll by their arrows, each pane by its own:
- * each arrow where it was after each press, each press a tab further, and the
- * arrow at an end with no tabs past it disabled.
- */
-test("a narrowed pane's sheet tabs scroll by their own arrows", async ({ app, window }) => {
-  await resize(app, window, 1000);
-  const left = await placeSheets(window, "regions-left.xlsx", REGIONS);
-  const right = await placeSheets(window, "regions-right.xlsx", REGIONS);
-  const grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
-  await expect(grid.getByText("These files have no differences")).toBeVisible();
-  const shown = sheetTabs(grid, "Left").getByRole("tab").first();
-  const before = grid.getByRole("button", { name: "Scroll left sheets left" });
-  const after = grid.getByRole("button", { name: "Scroll left sheets right" });
-  const otherBefore = grid.getByRole("button", { name: "Scroll right sheets left" });
-  const last = sheetTabs(grid, "Left").getByRole("tab", { name: "inner region" });
-
-  await expect(after).toBeEnabled();
-  await expect(before).toBeVisible();
-  await expect(before).toBeDisabled();
-  await expect(last).toBeHidden();
-  await expect(grid.getByRole("button", { name: "Scroll right sheets right" })).toBeEnabled();
-  const beforeBox = await before.boundingBox();
-  const afterBox = await after.boundingBox();
-  const shownLeft = (await shown.boundingBox())?.x;
-
-  // Each press a tab further, both arrows and the first tab shown where they were.
-  let press = 0;
-  while (press < REGIONS.length && (await after.isEnabled())) {
-    await after.click();
-    press += 1;
-    await expect(shown).toHaveAccessibleName(REGIONS[press]!);
-    expect(await after.boundingBox()).toEqual(afterBox);
-    expect(await before.boundingBox()).toEqual(beforeBox);
-    expect((await shown.boundingBox())?.x).toBe(shownLeft);
-    // The other pane's strip is where it was.
-    await expect(otherBefore).toBeDisabled();
-  }
-  await expect(after).toBeVisible();
-  await expect(after).toBeDisabled();
-  await expect(before).toBeEnabled();
-  await expect(last).toBeVisible();
-  // A press on the disabled arrow moves nothing, and leaves the focus on its tab.
-  await last.focus();
-  await after.click({ force: true });
-  await expect(shown).toHaveAccessibleName(REGIONS[press]!);
-  await expect(last).toBeFocused();
-});
-
 /** A workbook compared with a csv has tabs under the workbook's pane alone. */
 test("a workbook compared with a csv has sheet tabs on its side only", async ({ window }) => {
   const left = await placeSheets(window, "beside-csv.xlsx", TABLES);
@@ -875,63 +821,6 @@ test("a csv side split by a delimiter outside the four is read through Other…"
 });
 
 /**
- * An encoding off the list, typed into a side's "Other…": staged and named
- * over the grid as a pick from the list is, and applied to that side alone.
- */
-test("a csv side in an encoding off the list is read through Other…", async ({ window }) => {
-  const left = join(WORKSPACE, "codec-left.csv");
-  const right = join(WORKSPACE, "codec-right.csv");
-  writeFileSync(left, "id,name\n1,Café\n");
-  // cp437's é, which detection's Windows-1252 reads as ‚.
-  writeFileSync(right, Buffer.from("id,name\n1,Caf\x82\n", "latin1"));
-  try {
-    const grid = await compareFiles(window, left, right);
-
-    await grid.getByRole("button", { name: "Read as" }).click();
-    const encoding = grid.getByRole("combobox", { name: "Right encoding" });
-    await encoding.selectOption({ label: "Other…" });
-    const other = grid.getByRole("textbox", { name: "Right encoding, other" });
-    await expect(other).toBeFocused();
-    await other.fill("cp437");
-    await other.press("Enter");
-    await expect(grid.getByText("Right encoding: Windows-1252 (detected) → cp437")).toBeVisible();
-    await expect(encoding).toHaveValue("cp437");
-
-    await grid.getByRole("button", { name: "Apply", exact: true }).click();
-    await expect(grid.getByText("These files have no differences")).toBeVisible();
-    await expect(encoding.locator("option:checked")).toHaveText("cp437");
-  } finally {
-    rmSync(left, { force: true });
-    rmSync(right, { force: true });
-  }
-});
-
-/**
- * A side no delimiter splits is read as one column, and its *Read as* says so,
- * over that side alone; the button is tagged so it is seen unopened.
- */
-test("a csv side no delimiter splits says it was read as one column", async ({ window }) => {
-  const left = join(WORKSPACE, "one-column-left.csv");
-  const right = join(WORKSPACE, "one-column-right.csv");
-  writeFileSync(left, "id   name\n1    ann\n2    bob\n");
-  writeFileSync(right, "id,name\n1,ann\n2,bob\n");
-  try {
-    const grid = await compareFiles(window, left, right);
-    await expect(header(grid, "id   name")).toBeVisible();
-    await expect(grid.getByText("One column", { exact: true })).toBeVisible();
-
-    await grid.getByRole("button", { name: "Read as" }).click();
-    await expect(grid.getByRole("combobox", { name: "Right delimiter" })).toBeVisible();
-    await expect(grid.getByText(/read as one column.*fixed-width file are not read/)).toHaveCount(
-      1,
-    );
-  } finally {
-    rmSync(left, { force: true });
-    rmSync(right, { force: true });
-  }
-});
-
-/**
  * A titled export compared with a clean one: the left side's header row is
  * staged in its *Read as*, named over the grid, and applied to that side, so
  * the columns pair by their real names; the button is tagged in pane order,
@@ -1042,51 +931,6 @@ test("a side read with no header row is staged in Read as, applied, and remember
 });
 
 /**
- * Two parquets with other stored names, read with *None* on each side
- * (ADR-0084): the stored names are data row 1, the integer columns are read as
- * text, which the None hover text says, and the columns pair by their place
- * names.
- */
-test("two parquets read with no header row pair their columns by place, as text", async ({
-  window,
-}) => {
-  const left = await placeTyped(
-    window,
-    "bare-left.parquet",
-    "{'id': [7, 8], 'name': ['ann', 'bob']}",
-  );
-  const right = await placeTyped(
-    window,
-    "bare-right.parquet",
-    "{'key': [7, 8], 'who': ['ann', 'bob']}",
-  );
-  try {
-    const grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
-    await expect(header(grid, "id")).toBeVisible();
-
-    await grid.getByRole("button", { name: "Read as" }).click();
-    const leftNone = grid.getByRole("checkbox", { name: "Left no header row" });
-    await expect(leftNone.locator("xpath=..")).toHaveAttribute(
-      "title",
-      /read the columns that are not text as text, so the stored names fit in row 1$/,
-    );
-    await leftNone.check();
-    await grid.getByRole("checkbox", { name: "Right no header row" }).check();
-    await grid.getByRole("button", { name: "Apply", exact: true }).click();
-
-    await expect(header(grid, "column 1").getByText("text", { exact: true })).toBeVisible();
-    await expect(header(grid, "column 2")).toBeVisible();
-    await expect(grid.getByText("H– · H–", { exact: true })).toBeVisible();
-    // The stored names differ, in row 1 of the column both sides call column 1.
-    await expect(grid.getByRole("gridcell", { name: "id", exact: true }).first()).toBeVisible();
-    await expect(grid.getByRole("gridcell", { name: "key", exact: true }).first()).toBeVisible();
-  } finally {
-    rmSync(join(WORKSPACE, left), { force: true });
-    rmSync(join(WORKSPACE, right), { force: true });
-  }
-});
-
-/**
  * *Use selected row* in a comparison uses the side of the cell selected: on
  * for that side alone, and staged as a number typed is; the palette's *Use
  * Selected Row as Header* does the same. A header row past the end is refused
@@ -1180,138 +1024,6 @@ test("Use selected row on a side with no header row turns None off and stages th
     rmSync(right, { force: true });
   }
 });
-
-/**
- * Two workbooks' sheets read with *None* on each side (ADR-0084): each sheet's
- * first row is data, numbered 1, and the columns pair by their place names, as
- * in the viewer.
- */
-test("two workbooks read with no header row have every row as data", async ({ window }) => {
-  const left = await placeSheets(window, "bare-left.xlsx", ["orders=id,qty"]);
-  const right = await placeSheets(window, "bare-right.xlsx", ["orders=id,qty"]);
-  try {
-    const grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
-    await expect(header(grid, "id")).toBeVisible();
-
-    await grid.getByRole("button", { name: "Read as" }).click();
-    await grid.getByRole("checkbox", { name: "Left no header row" }).check();
-    await grid.getByRole("checkbox", { name: "Right no header row" }).check();
-    await grid.getByRole("button", { name: "Apply", exact: true }).click();
-    await expect(grid.getByText("These files have no differences")).toBeVisible();
-    await expect(header(grid, "column 1")).toBeVisible();
-    await expect(header(grid, "column 2")).toBeVisible();
-    await expect(grid.getByText("H– · H–", { exact: true })).toBeVisible();
-    // The names the sheets had are data now, on row 1 of each side.
-    await numbersAre(grid, "id", ["1", "1"]);
-  } finally {
-    rmSync(join(WORKSPACE, left), { force: true });
-    rmSync(join(WORKSPACE, right), { force: true });
-  }
-});
-
-/** A workbook side's *Read as* holds its header row alone; a csv side's keeps its delimiter and encoding. */
-test("a workbook side's Read as has only its header row", async ({ window }) => {
-  const left = await placeSheets(window, "titled-book.xlsx", ["orders=id,qty"]);
-  const right = join(WORKSPACE, "titled-book.csv");
-  writeFileSync(right, "id 1,qty 1\nid 2,qty 2\n");
-  try {
-    const grid = await compareFiles(window, join(WORKSPACE, left), right);
-    await expect(header(grid, "id")).toBeVisible();
-    await grid.getByRole("button", { name: "Read as" }).click();
-    await expect(grid.getByRole("combobox", { name: "Left delimiter" })).toHaveCount(0);
-    await expect(grid.getByRole("combobox", { name: "Right delimiter" })).toBeVisible();
-    const row = grid.getByRole("spinbutton", { name: "Left header row" });
-    await row.fill("2");
-    await row.press("Enter");
-    await grid.getByRole("button", { name: "Apply", exact: true }).click();
-    await expect(grid.getByText("These files have no differences")).toBeVisible();
-    await expect(grid.getByText("H2 · H1", { exact: true })).toBeVisible();
-  } finally {
-    rmSync(join(WORKSPACE, left), { force: true });
-    rmSync(right, { force: true });
-  }
-});
-
-/**
- * A parquet side's *Read as* holds its header row alone, as a workbook side's
- * does (ADR-0078): header row 2 is staged, applied, takes the names from the
- * first data row, and is remembered with the pair.
- */
-test("a parquet side's Read as has only its header row, staged and applied", async ({ window }) => {
-  const left = await placeTitledTyped(window, "titled-side.parquet");
-  const right = join(WORKSPACE, "titled-side.csv");
-  writeFileSync(right, "id,name\n1,ann\n2,bob\n");
-  try {
-    const grid = await compareFiles(window, join(WORKSPACE, left), right);
-    await expect(header(grid, "Sales report")).toBeVisible();
-    await grid.getByRole("button", { name: "Read as" }).click();
-    await expect(grid.getByRole("combobox", { name: "Left delimiter" })).toHaveCount(0);
-    await expect(grid.getByRole("combobox", { name: "Right delimiter" })).toBeVisible();
-    const row = grid.getByRole("spinbutton", { name: "Left header row" });
-    await expect(row).toHaveValue("1");
-    await row.fill("2");
-    await row.press("Enter");
-    const staged = grid.getByText("Left header row: 1 → 2");
-    await expect(staged).toBeVisible();
-    await expect(header(grid, "Sales report")).toBeVisible();
-
-    await grid.getByRole("button", { name: "Apply", exact: true }).click();
-    await expect(grid.getByText("These files have no differences")).toBeVisible();
-    await expect(staged).toBeHidden();
-    await expect(grid.getByText("H2 · H1", { exact: true })).toBeVisible();
-
-    await runCommand(window, "View: Close Editor");
-    const reopened = await compareFiles(window, join(WORKSPACE, left), right);
-    await expect(reopened.getByText("These files have no differences")).toBeVisible();
-    await reopened.getByRole("button", { name: "Read as" }).click();
-    await expect(reopened.getByRole("spinbutton", { name: "Left header row" })).toHaveValue("2");
-  } finally {
-    rmSync(join(WORKSPACE, left), { force: true });
-    rmSync(right, { force: true });
-  }
-});
-
-/**
- * An Arrow side's and a JSON lines side's *Read as* hold their header row
- * alone, as a parquet side's does (ADR-0078): the palette's *Use Selected Row
- * as Header* on a cell of the row the grid numbers 2 stages header row 2, and
- * applied, it takes the names from that row.
- */
-for (const [kind, file] of [
-  ["an Arrow", "titled-side.arrow"],
-  ["a JSON lines", "titled-side.jsonl"],
-] as const) {
-  test(`${kind} side's Read as has only its header row, set from the row selected`, async ({
-    window,
-  }) => {
-    const left = await placeTitledTyped(window, file);
-    const right = join(WORKSPACE, "titled-typed-side.csv");
-    writeFileSync(right, "id,name\n1,ann\n2,bob\n");
-    try {
-      const grid = await compareFiles(window, join(WORKSPACE, left), right);
-      await expect(header(grid, "Sales report")).toBeVisible();
-      await grid.getByRole("button", { name: "Read as" }).click();
-      await expect(grid.getByRole("combobox", { name: "Left delimiter" })).toHaveCount(0);
-      await expect(grid.getByRole("combobox", { name: "Right delimiter" })).toBeVisible();
-      const row = grid.getByRole("spinbutton", { name: "Left header row" });
-      await expect(row).toHaveValue("1");
-
-      // The left file's real names, which the grid numbers row 2 on that side.
-      await grid.getByRole("gridcell", { name: "name", exact: true }).click();
-      await runCommand(window, "Captain Grid: Use Selected Row as Header");
-      const staged = grid.getByText("Left header row: 1 → 2");
-      await expect(staged).toBeVisible();
-
-      await grid.getByRole("button", { name: "Apply", exact: true }).click();
-      await expect(grid.getByText("These files have no differences")).toBeVisible();
-      await expect(staged).toBeHidden();
-      await expect(grid.getByText("H2 · H1", { exact: true })).toBeVisible();
-    } finally {
-      rmSync(join(WORKSPACE, left), { force: true });
-      rmSync(right, { force: true });
-    }
-  });
-}
 
 /**
  * A pair reopens on the sheets it was last on; where the workbook has since

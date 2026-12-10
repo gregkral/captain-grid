@@ -373,6 +373,8 @@ test("a csv's Read as stands the ghost until its file lands read the new way", a
  * A csv no delimiter splits is read as one column, and *Read as* says so: a tag
  * on the button, and the sentence over the file's settings. A delimiter the
  * user picks is no longer detection's to have missed, so the notice goes.
+ * One *Read as* draws the tag and the sentence on both sides, each pane's over
+ * its own file, so only this side checks it (ADR-0117).
  */
 test("a csv no delimiter splits says it was read as one column", async ({ window }) => {
   const name = "double-colon.csv";
@@ -441,6 +443,9 @@ test("a delimiter typed into Other… re-splits the grid, and one it cannot read
  * The encodings beyond detection's: one from the list reads a character only
  * it has, and "Other…" takes any codec Python knows. A name Python does not
  * know is refused in Captain Grid's words, and the grid read before stays.
+ * One *Read as* draws it on both sides, and the comparison's stage and apply
+ * of an "Other…" pick are checked with a delimiter, so only this side checks
+ * an encoding (ADR-0117).
  */
 test("an encoding chosen from the list or typed into Other… reads its characters", async ({
   window,
@@ -602,6 +607,9 @@ test("a csv read with no header row in Read as has every row as data, and is rem
  * A parquet read with *None* in *Read as* (ADR-0084): its stored names are data
  * row 1, its columns are named by their place, and its integer column is read
  * as text, which the None hover text says.
+ * The engine reads each kind of file by one code on both sides, and the
+ * comparison's stage and apply are checked on csv sides, so only this side
+ * checks this kind (ADR-0117).
  */
 test("a parquet read with no header row has its stored names as row 1, and its columns as text", async ({
   window,
@@ -724,6 +732,9 @@ test("Use selected row under no header row turns None off and reads the names fr
  * A workbook's *Read as* holds its header row alone, which is read as a
  * csv's is; a header row past the file's end is refused by the setting's
  * name, the grid read before stays, and the field can still be changed.
+ * The engine reads each kind of file by one code on both sides, and the
+ * comparison's stage and apply are checked on csv sides, so only this side
+ * checks this kind (ADR-0117).
  */
 test("a workbook's Read as has only its header row, and one past the end is refused", async ({
   window,
@@ -760,6 +771,9 @@ test("a workbook's Read as has only its header row, and one past the end is refu
 /**
  * A workbook's sheet read with *None* in *Read as* (ADR-0084): its first row is
  * data, numbered 1, and the columns are named by their place.
+ * The engine reads each kind of file by one code on both sides, and the
+ * comparison's stage and apply are checked on csv sides, so only this side
+ * checks this kind (ADR-0117).
  */
 test("a workbook's sheet read with no header row has every row as data", async ({ window }) => {
   const name = await placeSheets(window, "bare-viewer.xlsx", ["orders=id,qty"]);
@@ -788,6 +802,9 @@ test("a workbook's sheet read with no header row has every row as data", async (
  * (ADR-0078). Its stored names are row 1; header row 2 takes the names from
  * the first data row, which *Use selected row* sets too, tags the button and
  * is remembered for the file's next open.
+ * The engine reads each kind of file by one code on both sides, and the
+ * comparison's stage and apply are checked on csv sides, so only this side
+ * checks this kind (ADR-0117).
  */
 test("a parquet's Read as has only its header row, which reads its names from that row", async ({
   window,
@@ -836,6 +853,9 @@ test("a parquet's Read as has only its header row, which reads its names from th
  * parquet's does. Each is read through the typed copy the cache keeps. The
  * palette's *Use Selected Row as Header* on the row the grid numbers 2 takes
  * the names from it, and the first data row is then numbered 3 (ADR-0078).
+ * The engine reads each kind of file by one code on both sides, and the
+ * comparison's stage and apply are checked on csv sides, so only this side
+ * checks this kind (ADR-0117).
  */
 for (const [kind, file] of [
   ["an Arrow file's", "titled-viewer.arrow"],
@@ -878,7 +898,8 @@ for (const [kind, file] of [
  * A narrow window's sheet tabs: an arrow at either end, each where it was after
  * each press, each press a tab further, and the arrow at an end with no tabs
  * past it disabled; and the keyboard, which moves along the strip and scrolls
- * it as it goes.
+ * it as it goes. One strip draws it in each pane of a comparison too, so only
+ * this side checks it (ADR-0117).
  */
 test("a workbook's sheet tabs scroll by their arrows and by the keyboard", async ({
   app,
