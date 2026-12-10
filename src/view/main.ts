@@ -465,7 +465,14 @@ import { escStopsWaits, focusAgain, hoverOn, keyboardFocus } from "./hover-dom.t
 import { typeGlyph } from "./type-glyph.ts";
 import { shows, TabFocus } from "./tab-focus.ts";
 import { HelpPanel } from "./help-panel.ts";
-import { type GridCounts, SAVE_AS_NAME, SAVE_AS_SAYS, saveAsHolds, type Shown } from "./save-as.ts";
+import {
+  type GridCounts,
+  SAVE_AS_NAME,
+  SAVE_AS_SAYS,
+  gridCounts,
+  saveAsHolds,
+  type Shown,
+} from "./save-as.ts";
 import { SavePanel } from "./save-panel.ts";
 import type { SaveWhat } from "../engine/questions.ts";
 import { NOT_COMPARED_MARK, helpSections } from "./help.ts";
@@ -9310,9 +9317,7 @@ function drawnKeys(): string[] {
  * filter runs.
  */
 function saveCounts(): GridCounts | undefined {
-  return shape.viewer && shown.total !== undefined
-    ? { rows: shown.total, columns: drawnKeys().length }
-    : undefined;
+  return gridCounts(shape.viewer, shown.total, drawnKeys().length);
 }
 
 /**

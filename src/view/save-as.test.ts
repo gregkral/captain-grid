@@ -5,7 +5,14 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import type { SaveChoice } from "../engine/questions.ts";
-import { excelHolds, excelRefusedSaid, goesIn, saveAsHolds, type Shown } from "./save-as.ts";
+import {
+  excelHolds,
+  excelRefusedSaid,
+  goesIn,
+  gridCounts,
+  saveAsHolds,
+  type Shown,
+} from "./save-as.ts";
 
 /** The engine's limit: a sheet's 1,048,576 rows less the header row. */
 const excel_rows = 1_048_575;
@@ -45,6 +52,16 @@ describe("what the Save as card says the file holds", () => {
 
   test("a comparison's card, or a viewer's while its rows are not counted, gives no count", () => {
     assert.equal(saveAsHolds(undefined), "What the grid shows.");
+  });
+
+  test("a comparison's card says what the grid shows, with no count, whatever its rows and columns", () => {
+    assert.equal(saveAsHolds(gridCounts(false, 3, 8)), "What the grid shows.");
+    assert.equal(saveAsHolds(gridCounts(false, 0, 1)), "What the grid shows.");
+  });
+
+  test("a viewer counts its rows and the columns drawn, and gives none while its filter runs", () => {
+    assert.deepEqual(gridCounts(true, 2, 7), { rows: 2, columns: 7 });
+    assert.equal(gridCounts(true, undefined, 7), undefined);
   });
 });
 

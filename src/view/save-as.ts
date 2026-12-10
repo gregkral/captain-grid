@@ -58,6 +58,19 @@ export const SAVE_AS_SAYS = `Saves the rows and columns the grid shows to a new 
 export type GridCounts = { rows: number; columns: number };
 
 /**
+ * The rows and the columns a grid shows, for the Save as card: in a viewer,
+ * `rows` (the filter's count) and `columns` (the columns on screen). None in a
+ * comparison, or in a viewer while its filter runs (`rows` not yet counted).
+ */
+export function gridCounts(
+  viewer: boolean,
+  rows: number | undefined,
+  columns: number,
+): GridCounts | undefined {
+  return viewer && rows !== undefined ? { rows, columns } : undefined;
+}
+
+/**
  * The Save as card's line for what the file holds: in a viewer, the rows and
  * the columns the grid shows. A comparison gives no count: its rows are pairs,
  * and their number answers nothing (ADR-0062); the panel counts each choice.

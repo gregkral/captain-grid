@@ -26,27 +26,22 @@ import {
   userSettings,
   PACE,
   WORKSPACE,
-  expectSaveAsHolds,
   expectSaveAsIcon,
   expectSaveAsCommand,
   expectLongSaveCancelled,
   expectOwnFileRefused,
   expectRememberedExcelFalls,
   expectRevealed,
-  expectSavedNoticeGoes,
   expectSaveAsKeys,
   saveAsIcon,
   savePanel,
   expectSaveListCut,
   expectSaveListFits,
   saveTo,
-  pageTab,
 } from "./vscode.ts";
 import {
   COUNTS,
   changedInGit,
-  COMPARISON_FILTER,
-  compareFiltered,
   compare,
   runs,
   compareFiles,
@@ -55,8 +50,8 @@ import {
 
 /**
  * The Save as icon is drawn at the bar's right end, with its card, and opens
- * its panel under it (spec *save as*, user stories 1–7).
- * `viewer-save-as.spec.ts` checks the viewer's (parity).
+ * its panel under it (spec *save as*, user stories 1–7). One code draws it on
+ * both sides, so only this side checks it (ADR-0117).
  */
 test("the comparison's Save as icon has its card and opens its panel under it", async ({
   window,
@@ -67,20 +62,9 @@ test("the comparison's Save as icon has its card and opens its panel under it", 
 });
 
 /**
- * The comparison's Save as card says the file holds what the grid shows, with
- * no count: its rows are pairs, whose number answers nothing (ADR-0062), and the
- * panel counts each choice (spec *one bar*, story 44). `viewer-save-as.spec.ts` checks the viewer's counts (parity).
+ * The comparison's Save as panel works by keys, and closes as a popover does.
+ * One code draws it on both sides, so only this side checks it (ADR-0117).
  */
-test("the comparison's Save as card says what the grid shows, with no count", async ({
-  window,
-}) => {
-  const grid = await compare(window, UNEVEN_BLOCK);
-  await counted(grid, COUNTS);
-  const card = await expectSaveAsHolds(grid, "What the grid shows.");
-  await expect(card).not.toContainText("×");
-});
-
-/** The comparison's Save as panel works by keys, and closes as a popover does (parity). */
 test("the comparison's Save as panel works by keys, and Escape or a click outside closes it", async ({
   window,
 }) => {
@@ -90,27 +74,11 @@ test("the comparison's Save as panel works by keys, and Escape or a click outsid
 });
 
 /**
- * On the Columns page, the comparison's panel says Save as saves the Rows
- * page's rows, not the stats (spec *columns page*, user story 24).
- * `viewer-save-as.spec.ts` checks the viewer's (parity).
- */
-test("on the Columns page, the comparison's Save as panel says it saves rows", async ({
-  window,
-}) => {
-  const grid = await compare(window, UNEVEN_BLOCK);
-  await counted(grid, COUNTS);
-  await pageTab(grid, "Columns").click();
-  await saveAsIcon(grid).click();
-  await expect(savePanel(grid)).toContainText(
-    "The rows on the Rows page, not the Columns page's stats",
-  );
-});
-
-/**
  * The palette's *Save shown rows as…* and Ctrl+S (ADR-0093) open the
  * comparison's panel, Ctrl+S writes nothing of itself, and a second comparison's panel opens on the last format and
  * *What* choice (spec *save as*, user stories 8, 9, 13). `viewer-save-as.spec.ts`
- * checks the viewer's (parity).
+ * checks the viewer's: Ctrl+S's `when` clause names each tab's webview, and
+ * each kind of tab keeps its own last choice (ADR-0117).
  */
 test("the palette and Ctrl+S open the comparison's Save as panel, Ctrl+S writes nothing, and the last choices are remembered", async ({
   window,
@@ -131,7 +99,8 @@ test("the palette and Ctrl+S open the comparison's Save as panel, Ctrl+S writes 
  * Save as in a comparison writes one file's shown rows, with that file's own
  * columns and no `_` columns (spec *save as*, user stories 8–13, 26). With
  * *Differences* lit, the unchanged rows stay out, and the panel says so.
- * `viewer-save-as.spec.ts` saves a viewer's rows (parity).
+ * `viewer-save-as.spec.ts` saves a viewer's rows: each side asks its engine by
+ * its own question (ADR-0117).
  */
 test("Save as in a comparison writes the right file's shown rows as CSV", async ({ window }) => {
   const { left, right } = await placeSavePair(window);
@@ -156,45 +125,11 @@ test("Save as in a comparison writes the right file's shown rows as CSV", async 
 });
 
 /**
- * Save as writes one file of a comparison as Excel: the sheet is `data` for a
- * file with no sheets, the first row is frozen, the column filters are on
- * (spec *save as*, user stories 11–12, 38–39). `viewer-save-as.spec.ts` saves a
- * viewer's rows as Excel (parity).
- */
-test("Save as in a comparison writes the right file's shown rows as Excel", async ({ window }) => {
-  const { left, right } = await placeSavePair(window);
-  const grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
-  await differencesOnly(grid);
-  await saveAsIcon(grid).click();
-  const panel = savePanel(grid);
-  await panel.getByRole("radio", { name: "save-right.csv only" }).check();
-  await panel.getByRole("radio", { name: "Excel" }).check();
-  await expect(panel).toContainText(`save-right.shown.xlsx · in ${WORKSPACE}`);
-  const path = join(WORKSPACE, "save-right-saved.xlsx");
-  rmSync(path, { force: true });
-  try {
-    const said = "Saved 2 rows to save-right-saved.xlsx.";
-    await saveTo(window, grid, path, said);
-    await expectSavedNoticeGoes(window, said);
-    const book = readWorkbook(path);
-    expect(book.sheets).toEqual(["data"]);
-    expect(book.frozen).toBe("A2");
-    expect(book.filters).toBe(true);
-    expect(book.rows).toEqual([
-      ["id", "name", "price"],
-      [2, "bobby", 2.5],
-      [5, "eve", 5.5],
-    ]);
-  } finally {
-    rmSync(path, { force: true });
-  }
-});
-
-/**
  * With *All* lit, a file of more rows than a sheet holds has Excel struck
  * through, and the note says to press *Differences*; with *Differences* lit,
- * Excel is offered again (spec *save as*, user stories 11–12).
- * `viewer-save-as.spec.ts` checks the viewer's (parity).
+ * Excel is offered again (spec *save as*, user stories 11–12). One code strikes
+ * Excel through on both sides, so only this side checks it (ADR-0117). The
+ * viewer's note is checked by `node --test` (`src/view/save-as.test.ts`).
  */
 test("the comparison's Save as panel strikes Excel through for more rows than a sheet holds, until Differences is lit", async ({
   window,
@@ -347,7 +282,8 @@ test("the difference file writes a column of two types as text, and a pressed co
 
 /**
  * Save as never writes over a file the tab shows, and says why (spec *save
- * as*, user story 46). `viewer-save-as.spec.ts` checks the viewer's (parity).
+ * as*, user story 46). `viewer-save-as.spec.ts` checks the viewer's: each side
+ * gives its own list of the files it shows (ADR-0117).
  */
 test("the comparison's Save as refuses to write over the left file, and says why", async ({
   window,
@@ -362,7 +298,8 @@ test("the comparison's Save as refuses to write over the left file, and says why
  * A long save shows the rows written in its progress notice, a second save is
  * refused while it runs and the panel says why, and Cancel in the notice
  * leaves no file (spec *save as*, user stories 47–50). `viewer-save-as.spec.ts`
- * checks the viewer's (parity).
+ * checks the viewer's: each side's engine starts and cancels its save by its
+ * own question (ADR-0117).
  */
 test("a long save in a comparison shows its rows written, refuses a second save, and Cancel leaves no file", async ({
   window,
@@ -383,7 +320,8 @@ test("a long save in a comparison shows its rows written, refuses a second save,
 /**
  * Two columns of one name are written `name` and `name#2`, and the panel says
  * so; the Saved notice offers *Reveal* by the system's name for it (spec
- * *save as*, user stories 36, 52). `viewer-save-as.spec.ts` checks the viewer's (parity).
+ * *save as*, user stories 36, 52). One code names the columns and draws the
+ * notice on both sides, so only this side checks it (ADR-0117).
  */
 test("the comparison's Save as writes a second name as name#2, says so, and the Saved notice reveals the file", async ({
   window,
@@ -415,8 +353,8 @@ test("the comparison's Save as writes a second name as name#2, says so, and the 
 /**
  * More than three columns that repeat an earlier name get one line, with the
  * count and each name one time, so that the panel stays short (spec *the Save
- * as panel stays short*, user stories 2, 3). `viewer-save-as.spec.ts` checks the
- * viewer's (parity).
+ * as panel stays short*, user stories 2, 3). One code draws it on both sides, so only this side
+ * checks it (ADR-0117).
  */
 test("the comparison's Save as gives one line for many repeated names, each name one time", async ({
   window,
@@ -445,8 +383,8 @@ test("the comparison's Save as gives one line for many repeated names, each name
  * with a fade while more is below, and is a Tab stop; in a tab shorter than
  * the panel, the panel stops at the tab's bottom, and Save stays in view
  * (spec *the Save as panel stays short*, user stories 9–19). Three long
- * repeated names give three lines that wrap. `viewer-save-as.spec.ts` checks the
- * viewer's (parity).
+ * repeated names give three lines that wrap. One code draws it on both sides, so only this side
+ * checks it (ADR-0117).
  */
 test("the comparison's Save as list stops at about six lines and scrolls, and Save stays in view", async ({
   app,
@@ -468,7 +406,8 @@ test("the comparison's Save as list stops at about six lines and scrolls, and Sa
  * A second comparison opens on the last choice the workspace kept, Excel of
  * the left file, unless Excel cannot hold its rows: then Excel is struck
  * through, and the choice falls to Parquet (spec *save as*, user stories 12,
- * 13). `viewer-save-as.spec.ts` checks the viewer's (parity).
+ * 13). One code opens the panel on its choice on both sides, so only this side
+ * checks it (ADR-0117).
  */
 test("a comparison whose rows Excel cannot hold opens its panel on Parquet, where Excel was the last choice kept", async ({
   window,
@@ -533,6 +472,7 @@ test("Save as in a comparison writes the rows of a run opened in place, and the 
  * host behind it: an [[orphaned tab]] (ADR-0081). An apply in it finds out
  * within a few seconds: the Applying card goes, the rows it had stay, and the
  * banner says that the tab no longer answers.
+ * `viewer-save-as.spec.ts` checks a filter that waits, by the same code.
  */
 test("an orphaned comparison says so when an apply waits, and keeps its rows", async ({
   window,
@@ -552,18 +492,6 @@ test("an orphaned comparison says so when an apply waits, and keeps its rows", a
   await expectOrphaned(grid);
   await expect(grid.getByRole("status", { name: /^Applying/ })).toHaveCount(0);
   await expect(grid.getByRole("gridcell", { name: "north", exact: true })).toBeVisible();
-});
-
-/** A filter that waits in an orphaned comparison finds out as an apply does (ADR-0081). */
-test("an orphaned comparison says so when a filter waits", async ({ window }) => {
-  const { grid, filterBox } = await compareFiltered(window);
-
-  await restartExtensionHost(window);
-  await filterBox.pressSequentially(COMPARISON_FILTER);
-  await filterBox.press("Enter");
-
-  await expectOrphaned(grid);
-  await counted(grid, COUNTS);
 });
 
 /**
