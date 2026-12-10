@@ -962,6 +962,11 @@ describe("the filter box's placeholder that fits whole", () => {
     ]);
   });
 
+  test("a viewer of a file with no number column says Filter rows alone, at rest and with the focus", () => {
+    const forms = placeholderForms("viewer", placeholderExample([column("0", "city", "text")]));
+    assert.equal(fittingForm(forms, 100 * 8, eight), "Filter rows");
+  });
+
   test("takes the longest form that fits whole, at the edge widths", () => {
     const forms = placeholderForms("both", "[qty] > 10");
     assert.equal(fittingForm(forms, 40 * 8, eight), forms[0]);
