@@ -8,16 +8,26 @@ import { join } from "node:path";
  * A lock is a folder under `folder`, made whole with its holder's process id
  * in it and then renamed into place, which only one worker can do. A lock
  * whose holder has died, such as a worker the run stopped, is taken back.
+ *
+ * The locks are only for a screen that all workers share (`shared`): a real
+ * one, as in `make test-e2e-mac` and on Windows. In the container each worker
+ * has its own virtual display, with its own front window and its own X
+ * clipboard, so there no lock is taken and nothing waits (ADR-0118).
  */
 export class Locks {
   readonly #folder: string;
+  readonly #shared: boolean;
 
-  constructor(folder: string) {
+  constructor(folder: string, shared: boolean) {
     this.#folder = folder;
+    this.#shared = shared;
   }
 
   /** Wait until `name` is free, take it, and give back what frees it. */
   async hold(name: string): Promise<() => void> {
+    if (!this.#shared) {
+      return () => {};
+    }
     const path = join(this.#folder, name);
     while (!this.#take(path)) {
       await pause();
@@ -32,6 +42,9 @@ export class Locks {
    * that the mouse left it.
    */
   async holdFront(): Promise<() => void> {
+    if (!this.#shared) {
+      return () => {};
+    }
     const free = await this.hold("front");
     while (this.#others(join(this.#folder, "opening")).length > 0) {
       await pause();
@@ -44,6 +57,9 @@ export class Locks {
    * being taken until it is done. Many workers may open at once.
    */
   async opening<T>(open: () => Promise<T>): Promise<T> {
+    if (!this.#shared) {
+      return open();
+    }
     const front = join(this.#folder, "front");
     const mine = join(this.#folder, "opening", String(process.pid));
     mkdirSync(join(this.#folder, "opening"), { recursive: true });

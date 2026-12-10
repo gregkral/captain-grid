@@ -18,7 +18,7 @@ function printed(t: TestContext, reporter: TimingReporter, ms: number): string[]
   return log.mock.calls.flatMap((call) => String(call.arguments[0]).split("\n"));
 }
 
-test("a run ends with its wall time and its tests, the slowest first", (t) => {
+test("a run ends with its wall time against the budget and its tests, the slowest first", (t) => {
   const reporter = new TimingReporter();
   took(reporter, fake("viewer-columns.spec.ts", "sorts a column"), 4_240);
   took(reporter, fake("setup.ts", "the first use"), 83_000);
@@ -26,7 +26,7 @@ test("a run ends with its wall time and its tests, the slowest first", (t) => {
 
   assert.deepEqual(printed(t, reporter, 312_400), [
     "",
-    "Wall time of the run: 5 min 12 s",
+    "Wall time of the run: 5 min 12 s of 6 min",
     "Slowest tests:",
     "    83.0 s  setup.ts › the first use",
     "    12.0 s  notebook.spec.ts › a frame › opens",
@@ -61,6 +61,17 @@ test("a retried test is listed once, with the time of all its tries", (t) => {
     "    12.0 s  viewer-columns.spec.ts › flaky (2 tries)",
     "    10.0 s  viewer-columns.spec.ts › steady",
   ]);
+});
+
+test("a run over the budget prints its wall time against the budget", (t) => {
+  const reporter = new TimingReporter();
+  took(reporter, fake("viewer-columns.spec.ts", "sorts a column"), 4_000);
+
+  assert.equal(printed(t, reporter, 1_317_000)[1], "Wall time of the run: 21 min 57 s of 6 min");
+});
+
+test("a run under a minute gives its seconds against the budget", (t) => {
+  assert.equal(printed(t, new TimingReporter(), 2_400)[1], "Wall time of the run: 2 s of 6 min");
 });
 
 // Playwright fails a run when a reporter throws, so this one must not.

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Inside the container: run the UI suite on the virtual display, then copy
+# Inside the container: run the UI suite on its virtual displays, then copy
 # its report and results to the developer's tmp/e2e/. With LOOK set, take a
 # look (make ui-look) in place of the suite: it writes its screenshot to
 # LOOK_SHOT, under /out, and leaves the last run's report.
@@ -30,18 +30,32 @@ rm -f "$repo"/*.vsix
 cp "/src/$VSIX" "$repo/$VSIX"
 ln -sfn /opt/cg/node_modules "$repo/node_modules"
 
-# The screen of the developer's Mac, in points (2560 x 1664 at 2x, the
-# default scale): some tests drag a divider by a fixed amount and measure
-# what a pane of that width shows.
-Xvfb :99 -screen 0 1470x956x24 -nolisten tcp >/dev/null 2>&1 &
-for _ in $(seq 100); do
-  [ -e /tmp/.X11-unix/X99 ] && break
-  sleep 0.1
-done
-if [ ! -e /tmp/.X11-unix/X99 ]; then
-  echo "Xvfb did not start in 10 seconds." >&2
-  exit 1
+# One virtual display for each worker, at :100 and up, so that each worker has
+# its own front window, focus, pointer and X clipboard, and the suite takes no
+# lock (ADR-0118). The count is Playwright's worker count: WORKERS when it is a
+# number, or else 4 (e2e/playwright.config.ts). Each display is the screen of
+# the developer's Mac, in points (2560 x 1664 at 2x, the default scale): some
+# tests drag a divider by a fixed amount and measure what a pane of that width
+# shows. Each display starts after the last one is up: Xvfbs that start at
+# the same time can fail.
+displays=4
+if [[ "${WORKERS:-}" =~ ^[1-9][0-9]*$ ]]; then
+  displays=$WORKERS
 fi
+for ((i = 0; i < displays; i++)); do
+  display=$((100 + i))
+  Xvfb ":$display" -screen 0 1470x956x24 -nolisten tcp >"/tmp/xvfb-$display.log" 2>&1 &
+  for _ in $(seq 100); do
+    [ -e "/tmp/.X11-unix/X$display" ] && break
+    sleep 0.1
+  done
+  if [ ! -e "/tmp/.X11-unix/X$display" ]; then
+    echo "Xvfb did not start display :$display in 10 seconds:" >&2
+    cat "/tmp/xvfb-$display.log" >&2
+    exit 1
+  fi
+done
+export E2E_DISPLAYS=$displays DISPLAY=:100
 
 args=(-c e2e/playwright.config.ts)
 if [ -n "${LOOK:-}" ]; then

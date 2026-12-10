@@ -222,9 +222,10 @@ install: package ## Build the .vsix and install it into the VS Code on this mach
 # The UI suite (ADR-0050, ADR-0079): Playwright driving VS Code on a throwaway
 # profile, with the .vsix just packaged. It needs uv on PATH.
 #
-# make test-e2e runs it in Linux VS Code inside a Docker container, on a
-# virtual display (e2e/container/, scripts/e2e-container.sh), so no window,
-# focus, pointer or clipboard reaches this machine's. The profiles, workspaces
+# make test-e2e runs it in Linux VS Code inside a Docker container, on one
+# virtual display for each worker (e2e/container/, scripts/e2e-container.sh,
+# ADR-0118), so no window, focus, pointer or clipboard reaches this machine's,
+# and the workers take no lock. The profiles, workspaces
 # and caches live on the Docker volume captain-grid-e2e; the report and
 # results come back to tmp/e2e/. The script starts Docker when it does not
 # answer, and builds the image when it is missing, more than 7 days old, or

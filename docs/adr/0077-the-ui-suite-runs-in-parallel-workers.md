@@ -35,3 +35,4 @@ The UI suite ran its tests one at a time, in one worker. No test is slow (about 
 - A new test that uses the clipboard or needs the front window must ask for the lock, or it can fail at random in a parallel run.
 - A spec must read `WORKSPACE` and `STORAGE` while a test runs, not when the spec loads, because the worker sets them after the load.
 - The workers of `make test-e2e` now open their windows in a container, on a virtual screen, and the locks hold that screen and clipboard: see ADR-0079. `make test-e2e-mac` opens them on the Mac, as above.
+- In the container, each worker now has its own virtual display, and the locks are off there; they stay for a shared real screen: see ADR-0118.

@@ -53,9 +53,17 @@ import { inkAcross, inkOnScreen } from "./pixels.ts";
 
 export const ROOT = resolve(__dirname, "..");
 export const E2E = join(ROOT, "tmp", "e2e");
-/** The locks a test takes for what the machine shares (`clipboard`, `front`). */
+/**
+ * How many virtual displays the container started, one for each worker
+ * (`E2E_DISPLAYS`, from `e2e/container/run.sh`), at `:100` and up. Without
+ * it, all workers share one real screen (ADR-0118).
+ */
+const OWN_DISPLAYS = Number(process.env.E2E_DISPLAYS) || 0;
+/** The first of the container's per-worker displays. */
+const FIRST_DISPLAY = 100;
+/** The locks a test takes for what a shared screen shares (`clipboard`, `front`). */
 const LOCKS_FOLDER = join(E2E, "locks");
-const LOCKS = new Locks(LOCKS_FOLDER);
+const LOCKS = new Locks(LOCKS_FOLDER, OWN_DISPLAYS === 0);
 /**
  * The longest path macOS lets a Unix socket have. VS Code puts its main socket
  * in the user data folder, as `<version>-main.sock`, and does not start when
@@ -783,9 +791,25 @@ export const test = base.extend<
     clipboard: () => Promise<string>;
     front: void;
   },
-  { ownProfile: boolean; folders: void }
+  { ownProfile: boolean; folders: void; display: void }
 >({
   ownProfile: [true, { scope: "worker", option: true }],
+  // In the container, each worker opens its windows on its own display, so no
+  // other worker's window takes its focus, pointer or clipboard (ADR-0118).
+  display: [
+    async ({}, use, workerInfo) => {
+      if (OWN_DISPLAYS > 0) {
+        if (workerInfo.parallelIndex >= OWN_DISPLAYS) {
+          throw new Error(
+            `Worker ${workerInfo.parallelIndex} has no display: the container started ${OWN_DISPLAYS}.`,
+          );
+        }
+        process.env.DISPLAY = `:${FIRST_DISPLAY + workerInfo.parallelIndex}`;
+      }
+      await use();
+    },
+    { scope: "worker", auto: true },
+  ],
   folders: [
     async ({ ownProfile }, use, workerInfo) => {
       if (ownProfile) {
