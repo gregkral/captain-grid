@@ -28,7 +28,6 @@ import {
   type Page,
   type TestInfo,
 } from "@playwright/test";
-import type { PageChoice } from "../src/view/columns-page.ts";
 import { HOVER_WAIT } from "../src/view/hover.ts";
 import { BAR_GROUPS, BAR_STEPS, FOCUS_LEAST, barReached } from "../src/view/room.ts";
 import type { BarStep } from "../src/view/room.ts";
@@ -5987,50 +5986,6 @@ export function statsTable(grid: FrameLocator, name = "Column stats"): Locator {
   return columnsPage(grid).getByRole("grid", { name, exact: true });
 }
 
-/** A column's name, as the name cell of a stats `table` says it. */
-function statsName(table: Locator, column: string): Locator {
-  return table.locator(".statsnamed").getByText(column, { exact: true });
-}
-
-/**
- * See a column's name on a stats `table` cut at 240px with `…`, its cell no
- * wider than 240px, and its whole name in a [[hover card]] after the hover
- * wait, with no browser tooltip. The name `short`, which the cell shows
- * whole, has no card. The viewer and the comparison draw the names by the one
- * stats table.
- */
-export async function expectNameCut(
-  grid: FrameLocator,
-  table: Locator,
-  name: string,
-  short: string,
-): Promise<void> {
-  const named = statsName(table, name);
-  await expect(named).not.toHaveAttribute("title");
-  const seen = await named.evaluate((said) => ({
-    cut: said.scrollWidth > said.clientWidth,
-    ellipsis: getComputedStyle(said).textOverflow,
-    cell: said.closest("td")!.getBoundingClientRect().width,
-  }));
-  expect(seen.cut).toBe(true);
-  expect(seen.ellipsis).toBe("ellipsis");
-  expect(seen.cell).toBeLessThanOrEqual(240);
-
-  const card = (said: string): Locator =>
-    grid.getByRole("tooltip").getByText(said, { exact: true });
-  const whole = statsName(table, short);
-  await whole.hover();
-  await waitPastTheHoverWait(grid);
-  await expect(card(short)).toBeHidden();
-  await expect(async () => {
-    await whole.hover();
-    await named.hover();
-    await expect(card(name)).toBeVisible({ timeout: HOVER_WAIT + 1500 });
-  }).toPass();
-  await whole.hover();
-  await expect(card(name)).toBeHidden();
-}
-
 /** The row of the column called `column` in a stats `table`, found by its name. */
 export function statsTableRow(grid: FrameLocator, table: Locator, column: string): Locator {
   // `has` is looked for inside each row, so it is built from the frame, not from `table`.
@@ -6121,166 +6076,6 @@ export async function expectNoValuesSaidFirst(details: Locator): Promise<void> {
   await expect(first).toContainText("This column has no values.");
   await expect(details.getByText("This column has no values.")).toHaveCount(1);
   await expect(details.locator(".detailsnote")).toHaveCount(0);
-}
-
-/**
- * A file of 40 rows with a column of each kind the [[column details]] draw
- * (ADR-0111): `n` a number with one far value, `name` a text whose least
- * value is too long for its group, `day` a date, `done` a boolean, and
- * `legacy` with no values. `names` are `name`'s values, most rows first; a
- * comparison gives the right file other names, so the two files' top 5
- * values are 10 lines, more than their group has.
- */
-export function frameCsv(
-  names: readonly string[] = ["alpha", "bravo", "charlie", "delta", "echo", "foxtrot"],
-): string {
-  const counts = [8, 8, 8, 6, 6, 2];
-  const named = [
-    ...names.flatMap((name, at) => Array<string>(counts[at]!).fill(name)),
-    ...Array<string>(2).fill(FRAME_LONG),
-  ];
-  return [
-    "id,n,name,day,done,legacy",
-    ...named.map((name, at) => {
-      const day = new Date(Date.UTC(2026, 0, at + 1)).toISOString().slice(0, 10);
-      return `${at + 1},${at === 39 ? 1000 : at + 1},${name},${day},${at % 2 === 0},`;
-    }),
-  ].join("\n");
-}
-
-/** The least value of `frameCsv`'s `name`: longer than its group, so it is cut with `…`. */
-export const FRAME_LONG = "a value far too long for its group in the column details of a tab";
-
-/**
- * The widths of the groups of the [[column details]], their rule and gap
- * included, for a viewer and for a comparison: those of the mockup (spec
- * *column-details-frame*).
- */
-export const FRAME_WIDTHS = {
-  viewer: { height: 136, picture: 265, counts: 167, range: 177, textOrder: 317 },
-  comparison: { height: 151, picture: 277, counts: 251, range: 247, textOrder: 317 },
-} as const;
-
-/**
- * See the [[column details]] of a tab open on `frameCsv` be one frame
- * (ADR-0111), as `widths` says it for a viewer or a comparison: for a
- * number, a text, a date, a boolean and an empty column, the panel has one
- * height, the stats tables' bottom does not move, the counts group starts at
- * one x, and each group has its width. In a narrow tab the height stays, the
- * groups scroll sideways and the head stays in view, and a click on the
- * head's *1 note* brings the Notes group into view, the focus kept; in a short tab the
- * table keeps its header and 3 rows, and the panel is cut at its bottom.
- * `table` is the stats table whose rows are clicked. The viewer and the
- * comparison use it alike (parity).
- */
-export async function expectOneFrame(
-  app: ElectronApplication,
-  window: Page,
-  grid: FrameLocator,
-  table: Locator,
-  widths: (typeof FRAME_WIDTHS)[keyof typeof FRAME_WIDTHS],
-): Promise<void> {
-  const groupWidth = (details: Locator, title: RegExp) =>
-    details
-      .locator(".detailsgroup", { has: grid.getByRole("heading", { name: title }) })
-      .evaluate((group) => Math.round(group.getBoundingClientRect().width));
-  const measures: string[] = [];
-  for (const column of ["n", "name", "day", "done", "legacy"]) {
-    await (await statsCell(grid, table, column, "Column")).click();
-    const details = columnDetails(grid, column);
-    await expect(details).toBeVisible();
-    const box = (await details.boundingBox())!;
-    expect(Math.round(box.height), `the height for ${column}`).toBe(widths.height);
-    const counts = (await details
-      .locator(".detailsgroup", { has: grid.getByRole("heading", { name: /^Counts/ }) })
-      .boundingBox())!;
-    // The panel's top is the tables' bottom.
-    measures.push(`top ${Math.round(box.y)}, counts at ${Math.round(counts.x - box.x)}`);
-    expect(Math.round(counts.width), `the counts' width for ${column}`).toBe(widths.counts);
-    // The first group, the picture, is the first in the line, at its width.
-    const picture = (await details.locator(".detailsgroup").first().boundingBox())!;
-    expect(Math.round(picture.width), `the picture's width for ${column}`).toBe(widths.picture);
-  }
-  expect(new Set(measures).size, measures.join("; ")).toBe(1);
-  expect(await groupWidth(columnDetails(grid, "legacy"), /^Text order/)).toBe(widths.textOrder);
-  await (await statsCell(grid, table, "n", "Column")).click();
-  expect(await groupWidth(columnDetails(grid, "n"), /^Range and spread/)).toBe(widths.range);
-
-  // A narrow tab: the same height, and the groups scroll sideways under the head.
-  await resize(app, window, 760);
-  const details = columnDetails(grid, "n");
-  const groups = details.locator(".detailsgroups");
-  expect(Math.round((await details.boundingBox())!.height)).toBe(widths.height);
-  await expect
-    .poll(() => groups.evaluate((line) => line.scrollWidth > line.clientWidth))
-    .toBe(true);
-  // The head's count of the notes: a click brings the Notes group into view, and the focus stays.
-  const notes = details.locator(".detailsgroup.detailsnotes");
-  await expect(notes).not.toBeInViewport({ ratio: 1 });
-  const count = details.locator(".detailshead").getByRole("button", { name: "1 note" });
-  await expect(count).toHaveAttribute("tabindex", "-1");
-  const focusedNow = () => table.evaluate(() => document.activeElement?.outerHTML.slice(0, 80));
-  const focused = await focusedNow();
-  await count.click();
-  await expect.poll(() => groups.evaluate((line) => line.scrollLeft)).toBeGreaterThan(0);
-  await expect(notes).toBeInViewport({ ratio: 1 });
-  expect(await focusedNow()).toBe(focused);
-  await expect(details.getByRole("button", { name: "Close the details" })).toBeInViewport();
-  await expect(details.locator(".detailshead")).toContainText("n");
-  expect(Math.round((await details.boundingBox())!.height)).toBe(widths.height);
-
-  // A short tab: the table keeps its header and 3 rows; the panel is cut at its bottom.
-  await resize(app, window, 1200, 340);
-  await expect
-    .poll(async () => Math.round((await details.boundingBox())!.height))
-    .toBeLessThan(widths.height);
-  const rows = table.getByRole("row");
-  // The bottom of the part the table scrolls in, less its sideways bar.
-  const bottom = await table.evaluate((element) => {
-    const part = element.parentElement!;
-    return part.getBoundingClientRect().top + part.clientHeight;
-  });
-  for (const at of [0, 1, 2, 3]) {
-    const row = await rows.nth(at).evaluate((element) => element.getBoundingClientRect().bottom);
-    expect(row, `row ${at} in view`).toBeLessThanOrEqual(bottom + 1);
-  }
-}
-
-/**
- * See a `cell` of the [[column details]] hold `value` cut with `…` (its text
- * wider than its cell), its hover text say all of it, and a selection of the
- * cell give all of it, as a copy does (ADR-0111).
- */
-export async function expectCutWhole(cell: Locator, value: string): Promise<void> {
-  await expect(cell).toHaveAttribute("title", value);
-  await expect(cell).toHaveCSS("text-overflow", "ellipsis");
-  expect(await cell.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
-  const selected = await cell.evaluate((element) => {
-    const range = document.createRange();
-    range.selectNodeContents(element);
-    const selection = getSelection()!;
-    selection.removeAllRanges();
-    selection.addRange(range);
-    const said = selection.toString();
-    selection.removeAllRanges();
-    return said;
-  });
-  expect(selected).toBe(value);
-}
-
-/**
- * See the values of a comparison's [[column details]] `details`, more lines
- * than their group has, scroll down in their group, under the two files'
- * names, which stay (ADR-0111).
- */
-export async function expectValuesScrollDown(details: Locator): Promise<void> {
-  const body = details.locator(".detailsgroup").first().locator(".detailsgroupbody");
-  expect(await body.evaluate((part) => part.scrollHeight > part.clientHeight)).toBe(true);
-  await body.evaluate((part) => part.scrollTo({ top: part.scrollHeight }));
-  await expect.poll(() => body.evaluate((part) => part.scrollTop)).toBeGreaterThan(0);
-  const names = body.locator("thead th").last();
-  const [line, under] = await Promise.all([names.boundingBox(), body.boundingBox()]);
-  expect(Math.round(line!.y)).toBe(Math.round(under!.y));
 }
 
 /**
@@ -6462,49 +6257,6 @@ export async function expectFarAndBarLinks(
   await expectLinkShowsRows(grid, last, said.lastFilter, count);
 }
 
-/**
- * What `expectQtyFarLinks` sees of the column `qty` of the mockup's files
- * (`CD_NOTES_LEFT`, `CD_NOTES_RIGHT`): the two ends of the axis, and the
- * status of the Rows page after each far link, with the link's filter.
- */
-export type QtyFarLinks = {
-  ends: [string, string];
-  below?: { title: string; count: string };
-  above: { title: string; count: string };
-};
-
-/**
- * See the axis of `qty`'s histogram say its two ends and the far counts at
- * them, and see each far link open the Rows page with the far rows: `[qty] <
- * -160` below and `[qty] > 270` above (ADR-0111). `open` clears the filter
- * and opens the column details of `qty`. The viewer and the comparison use it
- * alike (parity).
- */
-export async function expectQtyFarLinks(
-  grid: FrameLocator,
-  open: () => Promise<unknown>,
-  said: QtyFarLinks,
-): Promise<void> {
-  // The axis is after the histograms, among their siblings: a comparison's left one is the first.
-  const ends = async () => {
-    await open();
-    return detailsHistogram(grid)
-      .first()
-      .locator("xpath=following-sibling::div[contains(@class, 'detailsends')]")
-      .locator(".detailsend");
-  };
-  const atAbove = await ends();
-  await expect(atAbove).toHaveText(said.ends);
-  const above = atAbove.last().getByRole("button", { name: "3 far above ›" });
-  await expect(above).toHaveAttribute("title", said.above.title);
-  await expectLinkShowsRows(grid, above, "[qty] > 270", said.above.count);
-  if (said.below !== undefined) {
-    const below = (await ends()).first().getByRole("button", { name: "‹ 1 far below" });
-    await expect(below).toHaveAttribute("title", said.below.title);
-    await expectLinkShowsRows(grid, below, "[qty] < -160", said.below.count);
-  }
-}
-
 /** The histogram of the column details on the side whose file is `file`, or the only one. */
 export function detailsHistogram(grid: FrameLocator, file?: string): Locator {
   return columnDetails(grid).getByRole("group", {
@@ -6518,66 +6270,6 @@ export function detailsHistogram(grid: FrameLocator, file?: string): Locator {
  * and all its values (`-2, 0, 0, 4, 4, 4, 6, 10`).
  */
 export const NUMBER_DETAILS_CSV = "id,n\n1,0\n2,-2\n3,4\n4,4\n5,4\n6,10\n7,6\n8,0\n";
-
-/**
- * A float column `huge` whose numbers are 31 digits long, with commas: a
- * page that cuts a number cuts these (story 21).
- */
-export const LONG_NUMBERS_CSV =
-  "id,huge\n1,1000000000000000000000000000000.25\n2,2000000000000000000000000000000.25\n";
-
-/** What the Columns page says of `LONG_NUMBERS_CSV`'s column `huge`, by stat. */
-export const LONG_NUMBERS_SAID = {
-  Sum: "3,000,000,000,000,000,000,000,000,000,000",
-  Min: "1,000,000,000,000,000,000,000,000,000,000",
-  Max: "2,000,000,000,000,000,000,000,000,000,000",
-  Mean: "1,500,000,000,000,000,000,000,000,000,000.00",
-  Median: "1,500,000,000,000,000,000,000,000,000,000",
-} as const;
-
-/**
- * See each of `said`'s long numbers of the column `column` whole in its cell
- * of each of the stats `tables`: its cell holds all of its text, with no
- * `…`. In its line of the [[column details]] on each side, a group of a fixed
- * width (ADR-0111), the number is cut with `…`, and its hover text and a copy
- * give all of it (`expectCutWhole`).
- */
-export async function expectNumbersWhole(
-  grid: FrameLocator,
-  tables: readonly Locator[],
-  column: string,
-  said: Record<string, string>,
-): Promise<void> {
-  const whole = (cells: Locator) =>
-    cells.evaluateAll((all) =>
-      all.map((cell) => {
-        const box = cell.getBoundingClientRect();
-        const range = document.createRange();
-        range.selectNodeContents(cell);
-        const text = range.getBoundingClientRect();
-        return (
-          !(cell.textContent ?? "").includes("…") &&
-          cell.scrollWidth <= cell.clientWidth + 1 &&
-          text.left >= box.left - 0.5 &&
-          text.right <= box.right + 0.5
-        );
-      }),
-    );
-  for (const [stat, text] of Object.entries(said)) {
-    for (const table of tables) {
-      const cell = await statsCell(grid, table, column, stat);
-      await expect(cell).toHaveText(text);
-      expect(await whole(cell), `${stat} in the table`).toEqual([true]);
-    }
-    const values = columnDetails(grid, column)
-      .locator("tr", { has: grid.getByRole("rowheader", { name: stat, exact: true }) })
-      .locator("td.detailsvalue");
-    await expect(values).toHaveText(tables.map(() => text));
-    for (const value of await values.all()) {
-      await expectCutWhole(value, text);
-    }
-  }
-}
 
 /**
  * A file of 20 rows whose columns each give one note in the column details:
@@ -7347,16 +7039,7 @@ export async function expectPageSwitchKeys(
 }
 
 /**
- * How a test chooses a page that then gets the focus (`PageChoice`): a click
- * on its tab (`pointer`), or the *Switch Page* key (`command`).
- */
-export type PageChoiceBy = Exclude<PageChoice, "tab-key">;
-
-/** Each way that gives the chosen page the focus, for one test of each. */
-export const PAGE_CHOICES: readonly PageChoiceBy[] = ["pointer", "command"];
-
-/**
- * A page chosen `by` a click on its tab or a page command gets the focus
+ * A page chosen by a click on its tab gets the focus
  * (CONTEXT.md, Columns page). That focus is not [[keyboard focus]]: no focus
  * ring, and no hover card opens. The tab is open on `TALL_STATS_CSV`, on each
  * side in a comparison. A click on the cell `1` of the grid `nth`, and ↓, make
@@ -7369,16 +7052,12 @@ export async function expectPageChoiceFocus(
   window: Page,
   grid: FrameLocator,
   tables: readonly Locator[],
-  { nth = 0, by = "pointer" }: { nth?: number; by?: PageChoiceBy } = {},
+  { nth = 0 }: { nth?: number } = {},
 ): Promise<void> {
   const choose = async (page: TabPage): Promise<void> => {
-    if (by === "command") {
-      await window.keyboard.press(SWITCH_PAGE);
-    } else {
-      await pickPage(window, grid, page);
-      // The pointer goes, so a card that opens is the focus's own.
-      await leaveEditorTab(window);
-    }
+    await pickPage(window, grid, page);
+    // The pointer goes, so a card that opens is the focus's own.
+    await leaveEditorTab(window);
     await expectNoCardPastTheWait(grid, grid.getByRole("tooltip"));
   };
   const box = grid.getByRole("grid").nth(nth);

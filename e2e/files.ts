@@ -202,15 +202,6 @@ export const ORDERS_XLSX = "libreoffice/orders.xlsx";
  */
 export const FRUIT_PARQUET = "vendored/parquet-testing/delta_length_byte_array.parquet";
 
-/**
- * The two files of the column details mockup: 400 orders each. Their `qty`
- * has 3 values far above its fence of 270 in each file, and the right file
- * has 1 more far below its fence of -160, so a comparison has one far link
- * above and the right file's own link below (ADR-0111).
- */
-export const CD_NOTES_LEFT = "cd-notes-a.csv";
-export const CD_NOTES_RIGHT = "cd-notes-b.csv";
-
 /** A file Captain Grid does not read: a licence, as text. */
 export const LICENSE_TXT = "vendored/parquet-testing/LICENSE.txt";
 

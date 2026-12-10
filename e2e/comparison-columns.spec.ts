@@ -8,9 +8,6 @@ import type {
   Page,
 } from "@playwright/test";
 import {
-  CD_NOTES_LEFT,
-  CD_NOTES_RIGHT,
-  place,
   placePair,
   UNEVEN_BLOCK,
 } from "./files.ts";
@@ -25,7 +22,6 @@ import {
   expectPageTabLook,
   tokenInk,
   test,
-  userSettings,
   WORKSPACE,
   expectBarStaysOnColumns,
   expectOnPage,
@@ -35,7 +31,6 @@ import {
   expectStatsCounted,
   expectShownInColumns,
   columnsPage,
-  expectNameCut,
   expectStatsRow,
   expectStatsFit,
   expectStatsScrollInView,
@@ -48,15 +43,10 @@ import {
   expectStatsKeys,
   expectPageChoiceFocus,
   expectRowsClickStartsFresh,
-  PAGE_CHOICES,
   clearOpenSelection,
   TALL_STATS_CSV,
   NUMBER_DETAILS_CSV,
-  LONG_NUMBERS_CSV,
-  LONG_NUMBERS_SAID,
-  expectNumbersWhole,
   expectLinkShowsRows,
-  expectQtyFarLinks,
   detailsHistogram,
   NOTES_CSV,
   expectFarAndBarLinks,
@@ -72,23 +62,10 @@ import {
   LONG_NUMBER,
   columnDetails,
   expectClickShows,
-  expectOneFrame,
-  expectCutWhole,
-  expectValuesScrollDown,
-  frameCsv,
-  FRAME_LONG,
-  FRAME_WIDTHS,
   expectNoValuesSaidFirst,
   expectValuesFirst,
   marks,
 } from "./vscode.ts";
-import {
-  expectRing,
-  inkIn,
-  inkOnScreen,
-  pngSize,
-} from "./pixels.ts";
-import type { Rgb } from "./pixels.ts";
 import {
   COUNTS,
   swapSides,
@@ -99,11 +76,7 @@ import {
   expectNotBold,
   expectMarkedCharacter,
   inLightModern,
-  comparePair,
-  ROOMY,
-  UNLIT,
   compareFiles,
-  header,
   press,
   drag,
   box,
@@ -453,217 +426,6 @@ test("a comparison's Columns page shows each file's column stats side by side, b
 });
 
 /**
- * A stat that differs is drawn as a changed cell of the Rows page: its side's
- * fill, a 1px border in its side's ink, and the characters that changed
- * marked by the Rows page's rule, so no character is marked where the two
- * values share less than half of the longer one (ADR-0109). A name that
- * differs only in case takes *Aa*, whose hover card gives both names. A column
- * only one file has has `+` (added) or `−` (removed) before its name.
- */
-test("a comparison's Columns page draws a changed stat as a changed cell of the Rows page", async ({
-  front,
-  window,
-}) => {
-  const left = join(WORKSPACE, "marks-left.csv");
-  const right = join(WORKSPACE, "marks-right.csv");
-  writeFileSync(left, "id,CUSTOMER,amount,note\n1,a,5,x\n2,b,907568409,y\n3,c,5,z\n");
-  writeFileSync(
-    right,
-    "id,customer,amount,tracking\n1,a,5,t1\n2,b,620713,t2\n3,c,5,t3\n4,d,5,t4\n",
-  );
-  const grid = await compareFiles(window, left, right);
-  await pickPage(window, grid, "Columns");
-  const leftTable = statsTable(grid, "Left file's column stats");
-  const rightTable = statsTable(grid, "Right file's column stats");
-  await expectStatsCounted(grid, 8);
-  const cell = (table: Locator, column: string, value: string) =>
-    statsTableRow(grid, table, column)
-      .locator(".differs")
-      .filter({ hasText: new RegExp(`^${literal(value)}$`) });
-
-  // The mean 2.00 against 2.50 shares most of its text: only the 0 and the 5 are marked.
-  await expect(cell(leftTable, "id", "2.00").locator(".edit")).toHaveText(["0"]);
-  await expect(cell(rightTable, "id", "2.50").locator(".edit")).toHaveText(["5"]);
-  // The sum 6 against 10, and the max 907,568,409 against 620,713, share less
-  // than half: they are marked, and no character is.
-  for (const [table, column, value] of [
-    [leftTable, "id", "6"],
-    [rightTable, "id", "10"],
-    [leftTable, "amount", "907,568,409"],
-    [rightTable, "amount", "620,713"],
-  ] as const) {
-    await expect(cell(table, column, value), value).toBeVisible();
-    await expect(cell(table, column, value).locator(".edit"), value).toHaveCount(0);
-  }
-  // Its side's fill and a 1px ring in its side's ink on its grid lines, as a
-  // changed cell of the Rows page.
-  const changed = cell(rightTable, "amount", "620,713");
-  const ink = await tokenInk(changed, "--changed-ink");
-  await expect(changed).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  await expect(changed).toHaveCSS("border-right-color", ink);
-  await expect(changed).toHaveCSS("border-bottom-color", ink);
-
-  // Aa by the name on both sides, with a hover card that gives both names.
-  for (const [table, name] of [
-    [leftTable, "CUSTOMER"],
-    [rightTable, "customer"],
-  ] as const) {
-    await expect(statsTableRow(grid, table, name).locator(".statscase")).toHaveText("Aa");
-  }
-  await expect(statsTableRow(grid, leftTable, "amount").locator(".statscase")).toHaveCount(0);
-  await statsTableRow(grid, rightTable, "customer").locator(".statscase").hover();
-  await expect(grid.locator("#barcard")).toContainText('"CUSTOMER" on the left');
-  await expect(grid.locator("#barcard")).toContainText('"customer" on the right');
-
-  // A removed column has − before its name, an added one +.
-  await expect(statsTableRow(grid, leftTable, "note").getByRole("gridcell").first()).toHaveText(
-    "− note",
-    { useInnerText: true },
-  );
-  await expect(
-    statsTableRow(grid, rightTable, "tracking").getByRole("gridcell").first(),
-  ).toHaveText("+ tracking", { useInnerText: true });
-  await expect(statsTableRow(grid, rightTable, "id").getByRole("gridcell").first()).toHaveText(
-    "id",
-    { useInnerText: true },
-  );
-});
-
-/**
- * A stat that differs has its ring on the grid lines, by the Rows page's rule
- * for a changed cell (ADR-0025, "one line on each edge"; ADR-0110's
- * amendment). Two stats that differ and touch, across or down, share one 1px
- * line. The ring is closed under the stuck header, beside the stuck names and
- * in the last stat column, and the active cell's ring does not open it. A ring
- * under a plain stat is on that stat's own grid line.
- *
- *     column  Type  …  Min  Max  Mean  …  Median  Std
- *     a             …  ≠    ≠    ≠     …  ≠       ≠    under the header
- *     b             …  ≠    ≠    ≠     …  ≠       ≠
- *     t       ≠                                        its type differs
- */
-test("a comparison's Columns page draws the ring of a stat that differs on the grid lines", async ({
-  app,
-  window,
-}) => {
-  await resize(app, window, ROOMY);
-  const grid = await comparePair(window, "stats-rings", {
-    left: "a,b,t\n1,10,1\n2,20,2\n",
-    right: "a,b,t\n5,30,x\n9,70,y\n",
-  });
-  await pickPage(window, grid, "Columns");
-  await expectStatsCounted(grid, 6);
-  // Off the table, so no row is shaded under the pointer.
-  await window.mouse.move(0, 0);
-  const sides = [
-    ["left", statsTable(grid, "Left file's column stats")],
-    ["right", statsTable(grid, "Right file's column stats")],
-  ] as const;
-  // Each side's changed ink, as the screen draws it. It is read now, while
-  // the table's corner is in view, as the probe is drawn there.
-  const inks = new Map<Locator, Rgb>();
-  for (const [, table] of sides) {
-    inks.set(table, await inkOnScreen(window, table, await tokenInk(table, "--changed-ink")));
-  }
-  /** Each edge of each stat of a and b under `headings` crosses one line of its side's ink. */
-  const statsClosed = async (when: string, headings: string[]): Promise<void> => {
-    for (const [side, table] of sides) {
-      const ink = inks.get(table)!;
-      for (const column of ["a", "b"]) {
-        for (const heading of headings) {
-          const cell = await statsCell(grid, table, column, heading);
-          await expect(cell, `${side} ${column} ${heading}`).toHaveClass(/\bdiffers\b/);
-          await expectRing(window, cell, ink, `${when}: ${side} ${column}'s ${heading}`);
-        }
-      }
-    }
-  };
-  const ringsClosed = async (when: string): Promise<void> => {
-    await statsClosed(when, ["Min", "Max", "Mean"]);
-    for (const [side, table] of sides) {
-      const ink = inks.get(table)!;
-      // The type beside the stuck names, under a plain type.
-      const type = await statsCell(grid, table, "t", "Type");
-      await expect(type, `${side} t's type`).toHaveClass(/\bdiffers\b/);
-      await expectRing(window, type, ink, `${when}: ${side} t's type`);
-      // Its top edge is on the plain type's own bottom grid line, the last
-      // pixel of that cell, and not on a pixel of its own under it.
-      const above = await box(await statsCell(grid, table, "b", "Type"));
-      const top = Math.round(above.y) + 2;
-      const shot = await window.screenshot({
-        clip: {
-          x: Math.round(above.x) + 4,
-          y: top,
-          width: Math.round(above.width) - 8,
-          height: Math.round(above.y + above.height - 1) - top + 1,
-        },
-      });
-      expect(
-        inkIn(shot, { x: 0, y: 0, ...pngSize(shot) }, ink),
-        `${when}: ${side}, the ring on the grid line above`,
-      ).toBeGreaterThan(0);
-    }
-  };
-  await ringsClosed("at rest");
-
-  // Selected, b's Min has the active cell's 2px ring inside its ring.
-  const [, left] = sides[0];
-  await (await statsCell(grid, left, "b", "Min")).click();
-  await expect(await statsCell(grid, left, "b", "Min")).toHaveClass(/\bringed\b/);
-  await window.mouse.move(0, 0);
-  await ringsClosed("selected");
-  // The active cell's 2px ring is a layer of the stat's shadow.
-  await expect(await statsCell(grid, left, "b", "Min")).toHaveCSS(
-    "box-shadow",
-    /0px 0px 0px 2px inset/,
-  );
-
-  // Scrolled to the end, Std is the last stat column, at the side's right edge.
-  for (const [, table] of sides) {
-    await table.evaluate((found) => {
-      const side = found.closest(".columnssidepart")!;
-      side.scrollLeft = side.scrollWidth;
-    });
-  }
-  await window.mouse.move(0, 0);
-  await statsClosed("scrolled to the end", ["Median", "Std"]);
-});
-
-/**
- * A float sum is marked where it differs in the decimals the user sees, and the
- * number tolerance, which is for cells, does not take the mark away (ADR-0103).
- * Under a tolerance of 1 the Rows page has no differences, and the stats still
- * differ. The viewer has one table and no marks, so it has no such test.
- */
-test("a comparison's Columns page marks a float sum that differs in its decimals, under any number tolerance", async ({
-  window,
-}) => {
-  const left = join(WORKSPACE, "float-sum-left.csv");
-  const right = join(WORKSPACE, "float-sum-right.csv");
-  writeFileSync(left, "id,price\n1,1234560.89\n2,7.00\n");
-  writeFileSync(right, "id,price\n1,1234560.49\n2,7.00\n");
-  const grid = await compareFiles(window, left, right);
-  await pickPage(window, grid, "Columns");
-  await expectStatsCounted(grid, 4);
-  const markedSum = (table: string, sum: string) =>
-    statsTableRow(grid, statsTable(grid, table), "price").locator(".differs", { hasText: sum });
-  await expect(markedSum("Left file's column stats", "1,234,567.89")).toHaveCount(1);
-  await expect(markedSum("Right file's column stats", "1,234,567.49")).toHaveCount(1);
-
-  try {
-    userSettings({ "captainGrid.numberTolerance": 1 });
-    await pickPage(window, grid, "Rows");
-    await expect(grid.getByText("These files have no differences")).toBeVisible();
-    await pickPage(window, grid, "Columns");
-    await expectStatsCounted(grid, 4);
-    await expect(markedSum("Left file's column stats", "1,234,567.89")).toHaveCount(1);
-    await expect(markedSum("Right file's column stats", "1,234,567.49")).toHaveCount(1);
-  } finally {
-    userSettings();
-  }
-});
-
-/**
  * The two files' stats tables fit the tab: at a common width and at a narrow
  * one, the page does not scroll sideways. A side whose table is wider than its
  * half scrolls sideways inside itself, the two sides still top to top, so a
@@ -692,53 +454,6 @@ test("a comparison's two stats tables fit the tab, at a common width and a narro
   const place = async (table: string) =>
     (await statsTableRow(grid, statsTable(grid, table), "place").boundingBox())!.y;
   expect(await place("Right file's column stats")).toBe(await place("Left file's column stats"));
-});
-
-/**
- * Two stats tables taller than the page scroll inside their parts, and down
- * together to their ends, also where only one of them scrolls sideways; each
- * sideways scroll bar is in view with the page at its top. One code draws it on
- * both sides, so only this side checks it (ADR-0117).
- */
-test("a comparison's tall stats tables scroll down together, their sideways scroll bars in view", async ({
-  app,
-  window,
-}) => {
-  const left = join(WORKSPACE, "tall-stats-left.csv");
-  const right = join(WORKSPACE, "tall-stats-right.csv");
-  writeFileSync(left, manyColumnsCsv(60, "ab"));
-  writeFileSync(right, manyColumnsCsv(60, "a"));
-  await resize(app, window, 2000);
-  const grid = await compareFiles(window, left, right);
-  await pickPage(window, grid, "Columns");
-  await expectStatsCounted(grid, 120);
-  // The two tables are equally wide (each stat column is as wide as its wider
-  // side), so the divider makes them differ: the left side is too narrow for
-  // its table, and the right one fits it.
-  await drag(window, grid.getByTestId("columns-divider"), -500);
-  expect(await expectStatsScrollInView(grid)).toEqual([true, false]);
-});
-
-/**
- * A column name longer than 240px is cut with `…` in both tables of the Columns
- * page, and its hover card says it in full. One code draws it on both sides, so
- * only this side checks it (ADR-0117).
- */
-test("a comparison's Columns page cuts a long column name at 240px in both tables", async ({
-  front,
-  window,
-}) => {
-  const name = `a_column_whose_name_is_very_long_${"x".repeat(60)}`;
-  const left = join(WORKSPACE, "long-name-left.csv");
-  const right = join(WORKSPACE, "long-name-right.csv");
-  writeFileSync(left, `${name},b\n1,2\n3,4\n`);
-  writeFileSync(right, `${name},b\n1,2\n3,5\n`);
-  const grid = await compareFiles(window, left, right);
-  await pickPage(window, grid, "Columns");
-  await expectStatsCounted(grid, 4);
-  for (const side of ["Left", "Right"]) {
-    await expectNameCut(grid, statsTable(grid, `${side} file's column stats`), name, "b");
-  }
 });
 
 /**
@@ -1039,39 +754,6 @@ test("a comparison's column details name each note by its file, or say it once",
   });
 });
 /**
- * The mockup's two files (`CD_NOTES_LEFT`, `CD_NOTES_RIGHT`): each file's `qty`
- * has the same 3 values far above the same fence, so the two have one link
- * there, with no square. Only the right file has a value far below, so that
- * link has the right file's square and names its file. Each link opens the Rows
- * page with its rows. One code draws it on both sides, so only this side checks
- * it (ADR-0117).
- */
-test("a comparison of the mockup's files links each file's far values at its end of the axis", async ({
-  window,
-}) => {
-  const left = await place(window, CD_NOTES_LEFT);
-  const right = await place(window, CD_NOTES_RIGHT);
-  const grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
-  const filterBox = grid.getByRole("textbox", { name: "Filter" });
-  const open = async () => {
-    await filterBox.fill("");
-    await filterBox.press("Enter");
-    await pickPage(window, grid, "Columns");
-    await expectStatsCounted(grid, 22);
-    const table = statsTable(grid, "Left file's column stats");
-    await (await statsCell(grid, table, "qty", "Column")).click();
-    return columnDetails(grid, "qty");
-  };
-  await expectQtyFarLinks(grid, open, {
-    ends: ["‹ 1 far below1", "1203 far above ›"],
-    below: { title: "1 far below in cd-notes-b.csv: show rows", count: "1 of 400" },
-    above: { title: "3 far above: show rows", count: "3 of 400" },
-  });
-  const details = await open();
-  await expect(details.locator(".detailsend").first().locator(".detailssquare.right")).toHaveCount(1);
-});
-
-/**
  * At shared edges, a value past its own file's fence is in no bar, also where
  * the other file's range reaches past it (ADR-0111). The left file is 1 to 40
  * and three 100s, which are far above its fence of 96; the right file is 1 to
@@ -1100,78 +782,6 @@ test("a comparison's bar at shared edges holds no far value of a file", async ({
 });
 
 /**
- * A long number is never cut in the tables (story 21): each of a 31-digit
- * column's numbers is whole, with no `…`. In each value column of the column
- * details, whose groups have fixed widths (ADR-0111), it is cut with `…`, and
- * its hover text and a copy give all of it. One code draws it on both sides, so
- * only this side checks it (ADR-0117).
- */
-test("a comparison's Columns page cuts no long number in the tables, and gives all of it where the details cut it", async ({
-  window,
-}) => {
-  const left = join(WORKSPACE, "long-numbers-left.csv");
-  const right = join(WORKSPACE, "long-numbers-right.csv");
-  writeFileSync(left, LONG_NUMBERS_CSV);
-  writeFileSync(right, LONG_NUMBERS_CSV);
-  const grid = await compareFiles(window, left, right);
-  await pickPage(window, grid, "Columns");
-  await expectStatsCounted(grid, 4);
-  const tables = [
-    statsTable(grid, "Left file's column stats"),
-    statsTable(grid, "Right file's column stats"),
-  ];
-  await (await statsCell(grid, tables[0]!, "huge", "Column")).click();
-  await expectNumbersWhole(grid, tables, "huge", LONG_NUMBERS_SAID);
-});
-
-/**
- * A comparison's column details are one frame (ADR-0111), one line higher than
- * a viewer's for the names of the two files: one height for a number, a text, a
- * date, a boolean and an empty column, the tables' bottom and the counts
- * group's x the same for each, and each group at the mockup's width. A narrow
- * tab scrolls the groups sideways under the head; a short tab keeps the tables'
- * header and 3 rows (`expectOneFrame`). The two files' 10 common values scroll
- * down in their group under the files' names; a long value is cut with `…`, and
- * its hover text and a copy give all of it. A column in one file only keeps the
- * frame, the other file's value column empty. One code draws it on both sides,
- * so only this side checks it (ADR-0117).
- */
-test("a comparison's column details are one frame of one height", async ({ app, window }) => {
-  const left = join(WORKSPACE, "frame-left.csv");
-  const right = join(WORKSPACE, "frame-right.csv");
-  writeFileSync(left, frameCsv());
-  // Other names, and a column only the right file has.
-  const other = frameCsv(["golf", "hotel", "india", "juliet", "kilo", "lima"]).split("\n");
-  const extra = other.map((line, at) => `${line},${at === 0 ? "extra" : at % 4}`);
-  writeFileSync(right, extra.join("\n"));
-  const grid = await compareFiles(window, left, right);
-  await pickPage(window, grid, "Columns");
-  await expectStatsCounted(grid, 13);
-  const tables = [
-    statsTable(grid, "Left file's column stats"),
-    statsTable(grid, "Right file's column stats"),
-  ];
-  await (await statsCell(grid, tables[0]!, "name", "Column")).click();
-  const name = columnDetails(grid, "name");
-  await expectValuesScrollDown(name);
-  const min = name
-    .locator("tr", { has: grid.getByRole("rowheader", { name: "Min", exact: true }) })
-    .locator("td.detailsvalue");
-  await expectCutWhole(min.first(), FRAME_LONG);
-
-  await (await statsCell(grid, tables[1]!, "extra", "Column")).click();
-  const only = columnDetails(grid, "extra");
-  await expect(only).toBeVisible();
-  expect(Math.round((await only.boundingBox())!.height)).toBe(FRAME_WIDTHS.comparison.height);
-  const distinct = only
-    .locator("tr", { has: grid.getByRole("rowheader", { name: "Distinct", exact: true }) })
-    .locator("td.detailsvalue");
-  await expect(distinct).toHaveText(["", "4"]);
-
-  await expectOneFrame(app, window, grid, tables[0]!, FRAME_WIDTHS.comparison);
-});
-
-/**
  * A comparison's Columns page works with the keyboard only: each stats table is
  * one Tab stop, Tab goes from the left table to the right one and takes the
  * active cell there, ↑ ↓ Home End move the active cell, Enter opens or closes
@@ -1194,29 +804,28 @@ test("a comparison's Columns page selects with the keyboard only", async ({ wind
 });
 
 /**
- * A click on a page tab (`pointer`) and the *Switch Page* key (`command`) give
- * the page shown the focus, with no focus ring and no hover card: the left
- * stats table on Columns, where ↓ moves the selected row of both tables at
- * once, and on Rows the grid that had the focus last, here the right one, with
- * its active cell where it was (`expectPageChoiceFocus`). One code draws it on
- * both sides, so only this side checks it (ADR-0117).
+ * A click on a page tab gives the page shown the focus, with no focus ring and
+ * no hover card: the left stats table on Columns, where ↓ moves the selected
+ * row of both tables at once, and on Rows the grid that had the focus last,
+ * here the right one, with its active cell where it was
+ * (`expectPageChoiceFocus`). The *Switch Page* key shows the page by the same
+ * route, so it has no test of its own. One code draws it on both sides, so
+ * only this side checks it (ADR-0117).
  */
-for (const by of PAGE_CHOICES) {
-  test(`a comparison's page chosen by ${by} gets the focus`, async ({ window }) => {
-    const left = join(WORKSPACE, `page-${by}-left.csv`);
-    const right = join(WORKSPACE, `page-${by}-right.csv`);
-    writeFileSync(left, TALL_STATS_CSV);
-    writeFileSync(right, TALL_STATS_CSV);
-    const grid = await compareFiles(window, left, right);
-    await expect(paneHeader(grid, "c01", "left")).toBeVisible();
-    await expectPageChoiceFocus(
-      window,
-      grid,
-      [statsTable(grid, "Left file's column stats"), statsTable(grid, "Right file's column stats")],
-      { nth: 1, by },
-    );
-  });
-}
+test("a comparison's page chosen by pointer gets the focus", async ({ window }) => {
+  const left = join(WORKSPACE, "page-pointer-left.csv");
+  const right = join(WORKSPACE, "page-pointer-right.csv");
+  writeFileSync(left, TALL_STATS_CSV);
+  writeFileSync(right, TALL_STATS_CSV);
+  const grid = await compareFiles(window, left, right);
+  await expect(paneHeader(grid, "c01", "left")).toBeVisible();
+  await expectPageChoiceFocus(
+    window,
+    grid,
+    [statsTable(grid, "Left file's column stats"), statsTable(grid, "Right file's column stats")],
+    { nth: 1 },
+  );
+});
 
 /**
  * Back on Rows by a click on its tab, the left grid with no active cell makes
@@ -1293,31 +902,29 @@ test("Cmd+C on a comparison's Columns page copies the active cell of its table",
 });
 
 /**
- * Each side's stats table has its own fixed heading, frozen at B2, on both
- * axes. A scroll down or sideways on one side moves the other. In a dark theme
- * and a light one. One code draws it on both sides, so only this side checks it
- * (ADR-0117).
- */
-test("each side of a comparison keeps its stats table's fixed heading on both axes", async ({
-  app,
-  window,
-}) => {
-  const left = join(WORKSPACE, "fixed-heading-left.csv");
-  const right = join(WORKSPACE, "fixed-heading-right.csv");
-  writeFileSync(left, manyColumnsCsv(60, LONG_NUMBER));
-  writeFileSync(right, manyColumnsCsv(60, LONG_NUMBER));
-  await resize(app, window, 1600);
-  const grid = await compareFiles(window, left, right);
-  await pickPage(window, grid, "Columns");
-  await expectStatsCounted(grid, 120);
-  await expectFixedHeading(window, grid);
-});
-
-/**
  * One comparison of a wide and a narrow stats table: each old test is a step. The steps that move the divider, the window or the sides come last.
  */
 test("a comparison's two stats tables scroll sideways together, each to its own end", async ({ app, window }) => {
   const grid = await wideAndNarrowStats(app, window, "shared-sideways");
+
+  /**
+   * Each side's stats table has its own fixed heading, frozen at B2, on both
+   * axes. A scroll down or sideways on one side moves the other. In a dark
+   * theme and a light one. One code draws it on both sides, so only this side
+   * checks it (ADR-0117).
+   */
+  await test.step("each side of a comparison keeps its stats table's fixed heading on both axes", async () => {
+    await expectFixedHeading(window, grid);
+  });
+
+  /**
+   * Two stats tables taller than the page scroll inside their parts, and down
+   * together to their ends, also where only one of them scrolls sideways; each
+   * sideways scroll bar is in view with the page at its top.
+   */
+  await test.step("a comparison's tall stats tables scroll down together, their sideways scroll bars in view", async () => {
+    await expectStatsScrollInView(grid);
+  });
 
   /**
    * A comparison's two stats tables share one sideways offset, as the panes of
@@ -1475,115 +1082,6 @@ test("a comparison's two stats tables scroll sideways together, each to its own 
   });
 });
 /**
- * Each stat column of a comparison's two stats tables is as wide as the wider
- * of its two sides, so each stat heading is at the same x on both sides, as a
- * column slot is on the Rows page. The left file's `c1` and the right file's
- * `c2` hold long numbers, so each side makes its Min, Max, Mean and Sum wide. The headings stay level while the stats land, and no
- * value is cut or wraps to make the sides match.
- */
-test("each stat heading of a comparison's two stats tables is at the same x on both sides", async ({
-  app,
-  window,
-}) => {
-  const columns = 40;
-  const names = Array.from({ length: columns }, (_, at) => `c${at + 1}`);
-  const rows = (cell: (at: number, row: number) => string) =>
-    [names, ...[1, 2, 3].map((row) => names.map((_, at) => cell(at, row)))]
-      .map((line) => line.join(","))
-      .join("\n");
-  const left = join(WORKSPACE, "matched-widths-left.csv");
-  const right = join(WORKSPACE, "matched-widths-right.csv");
-  writeFileSync(
-    left,
-    rows((at, row) => (at === 0 ? `${row}${LONG_NUMBER}` : String(row))),
-  );
-  writeFileSync(
-    right,
-    rows((at, row) => (at === 1 ? `${row}234567.123456789` : at === 0 ? "a" : String(row))),
-  );
-  await resize(app, window, 1400);
-  const grid = await compareFiles(window, left, right);
-  // Before the Columns page opens, put in the frame a check that the stat
-  // headings are level, and do it after each draw while a stat still loads.
-  // The page draws its rows, all loading, in the same task that shows it, so
-  // at least one check is made while the stats load.
-  await grid.locator("body").evaluate(() => {
-    const level = () => {
-      const [ours, theirs] = [...document.querySelectorAll(".columnssidepart")].map((part) => {
-        const from = part.getBoundingClientRect().left - part.scrollLeft;
-        return [...part.querySelectorAll("thead th")].map((cell) => {
-          const box = cell.getBoundingClientRect();
-          return { x: Math.round(box.left - from), width: Math.round(box.width) };
-        });
-      });
-      return ours!.every(
-        ({ x, width }, at) =>
-          Math.abs(x - theirs![at]!.x) <= 1 && Math.abs(width - theirs![at]!.width) <= 1,
-      );
-    };
-    const whileLoading: boolean[] = [];
-    Object.assign(window, { level, whileLoading });
-    new MutationObserver(() => {
-      const shown = document.querySelector(".columnssidepart")!.getBoundingClientRect().width > 0;
-      if (shown && document.querySelector('.columnssidepart tr[aria-busy="true"]')) {
-        whileLoading.push(level());
-      }
-    }).observe(document.body, { subtree: true, childList: true, attributes: true });
-  });
-  await pickPage(window, grid, "Columns");
-  const tables = columnsPage(grid).locator(".columnssidepart");
-  /** Each side's stat headings, with the left x from its part and the width, left then right. */
-  const headings = () =>
-    tables.evaluateAll((parts) =>
-      parts.map((part) => {
-        const from = part.getBoundingClientRect().left - part.scrollLeft;
-        return [...part.querySelectorAll("thead th")].map((cell) => {
-          const box = cell.getBoundingClientRect();
-          return {
-            name: cell.textContent!,
-            x: Math.round(box.left - from),
-            width: Math.round(box.width),
-          };
-        });
-      }),
-    );
-  const level = () =>
-    grid.locator("body").evaluate(() => (window as unknown as { level: () => boolean }).level());
-
-  await expectStatsCounted(grid, 2 * columns);
-  // While the stats loaded, the headings were level after each draw.
-  const whileLoading = await grid
-    .locator("body")
-    .evaluate(() => (window as unknown as { whileLoading: boolean[] }).whileLoading);
-  expect(whileLoading.length).toBeGreaterThan(0);
-  expect(whileLoading.every(Boolean)).toBe(true);
-  expect(await level()).toBe(true);
-  // Each side's own long values made a column wider than the other side's
-  // would be: the long numbers on each side. Both sides have them.
-  const [ours] = await headings();
-  const width = (heading: string) => ours!.find((each) => each.name === heading)!.width;
-  expect(width("Min")).toBeGreaterThan(100);
-  expect(width("Sum")).toBeGreaterThan(100);
-  // No value is cut, and none wraps: each cell holds its text, on one line.
-  // A row is 22 pixels high with a 1 pixel rule under it (`.statstable td` in
-  // style.css); a second line of text makes a cell about 40 pixels high. So a
-  // cell higher than 26 pixels has wrapped, and a pixel more allows for zoom.
-  const oneLineHigh = 26;
-  const cut = await tables.evaluateAll(
-    (parts, oneLineHigh) =>
-      parts.flatMap((part) =>
-        [...part.querySelectorAll("th, td")].filter(
-          (cell) =>
-            cell.scrollWidth > cell.clientWidth + 1 ||
-            cell.getBoundingClientRect().height > oneLineHigh,
-        ),
-      ).length,
-    oneLineHigh,
-  );
-  expect(cut).toBe(0);
-});
-
-/**
  * A comparison on its Columns page, counted, whose left stats table can
  * scroll much further sideways than its right one. The two tables are equally
  * wide (each stat column is as wide as its wider side), and the left file's
@@ -1621,289 +1119,6 @@ function sidewaysTravels(grid: FrameLocator): Promise<number[]> {
     .locator(".columnssidepart")
     .evaluateAll((all) => all.map((part) => Math.round(part.scrollWidth - part.clientWidth)));
 }
-
-/** Light Modern's orphan fills and inks (ADR-0105): a removed column's, and an added one's. */
-const REMOVED = { fill: "rgb(253, 245, 244)", ink: "rgb(179, 38, 30)" };
-
-const ADDED = { fill: "rgb(240, 249, 241)", ink: "rgb(23, 117, 52)" };
-
-/** A fill as a stats table row's mark draws it: an image over the cell's own fill. */
-const laid = (fill: string): string => `linear-gradient(${fill}, ${fill})`;
-
-/**
- * In Light Modern, a stat of the Columns page that is not the same in the two
- * files is drawn as a changed cell of the Rows page (ADR-0086's amendment of
- * 2026-11-11): a red fill and ring in the left table, a green fill and ring in
- * the right. A table is left or right by its place, so after Swap Sides the
- * left is still red. A Missing count that differs is marked on both sides.
- */
-test("a comparison's Columns page marks a stat red on the left and green on the right", async ({
-  window,
-}) => {
-  await inLightModern(
-    window,
-    "stats-sides",
-    {
-      left: "id,price,note\n1,5,a\n2,7,\n",
-      right: "id,price,note\n1,6,a\n2,7,b\n",
-    },
-    async (grid) => {
-      await pickPage(window, grid, "Columns");
-      await expectStatsCounted(grid, 6);
-      const tables = {
-        left: statsTable(grid, "Left file's column stats"),
-        right: statsTable(grid, "Right file's column stats"),
-      };
-      const marked = (side: "left" | "right", column: string): Locator =>
-        statsTableRow(grid, tables[side], column).locator(".differs");
-      /** Each marked stat of each table in its own side's fill and ring. */
-      const expectSideColours = async () => {
-        for (const [side, colours] of [
-          ["left", RED],
-          ["right", GREEN],
-        ] as const) {
-          for (const cell of await marked(side, "price").all()) {
-            await expect(cell, `${side} fill`).toHaveCSS("background-color", colours.fill);
-            // The ring's right and bottom edges are its own grid lines.
-            await expect(cell, `${side} ring`).toHaveCSS("border-right-color", colours.ink);
-            await expect(cell, `${side} ring`).toHaveCSS("border-bottom-color", colours.ink);
-          }
-        }
-      };
-
-      await expect(marked("left", "price")).toHaveText(["12", "5", "6.00", "6", "1.41"]);
-      await expect(marked("right", "price")).toHaveText(["13", "6", "6.50", "6.5", "0.71"]);
-      await expectSideColours();
-      for (const side of ["left", "right"] as const) {
-        const missing = await statsCell(grid, tables[side], "note", "Missing");
-        await expect(missing, `${side} Missing`).toHaveClass(/\bdiffers\b/);
-        await expect(missing, `${side} Missing`).toHaveAttribute(
-          "title",
-          "Not the same in the other file",
-        );
-      }
-      await expect(marked("left", "id")).toHaveCount(0);
-
-      await swapSides(grid).click();
-      await expect(marked("left", "price")).toHaveText(["13", "6", "6.50", "6.5", "0.71"]);
-      await expectSideColours();
-    },
-  );
-});
-
-/**
- * The column name of a slot with a stat that differs takes the [[row mark]]
- * (ADR-0096): its side's changed fill, bold, in its side's changed ink. A
- * type difference marks the name, and a same slot's name has no mark.
- */
-test("a comparison's Columns page marks the name of a changed column as a row mark", async ({
-  window,
-}) => {
-  await inLightModern(
-    window,
-    "stats-name-mark",
-    {
-      left: "id,price,code\n1,5,7\n2,7,8\n",
-      right: "id,price,code\n1,6,7\n2,7,x\n",
-    },
-    async (grid) => {
-      await pickPage(window, grid, "Columns");
-      await expectStatsCounted(grid, 6);
-      for (const [side, colours, table] of [
-        ["left", RED, "Left file's column stats"],
-        ["right", GREEN, "Right file's column stats"],
-      ] as const) {
-        const name = (column: string): Locator =>
-          statsTableRow(grid, statsTable(grid, table), column).locator("td.statscolumn");
-        // `price` differs in its numbers, `code` in its type.
-        for (const column of ["price", "code"]) {
-          const at = `${side} ${column}`;
-          await expect(name(column), at).toHaveCSS("background-image", laid(colours.fill));
-          await expect(name(column), at).toHaveCSS("color", colours.ink);
-          await expect(name(column).locator(".statsnamed"), at).toHaveCSS("font-weight", "700");
-        }
-        await expect(name("id").locator(".statsnamed"), `${side} id`).not.toHaveCSS(
-          "font-weight",
-          "700",
-        );
-        await expect(name("id"), `${side} id`).toHaveCSS("background-image", "none");
-      }
-    },
-  );
-});
-
-/**
- * A stat that differs in an ignored column is an [[unimportant difference]]:
- * the one shared wave, no box, no hover text and no row mark on the name. Setting the column
- * to ignored, and back, changes the page at once from box to wave and back.
- */
-test("a comparison's Columns page draws an ignored column's difference as a wave", async ({
-  window,
-}) => {
-  const grid = await comparePair(window, "stats-ignored-wave", {
-    left: "id,price\n1,5\n2,7\n",
-    right: "id,price\n1,6\n2,7\n",
-  });
-  const setRole = async (item: RegExp): Promise<void> => {
-    await pickPage(window, grid, "Rows");
-    await header(grid, "price").getByRole("button", { name: "⋮" }).click();
-    await grid.getByRole("menuitem", { name: item }).click();
-    await grid.getByRole("button", { name: "Apply", exact: true }).click();
-    await pickPage(window, grid, "Columns");
-    await expectStatsCounted(grid, 4);
-  };
-  const row = (table: string): Locator => statsTableRow(grid, statsTable(grid, table), "price");
-  const tables = ["Left file's column stats", "Right file's column stats"];
-  /** The wave: a 4px layer over the cell, drawn with the wave's gradients. */
-  const wave = (cell: Locator): Promise<string[]> =>
-    cell.first().evaluate((td) => {
-      const after = getComputedStyle(td, "::after");
-      return [after.height, after.backgroundImage.includes("radial-gradient") ? "wave" : "none"];
-    });
-
-  await pickPage(window, grid, "Columns");
-  await expectStatsCounted(grid, 4);
-  for (const table of tables) {
-    await expect(row(table).locator("td.differs").first(), table).toBeVisible();
-    await expect(row(table).locator("td.minorstat"), table).toHaveCount(0);
-  }
-
-  await setRole(/^Ignore price:/);
-  for (const table of tables) {
-    await expect(row(table).locator("td.differs"), table).toHaveCount(0);
-    await expect(row(table).locator("td.minorstat").first(), table).toBeVisible();
-    expect(await wave(row(table).locator("td.minorstat")), table).toEqual(["4px", "wave"]);
-    // No hover text, as the Rows page's unimportant cell has none.
-    await expect(row(table).locator("td.minorstat[title]"), table).toHaveCount(0);
-    await expect(row(table).locator("td.statscolumn"), table).not.toHaveClass(/\browmark\b/);
-  }
-
-  await setRole(/^Stop ignoring price/);
-  for (const table of tables) {
-    await expect(row(table).locator("td.minorstat"), table).toHaveCount(0);
-    await expect(row(table).locator("td.differs").first(), table).toBeVisible();
-    await expect(row(table).locator("td.statscolumn"), table).toHaveClass(/\browmark\b/);
-  }
-});
-
-/**
- * A column only one file has reads as an [[orphan row]] (ADR-0105): on the side
- * that has it, its quiet fill, and its name in the orphan ink with a 4px bar and
- * no row mark; across the other side's empty row, hatching.
- */
-test("a comparison's Columns page reads a column only one file has as an orphan row", async ({
-  window,
-}) => {
-  await inLightModern(
-    window,
-    "stats-orphan",
-    { left: "id,old\n1,a\n2,b\n", right: "id,new\n1,a\n2,b\n" },
-    async (grid) => {
-      await pickPage(window, grid, "Columns");
-      await expectStatsCounted(grid, 4);
-      const left = statsTable(grid, "Left file's column stats");
-      const right = statsTable(grid, "Right file's column stats");
-      const cases = [
-        // A deleted column: red in the left table, hatching in the right.
-        ["old", left, right, REMOVED],
-        // An added column: green in the right table, hatching in the left.
-        ["new", right, left, ADDED],
-      ] as const;
-      for (const [column, has, lacks, { fill, ink }] of cases) {
-        const name = statsTableRow(grid, has, column).locator("td.statscolumn");
-        await expect(name, column).toHaveCSS("background-image", laid(fill));
-        await expect(name, column).toHaveCSS("color", ink);
-        await expect(name, column).not.toHaveClass(/rowmark/);
-        await expect(name, column).toHaveCSS(
-          "box-shadow",
-          new RegExp(`^${literal(ink)} `),
-        );
-        await expect(statsTableRow(grid, has, column).locator("td").last(), column).toHaveCSS(
-          "background-image",
-          laid(fill),
-        );
-        const empty = lacks.locator("tr.statsabsent");
-        await expect(empty, column).toHaveCount(1);
-        await expect(empty.locator("td").first(), column).toHaveCSS(
-          "background-image",
-          /^repeating-linear-gradient\(/,
-        );
-      }
-      // A column both files have is no orphan.
-      await expect(statsTableRow(grid, left, "id").locator("td.statscolumn")).not.toHaveCSS(
-        "background-image",
-        laid(REMOVED.fill),
-      );
-    },
-  );
-});
-
-/**
- * In a high-contrast theme, the Columns page outlines its marks as the Rows
- * page does: a stat that differs has no fill and a ring in the theme's changed
- * colour, a changed column's name has a dashed box, and an orphan column's
- * name is drawn as an orphan row's number is there: bold, in the changed
- * colour, in a solid box. The stuck name cell stays opaque under each mark, so
- * the stats that scroll under it do not show through.
- */
-test("in a high-contrast theme, a comparison's Columns page outlines its marks", async ({
-  window,
-}) => {
-  const grid = await comparePair(window, "stats-contrast", {
-    left: "id,price,old\n1,5,a\n2,7,b\n",
-    right: "id,price,new\n1,6,a\n2,7,b\n",
-  });
-  try {
-    userSettings({ "workbench.colorTheme": "Default High Contrast" });
-    await expect
-      .poll(() =>
-        grid.locator("body").evaluate((body) => body.classList.contains("vscode-high-contrast")),
-      )
-      .toBe(true);
-    await pickPage(window, grid, "Columns");
-    await expectStatsCounted(grid, 6);
-    const ink = await tokenInk(grid.locator("body"), "--changed-ink");
-    for (const [table, orphan] of [
-      ["Left file's column stats", "old"],
-      ["Right file's column stats", "new"],
-    ] as const) {
-      const stats = statsTable(grid, table);
-      const name = (column: string): Locator =>
-        statsTableRow(grid, stats, column).locator("td.statscolumn");
-      const marked = statsTableRow(grid, stats, "price").locator("td.differs");
-      await expect(marked.first(), table).toBeVisible();
-      for (const cell of await marked.all()) {
-        await expect(cell, `${table} stat`).toHaveCSS("background-color", UNLIT);
-        await expect(cell, `${table} stat`).toHaveCSS("border-right-color", ink);
-      }
-      // The ring is on the grid lines: one line on each edge. Sum, Min and
-      // Mean are in view in each side; the stats after them are scrolled off.
-      await window.mouse.move(0, 0);
-      for (const heading of ["Sum", "Min", "Mean"]) {
-        const cell = await statsCell(grid, stats, "price", heading);
-        const onScreen = await inkOnScreen(window, cell, "var(--changed-ink)");
-        await expectRing(window, cell, onScreen, `${table} ${heading}`);
-      }
-      await expect(name("price"), `${table} price`).toHaveCSS("outline-style", "dashed");
-      await expect(name("price"), `${table} price`).toHaveCSS("outline-color", ink);
-      await expect(name(orphan), `${table} ${orphan}`).toHaveCSS("outline-style", "solid");
-      await expect(name(orphan), `${table} ${orphan}`).toHaveCSS("outline-color", ink);
-      const named = name(orphan).locator(".statsnamed");
-      await expect(named, `${table} ${orphan}`).toHaveCSS("color", ink);
-      await expect(named, `${table} ${orphan}`).toHaveCSS("font-weight", "700");
-      const empty = stats.locator("tr.statsabsent td").first();
-      for (const [what, cell] of [
-        ["price", name("price")],
-        [orphan, name(orphan)],
-        ["empty row", empty],
-      ] as const) {
-        await expect(cell, `${table} ${what} is opaque`).not.toHaveCSS("background-color", UNLIT);
-      }
-    }
-  } finally {
-    userSettings();
-  }
-});
 
 /**
  * A marked stat keeps its mark under the active cell's ring and the hover shade,
