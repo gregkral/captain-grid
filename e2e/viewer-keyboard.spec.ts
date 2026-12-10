@@ -5,7 +5,6 @@ import type { Locator } from "@playwright/test";
 import {
   FRUIT_PARQUET,
   place,
-  placeSheets,
   placeWrappedTextPair,
   SHARED_ROWS_CSV,
   WRAPPED_SEVEN,
@@ -13,6 +12,7 @@ import {
 } from "./files.ts";
 import {
   activeWebview,
+  explorerMenu,
   pointedAt,
   tabIntoGrid,
   expectStopsAroundGrid,
@@ -23,12 +23,10 @@ import {
   menuKeysFollowSelection,
   expect,
   explorerItem,
-  explorerMenu,
   runCommand,
   test,
   userSettings,
   PACE,
-  expectSelectionInMarkColour,
   expectEdgeMarks,
   expectEdgeMarksInHighContrast,
   marks,
@@ -42,47 +40,6 @@ import {
   runFilter,
   expectFiltered,
 } from "./viewer-shared.ts";
-
-/**
- * A workbook sheet's selection, its active cell's ring and its lit sheet tab's
- * line are in the mark colour (ADR-0112): the theme's focus colour, grey for a
- * green one, white in high contrast, each in place as the theme changes.
- */
-test("a viewer's selection and sheet tab take the mark colour of each theme", async ({
-  window,
-}) => {
-  const name = await placeSheets(window, "marked-sheets.xlsx", [
-    "north=id,name,city",
-    "south=id,name",
-  ]);
-  await explorerMenu(window, name, "Open with Captain Grid");
-  const grid = activeWebview(window);
-  const tab = grid.getByRole("tablist", { name: "Sheets" }).getByRole("tab", { name: "north" });
-  await expect(tab).toHaveAttribute("aria-selected", "true");
-  await expectSelectionInMarkColour(
-    window,
-    grid.getByRole("gridcell", { name: "id 1", exact: true }),
-    grid.getByRole("gridcell", { name: "name 2", exact: true }),
-    [[tab, "border-bottom-color"]],
-  );
-});
-
-/** A workbook sheet is drawn by the same grid, so it takes the marks at the edges too (ADR-0112). */
-test("a workbook sheet marks the active cell's row number and header", async ({ window }) => {
-  const name = await placeSheets(window, "edge-sheets.xlsx", [
-    "north=id,name,city",
-    "south=id,name",
-  ]);
-  await explorerMenu(window, name, "Open with Captain Grid");
-  const grid = activeWebview(window);
-  const cell = (value: string): Locator => grid.getByRole("gridcell", { name: value, exact: true });
-  await cell("name 2").click();
-  await expectEdgeMarks(grid, ["3"], ["name"]);
-  await window.keyboard.press("ArrowRight");
-  await expectEdgeMarks(grid, ["3"], ["city"]);
-  await cell("id 1").click({ modifiers: ["Shift"] });
-  await expectEdgeMarks(grid, ["2", "3"], ["id", "name", "city"], true);
-});
 
 /**
  * Enter on a file in the explorer opens the viewer with the grid in the

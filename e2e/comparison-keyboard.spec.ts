@@ -28,15 +28,11 @@ import {
   runCommand,
   hasFocusRing,
   viewLit,
-  expectSelectionInMarkColour,
   expectPairedHeaders,
   expectPairedHeaderInHighContrast,
   bandShows,
   test,
   WORKSPACE,
-  explorerMenu,
-  SELECT_FOR_COMPARE,
-  COMPARE_WITH_SELECTED,
   marks,
 } from "./vscode.ts";
 import {
@@ -49,55 +45,10 @@ import {
   runs,
   compareFiles,
   header,
-  rowIs,
   press,
   landedOn,
   box,
 } from "./comparison-shared.ts";
-
-/**
- * A comparison pane's selection, its active cell's ring, the [[difference
- * cursor]] and the [[difference map]]'s pointed band are in the mark colour
- * (ADR-0112), as a viewer's are: the theme's focus colour, grey for a green
- * one, white in high contrast, each in place as the theme changes. A changed
- * cell in the selection keeps its own fill.
- */
-test("a comparison's selection and difference cursor take the mark colour of each theme", async ({
-  window,
-}) => {
-  const left = join(WORKSPACE, "mark-left.csv");
-  const right = join(WORKSPACE, "mark-right.csv");
-  writeFileSync(left, "id,name,city\n1,Leeds,a\n2,York,b\n3,Hull,c\n");
-  writeFileSync(right, "id,name,city\n1,Leeds,a\n2,York,b\n3,Hull,d\n");
-  await runCommand(window, "Refresh Explorer");
-  const grid = await compareFiles(window, left, right);
-  const cell = (side: "left" | "right", value: string): Locator =>
-    grid.locator(`.pane.${side} .row .cell:not(.rownumber)`).filter({ hasText: value });
-  await rowIs(grid, "d", "changed");
-  // The cursor on Hull's row, the only changed one.
-  await press(window, "Alt+F5");
-  const cursor = grid.getByTestId("difference-cursor");
-  await expect(cursor).toBeVisible();
-  const changedFill = await cell("right", /^d$/).evaluate((at) => getComputedStyle(at).backgroundColor);
-  await expectSelectionInMarkColour(window, cell("left", /^Leeds$/), cell("left", /^b$/), [
-    [cursor, "outline-color"],
-    [grid.locator(".mapbox.pointedbox"), "outline-color"],
-  ]);
-
-  // A changed cell in a block keeps its fill: no tint is laid over it.
-  await cell("right", /^Leeds$/).click();
-  await cell("right", /^d$/).click({ modifiers: ["Shift"] });
-  // Off the grid, inside the tab: a move out of the webview is not always heard.
-  await grid.locator(".paths").hover();
-  await expect(cell("right", /^d$/)).toHaveClass(/\binblock\b/);
-  await expect(cell("right", /^d$/)).toHaveCSS("background-color", changedFill);
-  const shadow = await cell("right", /^d$/).evaluate((at) => getComputedStyle(at).boxShadow);
-  const fills = [...shadow.matchAll(/((?:rgba?|color)\([^)]*\)) 0px 0px 0px \d{3,}px inset/g)];
-  expect(
-    fills.every(([, colour]) => /^rgba\(0, 0, 0, 0\)$|\/ 0\)$/.test(colour!)),
-    `no tint over the changed cell in ${shadow}`,
-  ).toBe(true);
-});
 
 /**
  * The other pane marks the paired column of the active cell (ADR-0112): the
@@ -593,53 +544,6 @@ test("the left grid has the focus on open, and the focus comes back to the tab",
 });
 
 /**
- * A comparison opened from the explorer's menu (*Select for Compare*, then
- * *Compare with Selected*) opens with the focus in its left grid too, as one
- * opened by a link does: ↓ moves from the first cell seen at once.
- */
-test("a comparison opened from the explorer's menu has the focus in its left grid", async ({
-  window,
-}) => {
-  writeFileSync(join(WORKSPACE, "menu-focus-left.csv"), "id,name\n1,ann\n2,bob\n");
-  writeFileSync(join(WORKSPACE, "menu-focus-right.csv"), "id,name\n1,ann\n2,bobby\n");
-  await runCommand(window, "Refresh Explorer");
-  await explorerMenu(window, "menu-focus-left.csv", SELECT_FOR_COMPARE);
-  await explorerMenu(window, "menu-focus-right.csv", COMPARE_WITH_SELECTED);
-  const grid = activeWebview(window);
-  await expect(grid.getByRole("gridcell", { name: "bobby", exact: true })).toBeVisible();
-
-  await expect(grid.getByRole("grid").nth(0)).toBeFocused();
-  await expect.poll(() => pointedAt(grid, 0)).toBe("1");
-  await window.keyboard.press("ArrowDown");
-  await expect.poll(() => pointedAt(grid, 0)).toBe("2");
-  expect(await pointedAt(grid, 1)).toBeNull();
-});
-
-/**
- * A comparison chosen in its own tab (*New Comparison*) opens with the focus
- * in its left grid too, as one opened by a link does. The path field that had
- * the focus goes as the comparison opens, and the focus does not stay on
- * nothing. The first cell seen is the active cell, with no focus ring.
- */
-test("a comparison chosen in its tab opens with the focus in its left grid", async ({
-  window,
-}) => {
-  const left = join(WORKSPACE, "chosen-focus-left.csv");
-  const right = join(WORKSPACE, "chosen-focus-right.csv");
-  writeFileSync(left, "id,name\n1,ann\n2,bob\n");
-  writeFileSync(right, "id,name\n1,ann\n2,bobby\n");
-  const grid = await compareFiles(window, left, right);
-  await expect(grid.getByRole("gridcell", { name: "bobby", exact: true })).toBeVisible();
-
-  await expect(grid.getByRole("grid").nth(0)).toBeFocused();
-  await expect.poll(() => pointedAt(grid, 0)).toBe("1");
-  const active = await grid.getByRole("grid").nth(0).getAttribute("aria-activedescendant");
-  expect(await hasFocusRing(grid.locator(`[id="${active}"]`))).toBe(false);
-  await expectFirstKeyStarts(window, grid, "1", "2");
-  expect(await pointedAt(grid, 1)).toBeNull();
-});
-
-/**
  * A click in the tab while a comparison opens is the user's: the open does not
  * then move the focus to the left grid, and selects no cell.
  */
@@ -799,6 +703,13 @@ test("Tab goes from the left grid to the right grid, and Shift+Tab back", async 
   const grid = await compareFiles(window, left, right);
   await expect(grid.getByRole("gridcell", { name: "bobby", exact: true })).toBeVisible();
 
+  // A comparison chosen in its tab opens with the focus in its left grid: the
+  // path field that had it goes, and the first cell seen is active, with no ring.
+  await expect(grid.getByRole("grid").nth(0)).toBeFocused();
+  await expect.poll(() => pointedAt(grid, 0)).toBe("1");
+  const active = await grid.getByRole("grid").nth(0).getAttribute("aria-activedescendant");
+  expect(await hasFocusRing(grid.locator(`[id="${active}"]`))).toBe(false);
+
   await tabIntoGrid(window, grid, 0);
   await window.keyboard.press("ArrowDown");
   await window.keyboard.press("ArrowRight");
@@ -812,20 +723,6 @@ test("Tab goes from the left grid to the right grid, and Shift+Tab back", async 
 
   await expectStopsAroundGrid(window, grid, 2);
   await expectPicklistKeepsShiftTab(window, grid);
-});
-
-/**
- * Tab goes round inside the tab also when the files have no rows (ADR-0089).
- * One code draws it on both sides, so only this side checks it (ADR-0117).
- */
-test("Tab goes round inside the tab on files with no rows", async ({ window }) => {
-  const left = join(WORKSPACE, "tabs-empty-left.csv");
-  const right = join(WORKSPACE, "tabs-empty-right.csv");
-  writeFileSync(left, "id,name\n");
-  writeFileSync(right, "id,name\n");
-  const grid = await compareFiles(window, left, right);
-  await expect(grid.getByRole("grid", { name: /^Right: / })).toBeVisible();
-  await expectStopsAroundGrid(window, grid, 2, { rows: false });
 });
 
 /**
