@@ -891,7 +891,8 @@ test("a press on a column pointer keeps its card and its lit row until it moves"
   await expectPointerCard(grid, pointer, ["c30", "Click to go to c30"]);
 
   await window.mouse.down();
-  // Long enough for a card that was told the mouse left to close.
+  // Long enough for a card that was told the mouse left to close. A fixed
+  // wait, as nothing a user sees tells that a close did not come.
   await window.waitForTimeout(500);
   await expect(grid.locator("#barcard")).toBeVisible();
   expect(await washed(cells.first())).toContain("inset");
@@ -923,7 +924,8 @@ test("a press on a column pointer that moves up or down is not a click", async (
   await window.mouse.down();
   await window.mouse.move(x, y + 5, { steps: 3 });
   await window.mouse.up();
-  // Long enough for a click to have moved the panes.
+  // Long enough for a click to have moved the panes. A fixed wait, as nothing
+  // a user sees tells that a move did not come.
   await window.waitForTimeout(500);
   await expect(changed).not.toBeInViewport();
   expect((await box(gridDivider(grid))).x).toBe(split.x);

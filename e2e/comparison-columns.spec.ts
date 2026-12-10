@@ -27,7 +27,6 @@ import {
   tokenInk,
   test,
   userSettings,
-  PACE,
   WORKSPACE,
   expectBarStaysOnColumns,
   expectOnPage,
@@ -186,11 +185,14 @@ test("nothing in the comparison's bar moves on the Columns page, where Go to col
   const cursor = grid.getByTestId("difference-cursor");
   await expect(cursor).toBeHidden();
   await pickPage(window, grid, "Columns");
+  const details = columnDetails(grid);
+  const shown = await details.getAttribute("aria-label");
   await press(window, "Alt+F5");
+  // The press has gone through once the Columns page has moved to the next
+  // column: had it moved the Rows page's cursor too, that move is done too.
+  await expect(details).not.toHaveAttribute("aria-label", shown!);
   await pickPage(window, grid, "Rows");
   await expectOnPage(grid, "Rows", rows);
-  // A move is async: a press that went through would show the cursor by now.
-  await window.waitForTimeout(1_000 * PACE);
   await expect(cursor).toBeHidden();
   await press(window, "Alt+F5");
   await expect(cursor).toBeVisible();

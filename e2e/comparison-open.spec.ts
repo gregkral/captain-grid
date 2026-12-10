@@ -489,7 +489,10 @@ async function openChanges(window: Page): Promise<void> {
     .getByRole("treeitem", { name: /orders\.xlsx/ })
     .first();
   await expect(change).toBeVisible({ timeout: 30_000 * PACE });
-  await change.click();
+  // On the file's icon, at the row's left. The row's middle, in the narrow
+  // side bar, is under the row's Open File action, which shows on the hover:
+  // a click there opened a viewer of the file and not its changes.
+  await change.locator(".monaco-icon-label").click({ position: { x: 8, y: 8 } });
 }
 
 /**

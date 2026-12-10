@@ -1042,8 +1042,10 @@ export async function runCommand(
       }
       await expect(palette).toBeVisible({ timeout: 2_000 * PACE });
     }).toPass({ timeout: 15_000 * PACE });
-    // Into the box the palette focuses, after the `>` it opens with.
-    await window.keyboard.type(title);
+    // Into the box the palette focuses, after the `>` it opens with. All at
+    // once, as a paste does: the palette filters on the box's text and not
+    // on its keys, and a key at a time cost 0.66 s for each command.
+    await window.keyboard.insertText(title);
     await palette.getByRole("option", { name: named }).click({ timeout: 5_000 * PACE });
   }).toPass({ timeout: 30_000 * PACE });
   if (!asks) {
@@ -7817,7 +7819,8 @@ export async function expectSaveAsIcon(grid: FrameLocator): Promise<void> {
 
 /**
  * Wait longer than the hover wait (`HOVER_WAIT`, 1000 ms), so a card that
- * would open has opened.
+ * would open has opened. A fixed wait, as nothing a user sees tells that a
+ * card did not open: only the time past the hover wait does.
  */
 function waitPastTheHoverWait(grid: FrameLocator): Promise<void> {
   return grid
@@ -7968,7 +7971,9 @@ export async function expectSavedNoticeGoes(window: Page, said: string): Promise
   await expect(notice.getByRole("button", { name: "Open", exact: true })).toBeVisible();
   await expect(reveal).toBeVisible();
   await notice.hover();
-  // Not scaled by PACE: VS Code's own clock runs this time, at the same speed on any machine.
+  // A fixed wait, as nothing a user sees tells that VS Code's time has gone by
+  // and the notice stayed. Not scaled by PACE: VS Code's own clock runs this
+  // time, at the same speed on any machine.
   await window.waitForTimeout(NOTICE_TIME + 2_000);
   await expect(notice).toBeVisible();
   await expect(reveal).toBeVisible();
@@ -8092,6 +8097,8 @@ export async function expectSaveAsCommand(
   await grid.locator(".middle").click({ position: { x: 40, y: 40 } });
   await window.keyboard.press("ControlOrMeta+S");
   await expect(panel).toBeVisible();
+  // A fixed wait, as nothing a user sees tells that a save dialog did not
+  // come and that no file was written: only time for them to come does.
   await window.waitForTimeout(1_000 * PACE);
   await expect(window.locator(".quick-input-widget")).toBeHidden();
   expect(readdirSync(folder).sort()).toEqual(before);
