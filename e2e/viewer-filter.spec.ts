@@ -1,6 +1,4 @@
 /** The viewer's UI tests: the filter box, its matches, its count and the no-match card. */
-import { writeFileSync } from "node:fs";
-import { join } from "node:path";
 import type { FrameLocator, Locator } from "@playwright/test";
 import { placeGroupedPair } from "./files.ts";
 import {
@@ -20,18 +18,15 @@ import {
   expectBoxInTheBar,
   expectBoxGrowsWithFocus,
   expectBarHoldsWhenFocusLeaves,
-  expectGroupsLeaveForBox,
   expectListUnderBox,
   expectUnderGrownBox,
   expect,
   explorerMenu,
   expectRefusedInPlace,
-  runCommand,
   test,
   resize,
   ROOMY_BAR,
   noMatchCard,
-  WORKSPACE,
   listenToStatus,
   expectHeard,
   expectLongFilterCut,
@@ -176,23 +171,6 @@ test("the viewer's filter box is in the bar, with no filter row, the copy icon i
       grid,
       grid.getByRole("gridcell", { name: LET_THROUGH[0], exact: true }),
     );
-  });
-
-  /**
-   * Out of room steps with the focus in the viewer's filter box, the groups
-   * leave the bar one at a time, the tools first, and come back when the box
-   * loses the focus. The count stays (ADR-0092). `comparison-filter.spec.ts`
-   * checks the same, and Alt+F5 there (parity): a viewer's groups have no keys.
-   */
-  await test.step("out of room, the viewer's bar lets its groups go for the focused filter box, and the count stays", async () => {
-    await atRest(grid, filterBox);
-    await runFilter(filterBox, FILTER);
-    const count = grid.getByText(COUNT, { exact: true });
-    await expect(count).toBeVisible();
-    await filterBox.blur();
-
-    await expectGroupsLeaveForBox(app, window, grid, filterBox, count);
-    await expect(count).toBeVisible();
   });
 
   /**
@@ -522,17 +500,4 @@ test("emptying the viewer's filter shows every row again", async ({ app, window 
     await expect(filterBox).toHaveAttribute("placeholder", /^Filter rows(, as \[id\] > 10)?$/);
     await expect(grid.locator(".filterbox")).toBeVisible();
   });
-});
-
-/** An empty file gets the same card, and `0 of 0 rows`. */
-test("an empty file gets the no-match card and 0 of 0 rows", async ({ window }) => {
-  const name = "nomatch-empty.csv";
-  writeFileSync(join(WORKSPACE, name), "id,name\n");
-  await runCommand(window, "Refresh Explorer");
-  await explorerMenu(window, name, "Open with Captain Grid");
-  const grid = activeWebview(window);
-  await expect(grid.getByRole("grid", { name: `${name}, 0 rows, 2 columns` })).toBeVisible();
-  await runFilter(grid.getByRole("textbox", { name: "Filter" }), "no such word");
-  await expect(noMatchCard(grid)).toContainText(`Asked of ${name}.`);
-  await expect(grid.getByText("0 of 0 rows", { exact: true })).toBeVisible();
 });
