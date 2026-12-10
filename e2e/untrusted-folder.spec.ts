@@ -92,10 +92,16 @@ async function expectChangedRow(grid: FrameLocator): Promise<void> {
 /** VS Code's own trust page, drawn as a modal editor, so it has no tab to look for. */
 const trustPage = (window: Page) => window.getByText("You are in Restricted Mode", { exact: true });
 
-/** Trust Folder… on the tab in front, to VS Code's own trust page. */
+/**
+ * Trust Folder… on the tab in front, to VS Code's own trust page. A click on a
+ * tab that is drawn again as the click lands does nothing (seen in a comparison
+ * at a git ref), so the click is made again while the page does not come.
+ */
 async function openTrustPage(window: Page, grid: FrameLocator): Promise<void> {
-  await grid.getByRole("button", { name: TRUST_FOLDER, exact: true }).click();
-  await expect(trustPage(window)).toBeVisible();
+  await expect(async () => {
+    await grid.getByRole("button", { name: TRUST_FOLDER, exact: true }).click();
+    await expect(trustPage(window)).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 30_000 * PACE });
 }
 
 /** Close VS Code's trust page by its button: an Escape stays in a tab's page, which keeps the focus. */
