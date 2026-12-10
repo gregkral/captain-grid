@@ -26,7 +26,7 @@ test("a run ends with its wall time against the budget and its tests, the slowes
 
   assert.deepEqual(printed(t, reporter, 312_400), [
     "",
-    "Wall time of the run: 5 min 12 s of 6 min",
+    "Wall time of the run: 5 min 12 s of 7 min",
     "Slowest tests:",
     "    83.0 s  setup.ts › the first use",
     "    12.0 s  notebook.spec.ts › a frame › opens",
@@ -67,11 +67,11 @@ test("a run over the budget prints its wall time against the budget", (t) => {
   const reporter = new TimingReporter();
   took(reporter, fake("viewer-columns.spec.ts", "sorts a column"), 4_000);
 
-  assert.equal(printed(t, reporter, 1_317_000)[1], "Wall time of the run: 21 min 57 s of 6 min");
+  assert.equal(printed(t, reporter, 1_317_000)[1], "Wall time of the run: 21 min 57 s of 7 min");
 });
 
 test("a run under a minute gives its seconds against the budget", (t) => {
-  assert.equal(printed(t, new TimingReporter(), 2_400)[1], "Wall time of the run: 2 s of 6 min");
+  assert.equal(printed(t, new TimingReporter(), 2_400)[1], "Wall time of the run: 2 s of 7 min");
 });
 
 // Playwright fails a run when a reporter throws, so this one must not.

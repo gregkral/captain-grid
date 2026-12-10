@@ -6,7 +6,7 @@ const SLOWEST = 10;
  * line shows it, and no run fails on it, as a slow machine must not fail a
  * correct change.
  */
-const BUDGET_MS = 6 * 60_000;
+const BUDGET_MS = 7 * 60_000;
 
 /**
  * Ends a run of the UI suite with its wall time against the budget and its
