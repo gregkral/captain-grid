@@ -104,21 +104,6 @@ test("two workbooks compare, show their differences, and the cursor walks them",
 });
 
 /**
- * More sheets than a narrowed pane's foot has room for, the names of different
- * lengths so the end of the last whole tab moves as the strip scrolls.
- */
-const REGIONS = [
-  "north region",
-  "south region",
-  "east region",
-  "west",
-  "the middle of the region",
-  "up",
-  "the lower part of the region",
-  "inner region",
-];
-
-/**
  * Two workbooks, each pane with its own sheet tabs in its foot and none in the
  * bar. A press reads that side's sheet at once, with no apply, and the other
  * side keeps the sheet it was on. Another sheet is another table (ADR-0032): a

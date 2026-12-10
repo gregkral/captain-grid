@@ -15,6 +15,7 @@ import {
   WORKSPACE,
   PACE,
 } from "./vscode.ts";
+import { FRAME_COLUMNS } from "./files.ts";
 
 /**
  * A [[debug snapshot]]: a script that builds a polars DataFrame is debugged to a
@@ -33,18 +34,6 @@ const PYTHON = venvPython(DEBUGGEE);
 const SCRIPT = "snapshot.py";
 
 /**
- * The DataFrame the script builds, a column of each of text, int and float,
- * and every value one no other cell holds, so each is found by its text alone.
- * Each column's values are written into the script as JSON, which Python reads
- * as the same lists.
- */
-const COLUMNS: [string, string, (string | number)[]][] = [
-  ["city", "text", ["Lisbon", "Oslo", "Quito"]],
-  ["visits", "int", [12, 7, 31]],
-  ["rating", "float", [4.5, 3.25, 4.75]],
-];
-
-/**
  * Inside a function, so `df` is a local and the Variables pane shows it
  * without expanding anything but the frame's locals; `breakpoint()` is
  * debugpy's, and stops there.
@@ -54,7 +43,7 @@ const PROGRAM = `import polars as pl
 
 def main():
     df = pl.DataFrame({
-${COLUMNS.map(([column, , values]) => `        ${JSON.stringify(column)}: ${JSON.stringify(values)},`).join("\n")}
+${FRAME_COLUMNS.map(([column, , values]) => `        ${JSON.stringify(column)}: ${JSON.stringify(values)},`).join("\n")}
     })
     breakpoint()
     return df
@@ -140,8 +129,8 @@ test("a DataFrame at a breakpoint opens in the viewer, and its refresh ends with
     window.getByRole("tab", { name: new RegExp(`^df · ${literal(SCRIPT)}:${PAUSED_LINE}\\b`) }),
   ).toBeVisible({ timeout: 60_000 * PACE });
   const grid = activeWebview(window);
-  await expect(grid.getByTestId("column-header")).toHaveCount(COLUMNS.length);
-  for (const [column, type, values] of COLUMNS) {
+  await expect(grid.getByTestId("column-header")).toHaveCount(FRAME_COLUMNS.length);
+  for (const [column, type, values] of FRAME_COLUMNS) {
     const header = grid
       .getByTestId("column-header")
       .filter({ has: grid.getByText(column, { exact: true }) });

@@ -35,6 +35,8 @@ import {
   test,
   WORKSPACE,
   explorerMenu,
+  SELECT_FOR_COMPARE,
+  COMPARE_WITH_SELECTED,
 } from "./vscode.ts";
 import {
   COUNTS,
@@ -426,8 +428,8 @@ test("a comparison opened from the explorer's menu has the focus in its left gri
   writeFileSync(join(WORKSPACE, "menu-focus-left.csv"), "id,name\n1,ann\n2,bob\n");
   writeFileSync(join(WORKSPACE, "menu-focus-right.csv"), "id,name\n1,ann\n2,bobby\n");
   await runCommand(window, "Refresh Explorer");
-  await explorerMenu(window, "menu-focus-left.csv", "Captain Grid: Select for Compare");
-  await explorerMenu(window, "menu-focus-right.csv", "Captain Grid: Compare with Selected");
+  await explorerMenu(window, "menu-focus-left.csv", SELECT_FOR_COMPARE);
+  await explorerMenu(window, "menu-focus-right.csv", COMPARE_WITH_SELECTED);
   const grid = activeWebview(window);
   await expect(grid.getByRole("gridcell", { name: "bobby", exact: true })).toBeVisible();
 

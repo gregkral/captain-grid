@@ -31,7 +31,10 @@ import {
   expectStatsRow,
   NONE_MISSING,
   noMatchCard,
+  SELECT_FOR_COMPARE,
+  COMPARE_WITH_SELECTED,
 } from "./vscode.ts";
+import { FRAME_COLUMNS } from "./files.ts";
 import { frameHeight } from "../src/renderer/height.ts";
 import { COMPARE_OUTPUT } from "../src/view/messages.ts";
 
@@ -73,21 +76,11 @@ const MIXED = "mixed.ipynb";
 /** The file `MIXED` writes `df` to, beside the notebook, and compares with. */
 const RAW = "raw.parquet";
 
-const SELECT = "Captain Grid: Select for Compare";
-const COMPARE_WITH = "Captain Grid: Compare with Selected";
-
-/** The DataFrame the cell builds, as the debug spec's: every value one no other cell holds. */
-const COLUMNS: [string, string, (string | number)[]][] = [
-  ["city", "text", ["Lisbon", "Oslo", "Quito"]],
-  ["visits", "int", [12, 7, 31]],
-  ["rating", "float", [4.5, 3.25, 4.75]],
-];
-
 /** An int and a string beside it, which the variables views offer no snapshot of. */
 const CELL = `import polars as pl
 
 df = pl.DataFrame({
-${COLUMNS.map(([column, , values]) => `    ${JSON.stringify(column)}: ${JSON.stringify(values)},`).join("\n")}
+${FRAME_COLUMNS.map(([column, , values]) => `    ${JSON.stringify(column)}: ${JSON.stringify(values)},`).join("\n")}
 })
 rows = df.height
 label = "cities"
@@ -416,8 +409,8 @@ async function expectDf(window: Page, notebook = NOTEBOOK, count = 1): Promise<v
     window.getByRole("tab", { name: new RegExp(`^df · ${literal(notebook)} \\[${count}\\]`) }),
   ).toBeVisible({ timeout: 60_000 * PACE });
   const grid = activeWebview(window);
-  await expect(grid.getByTestId("column-header")).toHaveCount(COLUMNS.length);
-  for (const [column, type, values] of COLUMNS) {
+  await expect(grid.getByTestId("column-header")).toHaveCount(FRAME_COLUMNS.length);
+  for (const [column, type, values] of FRAME_COLUMNS) {
     const header = grid
       .getByTestId("column-header")
       .filter({ has: grid.getByText(column, { exact: true }) });
@@ -541,9 +534,13 @@ test("two snapshots of a notebook's DataFrame, either side of a cell, compare", 
 
     // Nothing is selected yet, so there is nothing to compare with.
     const menu = await notebookVariableMenu(window, "df");
-    await expect(menu.getByRole("menuitem", { name: SELECT, exact: true })).toBeVisible();
-    await expect(menu.getByRole("menuitem", { name: COMPARE_WITH, exact: true })).toHaveCount(0);
-    await choose(window, menu, SELECT);
+    await expect(
+      menu.getByRole("menuitem", { name: SELECT_FOR_COMPARE, exact: true }),
+    ).toBeVisible();
+    await expect(
+      menu.getByRole("menuitem", { name: COMPARE_WITH_SELECTED, exact: true }),
+    ).toHaveCount(0);
+    await choose(window, menu, SELECT_FOR_COMPARE);
 
     await runCell(window, 1);
     // The second cell's button too: Captain Grid's own check of `df`'s type there
@@ -555,7 +552,7 @@ test("two snapshots of a notebook's DataFrame, either side of a cell, compare", 
       timeout: 30_000 * PACE,
     });
     await expectCellsDone(window);
-    await choose(window, await notebookVariableMenu(window, "df"), COMPARE_WITH);
+    await choose(window, await notebookVariableMenu(window, "df"), COMPARE_WITH_SELECTED);
 
     const title = (count: number) => `df · ${COMPARED} [${count}]`;
     await expect(
@@ -919,10 +916,10 @@ test("a notebook's DataFrame is drawn in its cell's output by the viewer", async
   });
   await expect(drawn).toHaveCount(1, { timeout: 30_000 * PACE });
   const grid = outputViewer(window);
-  await expect(grid.getByTestId("column-header")).toHaveCount(COLUMNS.length, {
+  await expect(grid.getByTestId("column-header")).toHaveCount(FRAME_COLUMNS.length, {
     timeout: 60_000 * PACE,
   });
-  for (const [, , values] of COLUMNS) {
+  for (const [, , values] of FRAME_COLUMNS) {
     for (const value of values) {
       await expect(grid.getByText(String(value), { exact: true })).toBeVisible();
     }
@@ -930,7 +927,7 @@ test("a notebook's DataFrame is drawn in its cell's output by the viewer", async
   // The output opens as tall as its rows need (`frameHeight`), so no row is
   // cut: what the page around the grid takes, what the notebook takes around
   // the page, and the grid's own height with all of its rows.
-  const rows = COLUMNS[0]![2].length;
+  const rows = FRAME_COLUMNS[0]![2].length;
   const inPage = await grid.locator("body").evaluate(() => {
     const scroll = document.querySelector<HTMLElement>('[data-testid="grid-scroll"]')!;
     return window.innerHeight - scroll.clientHeight + scroll.scrollHeight;
@@ -980,7 +977,7 @@ test("a notebook's DataFrame is drawn in its cell's output by the viewer", async
   // table, with one row of stats for each column, over the rows the filter
   // lets through: Oslo's row only, so each stat is of one value.
   await pageTab(grid, "Columns").click();
-  await expectStatsCounted(grid, COLUMNS.length);
+  await expectStatsCounted(grid, FRAME_COLUMNS.length);
   await expectOnlyStats(grid);
   const table = statsTable(grid);
   // One distinct value, and no std dev.
@@ -1010,7 +1007,7 @@ test("a notebook's DataFrame is drawn in its cell's output by the viewer", async
     "3.25",
     "–",
   ]);
-  await expect(table.getByRole("row")).toHaveCount(1 + COLUMNS.length);
+  await expect(table.getByRole("row")).toHaveCount(1 + FRAME_COLUMNS.length);
   await pageTab(grid, "Rows").click();
   // Ctrl+Alt+P switches the page each way: the output's page reads it, as it
   // reads Ctrl+F. Ctrl+1 is VS Code's (the first editor group), and does not

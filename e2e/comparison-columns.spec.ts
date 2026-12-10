@@ -1661,11 +1661,6 @@ test("a comparison's type click and Show in Columns open the Columns page at tha
   await expect(tables[0]!).toBeFocused();
 });
 
-/** The filter box's width on screen, in pixels. */
-async function widthOf(filterBox: Locator): Promise<number> {
-  return (await box(filterBox)).width;
-}
-
 /** Light Modern's orphan fills and inks (ADR-0105): a removed column's, and an added one's. */
 const REMOVED = { fill: "rgb(253, 245, 244)", ink: "rgb(179, 38, 30)" };
 

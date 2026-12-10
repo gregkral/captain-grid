@@ -17,6 +17,8 @@ import {
   openExplorerMenu,
   tabIconOf,
   test,
+  SELECT_FOR_COMPARE,
+  COMPARE_WITH_SELECTED,
 } from "./vscode.ts";
 
 /**
@@ -27,8 +29,6 @@ import {
  * in `comparison-*.spec.ts`.
  */
 
-const SELECT = "Captain Grid: Select for Compare";
-const COMPARE_WITH = "Captain Grid: Compare with Selected";
 const COMPARE_SELECTED = "Captain Grid: Compare Selected";
 
 /**
@@ -45,13 +45,15 @@ test("select for compare, then compare with selected, puts the first file on the
 
   // Nothing is selected yet, so there is nothing to compare with.
   const menu = await openExplorerMenu(window, second);
-  await expect(menu.getByRole("menuitem", { name: SELECT, exact: true })).toBeVisible();
-  await expect(menu.getByRole("menuitem", { name: COMPARE_WITH, exact: true })).toHaveCount(0);
+  await expect(menu.getByRole("menuitem", { name: SELECT_FOR_COMPARE, exact: true })).toBeVisible();
+  await expect(
+    menu.getByRole("menuitem", { name: COMPARE_WITH_SELECTED, exact: true }),
+  ).toHaveCount(0);
   await window.keyboard.press("Escape");
   await expect(menu).toBeHidden();
 
-  await explorerMenu(window, first, SELECT);
-  await explorerMenu(window, second, COMPARE_WITH);
+  await explorerMenu(window, first, SELECT_FOR_COMPARE);
+  await explorerMenu(window, second, COMPARE_WITH_SELECTED);
   await comparing(window, first, second);
 });
 

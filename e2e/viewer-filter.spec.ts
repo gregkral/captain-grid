@@ -1,13 +1,8 @@
 /** The viewer's UI tests: the filter box, its matches, its count and the no-match card. */
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Locator } from "@playwright/test";
 import {
-  FRUIT_PARQUET,
-  place,
-  placeTallWidePair,
   placeGroupedPair,
-  longCsv,
 } from "./files.ts";
 import {
   activeWebview,
@@ -36,7 +31,6 @@ import {
   test,
   resize,
   ROOMY_BAR,
-  expectCountDrawn,
   noMatchCard,
   WORKSPACE,
   listenToStatus,
@@ -44,7 +38,6 @@ import {
   expectLongFilterCut,
   pickPage,
   expectCurrentMatch,
-  expectStepBelowWrappedBox,
 } from "./vscode.ts";
 import {
   FILTER,
@@ -136,11 +129,6 @@ test("emptying the viewer's filter shows every row again", async ({ window }) =>
   await expectRows(grid, [...LET_THROUGH, ...HELD_BACK], []);
   await expect(grid.getByText(COUNT, { exact: true })).toHaveCount(0);
 });
-
-/** The filter box's width on screen, in pixels. */
-async function widthOf(box: Locator): Promise<number> {
-  return (await box.boundingBox())!.width;
-}
 
 /**
  * The filter box is in the bar, after the page switch, with the count after
@@ -298,7 +286,6 @@ test("Tab into the viewer's filter box puts the caret at the end, and Ctrl+F sel
   const { grid, filterBox } = await openOrders(window);
 
   await expectTabToTheEnd(
-    grid,
     filterBox,
     "zoë or renée or françois or [price] > 3 or [customer] contains acme or [price] < 100 or glenn or ada or ben or carla or dmitri or [customer] contains metals or [price] > 40 or [price] < 7 or [customer] contains tools or zelda",
     grid.getByText("Zoë", { exact: true }),

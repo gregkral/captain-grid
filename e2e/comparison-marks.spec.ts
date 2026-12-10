@@ -32,7 +32,6 @@ import {
   NARROW_PANES,
   ROOMY,
   UNLIT,
-  background,
   compare,
   runs,
   compareFiles,

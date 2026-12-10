@@ -11,6 +11,19 @@ import { ROOT, runCommand, WORKSPACE } from "./vscode.ts";
  */
 const SPECIMENS = join(ROOT, "engine", "tests", "specimens");
 
+/**
+ * The DataFrame that the debug spec's script and the notebook spec's cell
+ * build: a column of each of text, int and float, each as its name, its type
+ * and its values. Every value is one no other cell holds, so each is found by
+ * its text alone. The values are written into the Python as JSON, which Python
+ * reads as the same lists.
+ */
+export const FRAME_COLUMNS: [string, string, (string | number)[]][] = [
+  ["city", "text", ["Lisbon", "Oslo", "Quito"]],
+  ["visits", "int", [12, 7, 31]],
+  ["rating", "float", [4.5, 3.25, 4.75]],
+];
+
 /** A header of three columns and three rows: `1, alice, 10` first. */
 export const SHARED_ROWS_CSV = "shared-rows.csv";
 

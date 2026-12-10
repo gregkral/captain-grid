@@ -4,26 +4,14 @@ import { basename, join } from "node:path";
 import type { Locator } from "@playwright/test";
 import { placeTallWidePair, placeGroupedPair, longCsv } from "./files.ts";
 import {
-  tabIntoGrid,
   barStageOf,
-  expectHelpStaysAsClearComes,
-  expectClearFilterKey,
-  expectPastedBreaksAreSpaces,
   expectTabToTheEnd,
-  expectCutFilterCard,
-  expectBoxShowsAllText,
-  expectClickAfterTextToTheEnd,
-  expectRecalledWhole,
-  expectArrowsMoveBetweenLines,
   expectBoxInTheBar,
   expectBoxGrowsWithFocus,
-  expectBarHoldsWhenFocusLeaves,
   expectGroupsLeaveForBox,
   expectListUnderBox,
-  expectUnderGrownBox,
   counted,
   expect,
-  expectRefusedInPlace,
   pointSide,
   resize,
   ROOMY_BAR,
@@ -40,7 +28,6 @@ import {
   fieldWidth,
   narrowTo,
   statusWidth,
-  expectLongFilterCut,
   listenToStatus,
   expectCurrentMatch,
   expectStepBelowWrappedBox,
@@ -536,7 +523,6 @@ test("Tab into a comparison's filter box puts the caret at the end, and Ctrl+F s
   const { grid, filterBox } = await compareFiltered(window);
 
   await expectTabToTheEnd(
-    grid,
     filterBox,
     "acme or 47.5 or [customer] contains metals or [price] > 3 or [price] < 100 or glenn or ada or ben or carla or dmitri or [customer] contains tools or [price] > 40 or [price] < 7 or zoë or renée or françois or zelda",
     grid.getByText("A-1004", { exact: true }).first(),

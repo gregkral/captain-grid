@@ -1266,6 +1266,10 @@ export async function openExplorerMenu(window: Page, file: string): Promise<Loca
   return menu;
 }
 
+/** The explorer's two-step route to a comparison: the left file first, then the right. */
+export const SELECT_FOR_COMPARE = "Captain Grid: Select for Compare";
+export const COMPARE_WITH_SELECTED = "Captain Grid: Compare with Selected";
+
 /** Right-click `file` in the explorer and choose `item` from its menu. */
 export async function explorerMenu(window: Page, file: string, item: string): Promise<void> {
   await choose(window, await openExplorerMenu(window, file), item);
@@ -3297,7 +3301,6 @@ function cutWithEllipsis(filterBox: Locator, text: string): Promise<boolean> {
  * comparison draw the box by the one filter bar.
  */
 export async function expectTabToTheEnd(
-  grid: FrameLocator,
   filterBox: Locator,
   long: string,
   cell: Locator,
@@ -3587,52 +3590,6 @@ export async function expectListUnderBox(grid: FrameLocator, filterBox: Locator)
 }
 
 /**
- * See the path row 24px tall with 12px text, and each path, field and button
- * in it inside the row (`.pathbox`). Each pane's row starts as far from its
- * pane's edge as the bar's first control starts from the tab's
- * (`--chrome-inset`), so the first path row starts on the page switch's line:
- * a side that can be pointed elsewhere at its browse button's glyph, which is
- * before its field, and a read-only side at its path's text. The viewer and the
- * comparison draw the path row by one code.
- */
-export async function expectPathRow(grid: FrameLocator): Promise<void> {
-  const starts: number[] = [];
-  for (const box of await grid.locator(".paths .pathbox").all()) {
-    starts.push(await box.evaluate(pathTextStart));
-  }
-  const boxes = await grid.locator(".paths .pathbox").evaluateAll((all) =>
-    all.map((box) => {
-      const at = box.getBoundingClientRect();
-      const parts = Array.from(box.querySelectorAll("input, button, .pathtext")).filter(
-        (part) => part.getClientRects().length > 0,
-      );
-      return {
-        height: Math.round(at.height),
-        text: getComputedStyle(box).fontSize,
-        outside: parts.filter((part) => {
-          const it = part.getBoundingClientRect();
-          return it.top < at.top - 0.5 || it.bottom > at.bottom + 0.5;
-        }).length,
-        left: at.left,
-      };
-    }),
-  );
-  const insets = boxes.map((box, at) => Math.round(starts[at]! - box.left));
-  const inset = await grid
-    .locator(".bar")
-    .evaluate((bar) => Math.round(parseFloat(getComputedStyle(bar).paddingLeft)));
-  expect(boxes.length).toBeGreaterThan(0);
-  boxes.forEach(({ left, ...box }, at) => {
-    expect({ ...box, inset: Math.round(starts[at]! - left) }).toEqual({
-      height: 24,
-      text: "12px",
-      outside: 0,
-      inset,
-    });
-  });
-}
-
-/**
  * Where the path text of a `.pathbox` starts: its browse button's glyph, which
  * is before the field, or else the text of the read-only path (after its border
  * and padding). It runs in the tab, so it uses nothing from outside it.
@@ -3660,45 +3617,6 @@ function pathBoxOf(scrolled: HTMLElement): HTMLElement {
     const at = each.getBoundingClientRect();
     return at.left <= middle && at.right > middle;
   })!;
-}
-
-/**
- * See a mark that the tab says: shown, with a tooltip, and with `cursor` under
- * the pointer, never the help cursor. A mark that a user cannot press keeps
- * the normal pointer (`auto`). The viewer and the comparison check their marks
- * with this one function (parity).
- */
-export async function expectMark(what: string, mark: Locator, cursor = "auto"): Promise<void> {
-  await expect(mark, what).toBeVisible();
-  await expect(mark, what).toHaveCSS("cursor", cursor);
-  await expect(mark, what).toHaveAttribute("title", /\S/);
-}
-
-/**
- * See every label in the bar at 13px: each shown part with its own text, and
- * each field. The bar has one label size, so it does not read as two toolbars
- * put together (ADR-0094). The viewer and the comparison draw the bar by the
- * same rules.
- */
-export async function expectBarLabels(grid: FrameLocator): Promise<void> {
-  const labels = await grid.locator(".bar").evaluate((bar) =>
-    Array.from(bar.querySelectorAll<HTMLElement>("*"))
-      .filter(
-        (part) =>
-          part.getClientRects().length > 0 &&
-          part.offsetWidth > 1 &&
-          (part.matches("input, textarea") ||
-            Array.from(part.childNodes).some(
-              (node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim() !== "",
-            )),
-      )
-      .map((part) => ({
-        label: part.textContent!.trim() || part.className,
-        size: getComputedStyle(part).fontSize,
-      })),
-  );
-  expect(labels.length).toBeGreaterThan(0);
-  expect(labels.filter((label) => label.size !== "13px")).toEqual([]);
 }
 
 /**
@@ -4088,14 +4006,6 @@ export function barStep(value: string | undefined): BarStep {
     throw new Error(`not a step of the bar: ${value}`);
   }
   return step;
-}
-
-/**
- * The space the bar keeps between its parts, in pixels, as its style says it:
- * the same in the viewer and in a comparison (ADR-0062).
- */
-export function barPartsGap(grid: FrameLocator): Promise<number> {
-  return grid.locator(".bar").evaluate((bar) => parseFloat(getComputedStyle(bar).columnGap));
 }
 
 /** The bar's step (`room.ts`, `BAR_STEPS`): from `full` to `icons`. */
@@ -6034,44 +5944,12 @@ export function columnsPage(grid: FrameLocator): Locator {
 }
 
 /**
- * Rest the pointer on the empty part of the Columns page, under its tables, so no
- * cell is shaded by it. A move out of the webview is not always heard there.
- */
-export async function pointerOffStats(window: Page, grid: FrameLocator): Promise<void> {
-  const page = (await columnsPage(grid).boundingBox())!;
-  await window.mouse.move(page.x + 20, page.y + page.height - 10, { steps: 5 });
-}
-
-/**
  * A Columns page's stats table: one row for each column, under a header row
  * of `STATS_HEADINGS`. `name` picks
  * a comparison's side; a viewer has one table.
  */
 export function statsTable(grid: FrameLocator, name = "Column stats"): Locator {
   return columnsPage(grid).getByRole("grid", { name, exact: true });
-}
-
-/**
- * See the header row of a stats `table`, its Column corner included, on the
- * Rows grid's frame fill and not on the page's, and its rule under it 1px
- * (`columns-header-frame`). The grid's fill is read from its header, which a
- * hidden page still has. A viewer and a comparison both call this (parity).
- * The check that the names' fill is not the frame fill holds in the suite's
- * default themes only: a high-contrast theme may give both the same fill.
- */
-export async function expectStatsHeadOnFrame(grid: FrameLocator, table: Locator): Promise<void> {
-  const fill = (locator: Locator) =>
-    locator.evaluate((one) => getComputedStyle(one).backgroundColor);
-  const frame = await fill(grid.locator(".head").first());
-  expect(frame).not.toBe("rgba(0, 0, 0, 0)");
-  const heads = table.getByRole("columnheader");
-  for (const at of [0, 1, (await heads.count()) - 1]) {
-    expect(await fill(heads.nth(at)), `header cell ${at}`).toBe(frame);
-  }
-  // The column name cells stay on the page's background.
-  const page = await fill(table.getByRole("row").nth(1).getByRole("gridcell").first());
-  expect(page).not.toBe(frame);
-  await expect(heads.first()).toHaveCSS("border-bottom-width", "1px");
 }
 
 /** A column's name, as the name cell of a stats `table` says it. */
@@ -6498,14 +6376,6 @@ export type FarAndBar = {
   lastFilter: string;
 };
 
-/** A viewer of `NOTES_CSV`: its histogram holds 1 to 19, and 1000 is far above. */
-export const VIEWER_FAR_AND_BAR: FarAndBar = {
-  ends: ["1", "191 far above ›"],
-  farTitle: "1 far above: show rows",
-  lastBar: "18.1 – 19: 1 row",
-  lastFilter: "[n] > 18.1 and [n] <= 19",
-};
-
 /**
  * A comparison of `NOTES_CSV` (left) with the file whose 1000 is 20 (right):
  * the two share the edges 1 to 20 (ADR-0111), only the left file has a far
@@ -6846,11 +6716,6 @@ export async function expectStatsKeys(
   await expect.poll(() => statsSelected(last)).toEqual(oneStatsCell("c39/Column"));
 }
 
-/** The marks drawn over a cell: its shadow, which holds each mark of the selection and the pointer's shade. */
-export function cellMarks(cell: Locator): Promise<string> {
-  return cell.evaluate((element) => getComputedStyle(element).boxShadow);
-}
-
 /**
  * See Tab from the table `last` go to the bar's first control, the lit page
  * tab, and Shift+Tab go back, and that the column details never get the focus.
@@ -6929,64 +6794,6 @@ export function manyColumnsCsv(count: number, first = "a long enough value"): st
   const names = Array.from({ length: count }, (_, at) => `c${at + 1}`);
   const row = names.map((_, at) => (at === 0 ? first : "b"));
   return [names, row, row].map((row) => row.join(",")).join("\n");
-}
-
-/**
- * A CSV file with a column `full` that has no blank cell, `some` with 10 blank
- * cells of 12 and `none` with 12 of 12: their Missing counts are `0`, `10` and
- * `12`, of different lengths, and their shares `0%`, `83%` and `100%`.
- */
-export function missingCountsCsv(): string {
-  const rows = Array.from({ length: 12 }, (_, at) => `${at},${at < 2 ? "x" : ""},`);
-  return ["full,some,none", ...rows].join("\n");
-}
-
-/**
- * See each stats table of the Columns page line its Missing up: every bar
- * starts at one x, and every share ends at one x (a table sizes its own
- * slots). `tables` is how many tables the page holds: a viewer's one, a
- * comparison's two. The counts differ in length, and end at one x too.
- */
-export async function expectMissingAligned(grid: FrameLocator, tables: number): Promise<void> {
-  const page = columnsPage(grid);
-  await expect(page.getByRole("grid")).toHaveCount(tables);
-  const edges = await page.getByRole("grid").evaluateAll((all) =>
-    all.map((table) => ({
-      bars: [...table.querySelectorAll(".statsmissbar")].map((bar) =>
-        Math.round(bar.getBoundingClientRect().left * 10),
-      ),
-      shares: [...table.querySelectorAll(".statsmissshare")].map((share) =>
-        Math.round(share.getBoundingClientRect().right * 10),
-      ),
-      counts: [...table.querySelectorAll(".statsmisscount")].map((count) => ({
-        length: count.textContent!.length,
-        right: Math.round(count.getBoundingClientRect().right * 10),
-      })),
-    })),
-  );
-  for (const { bars, shares, counts } of edges) {
-    expect(bars.length).toBeGreaterThan(1);
-    expect(new Set(bars).size).toBe(1);
-    expect(new Set(shares).size).toBe(1);
-    expect(new Set(counts.map((count) => count.right)).size).toBe(1);
-    expect(new Set(counts.map((count) => count.length)).size).toBeGreaterThan(1);
-  }
-}
-
-/**
- * See the Missing heading of each stats table of the Columns page right-aligned,
- * above the share, as a number's heading is. `tables` is how many tables the
- * page holds: a viewer's one, a comparison's two.
- */
-export async function expectMissingHeadingRight(grid: FrameLocator, tables: number): Promise<void> {
-  const page = columnsPage(grid);
-  await expect(page.getByRole("grid")).toHaveCount(tables);
-  // Exact: a comparison's column details have the file names as headings, and a file name can hold the word.
-  const heads = page.getByRole("columnheader", { name: "Missing", exact: true });
-  await expect(heads).toHaveCount(tables);
-  for (let at = 0; at < tables; at++) {
-    await expect(heads.nth(at)).toHaveCSS("text-align", "right");
-  }
 }
 
 /** The parts of a Columns page that each hold a stats table: a viewer's one, a comparison's two. */
@@ -7512,19 +7319,6 @@ export type PageChoiceBy = Exclude<PageChoice, "tab-key">;
 
 /** Each way that gives the chosen page the focus, for one test of each. */
 export const PAGE_CHOICES: readonly PageChoiceBy[] = ["pointer", "command"];
-
-/**
- * Open `TALL_STATS_CSV` in a viewer from the explorer's menu, and give the
- * tab when its grid shows.
- */
-export async function openTallStats(window: Page): Promise<FrameLocator> {
-  writeFileSync(join(WORKSPACE, "tall-stats.csv"), TALL_STATS_CSV);
-  await runCommand(window, "Refresh Explorer");
-  await explorerMenu(window, "tall-stats.csv", "Open with Captain Grid");
-  const grid = activeWebview(window);
-  await expect(grid.getByTestId("column-header").filter({ hasText: "c01" })).toBeVisible();
-  return grid;
-}
 
 /**
  * A page chosen `by` a click on its tab or a page command gets the focus
