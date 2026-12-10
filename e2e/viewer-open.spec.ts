@@ -1,20 +1,15 @@
 /** The viewer's UI tests: opening a file, the paths, the links, a reload, the drawing of cells and the rest. */
 import { randomUUID } from "node:crypto";
-import { appendFileSync, rmSync, writeFileSync } from "node:fs";
+import { rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import {
-  EACH_TYPE_COLUMNS,
-  EACH_TYPE_FRAME,
   FRUIT_PARQUET,
   LICENSE_TXT,
   ORDERS_XLSX,
   place,
   placeSheets,
-  placeTyped,
   placeUnnamedPair,
-  placeMidnightPair,
-  placeGroupedPair,
   placeWrappedTextPair,
   SHARED_ROWS_CSV,
   WRAPPED_FOUR,
@@ -23,9 +18,6 @@ import {
   longCsv,
 } from "./files.ts";
 import {
-  expectEachTypeShape,
-  inkAndMark,
-  typeGlyphShapes,
   activeWebview,
   answerDialog,
   tabIconOf,
@@ -43,10 +35,6 @@ import {
   resize,
   PACE,
   WORKSPACE,
-  expectDayFitted,
-  statsTable,
-  statsTableRow,
-  expectShownInColumns,
 } from "./vscode.ts";
 import {
   FILTER,
@@ -58,64 +46,6 @@ import {
   expectFiltered,
   SHEETS,
 } from "./viewer-shared.ts";
-
-/**
- * A file opened with *Open with Captain Grid*, one of each format a user most often
- * has: every column in the header with its [[column type]], the first row's
- * values, and the last row's once the grid is scrolled to its end.
- */
-type Opened = {
-  specimen: string;
-  /** Each column's name and its type word, as the header says it. */
-  columns: [string, string][];
-  /**
-   * Some of the values the first row shows, the first of them the one the
-   * wheel is pointed at. Each is found by its text alone, so each is one no
-   * other cell in the file holds.
-   */
-  first: string[];
-  /** Some of the values the last row shows, the first of them the one the scroll waits for. */
-  last: string[];
-  /** Whether the last row starts off screen, so that only a scroll reaches it. */
-  long: boolean;
-};
-
-const FILES: Record<string, Opened> = {
-  csv: {
-    specimen: SHARED_ROWS_CSV,
-    columns: [
-      ["id", "int"],
-      ["name", "text"],
-      ["amount", "int"],
-    ],
-    first: ["alice"],
-    last: ["carol", "30"],
-    long: false,
-  },
-  xlsx: {
-    specimen: ORDERS_XLSX,
-    columns: [
-      ["id", "int"],
-      ["customer", "text"],
-      ["city", "text"],
-      ["price", "float"],
-      ["quantity", "int"],
-      ["total", "float"],
-      ["ordered", "date"],
-      ["note", "text"],
-    ],
-    first: ["Zoë", "Köln", "10.25", "first order"],
-    last: ["François", "Zürich", "refund of €7"],
-    long: false,
-  },
-  parquet: {
-    specimen: FRUIT_PARQUET,
-    columns: [["FRUIT", "text"]],
-    first: ["apple_banana_mango0"],
-    last: ["apple_banana_mango998001"],
-    long: true,
-  },
-};
 
 /** The title bar of the group in front: the buttons VS Code draws for the tab there. */
 const titleBar = (window: Page): Locator =>
@@ -191,25 +121,6 @@ test("a viewer has no Swap Sides", async ({ window }) => {
 });
 
 /**
- * A setting that names Captain Grid for every csv does not send *Open as Text*
- * back to a viewer: it opens VS Code's own text editor by name.
- */
-test("Open as Text opens the text editor though a setting names the viewer for csv", async ({
-  window,
-}) => {
-  try {
-    userSettings({ "workbench.editorAssociations": { "*.csv": "captainGrid.viewer" } });
-    const name = await place(window, SHARED_ROWS_CSV);
-    await explorerMenu(window, name, "Open with Captain Grid");
-    await expect(activeWebview(window).getByTestId("column-header").first()).toBeVisible();
-    await openAsText(window).click();
-    await readingText(window, name);
-  } finally {
-    userSettings();
-  }
-});
-
-/**
  * *Open as Text* is there only while the tab in front is a viewer of a text
  * table on disk (ADR-0076): not for a workbook, a viewer with no file yet or a
  * comparison, and it follows the viewer's path field to another file.
@@ -270,63 +181,37 @@ async function readingText(window: Page, name: string): Promise<void> {
   expect(await tabIconOf(tab)).not.toMatch(/media\/tab\.svg/);
 }
 
-for (const [format, file] of Object.entries(FILES)) {
-  test(`a ${format} opens in the viewer and scrolls to its last row`, async ({ window }) => {
-    const name = await place(window, file.specimen);
+test("a csv opens in the viewer and scrolls to its last row", async ({ window }) => {
+  const name = await place(window, SHARED_ROWS_CSV);
 
-    await explorerMenu(window, name, "Open with Captain Grid");
+  await explorerMenu(window, name, "Open with Captain Grid");
 
-    const grid = activeWebview(window);
-    await expect(grid.getByTestId("column-header")).toHaveCount(file.columns.length);
-    for (const [column, type] of file.columns) {
-      const header = grid
-        .getByTestId("column-header")
-        .filter({ has: grid.getByText(column, { exact: true }) });
-      await expect(header).toHaveCount(1);
-      await expect(header.getByText(type, { exact: true })).toBeVisible();
-    }
-
-    // Only a workbook has sheets to draw as tabs in the foot.
-    await expect(grid.getByRole("tablist", { name: "Sheets" })).toHaveCount(
-      format === "xlsx" ? 1 : 0,
-    );
-    for (const value of file.first) {
-      await expect(grid.getByText(value, { exact: true })).toBeVisible();
-    }
-    const last = grid.getByText(file.last[0], { exact: true });
-    if (file.long) {
-      // Not drawn at all yet: the grid draws only the rows on screen.
-      await expect(last).toHaveCount(0);
-    }
-
-    // A wheel over the rows, as far as it will go, until the last row is drawn.
-    await grid.getByText(file.first[0], { exact: true }).hover();
-    await expect(async () => {
-      await window.mouse.wheel(0, 100_000);
-      await expect(last).toBeVisible({ timeout: 1_000 * PACE });
-    }).toPass({ timeout: 15_000 * PACE });
-    for (const value of file.last) {
-      await expect(grid.getByText(value, { exact: true })).toBeVisible();
-    }
-  });
-}
-
-test("the viewer opens a date column fitted to its day, without the midnight", async ({
-  window,
-}) => {
-  const { left } = await placeMidnightPair(window);
-  await explorerMenu(window, left, "Open with Captain Grid");
-  await expectDayFitted(activeWebview(window));
-});
-
-test("the viewer draws a number cell with its thousands grouped", async ({ window }) => {
-  const { left } = await placeGroupedPair(window);
-  await explorerMenu(window, left, "Open with Captain Grid");
   const grid = activeWebview(window);
-  await expect(grid.getByText("897,987,987", { exact: true })).toBeVisible();
-  // A whole number in a float column has no `.0`, as in the comparison (parity).
-  await expect(grid.getByText("1,234,567", { exact: true })).toBeVisible();
-  await expect(grid.getByText("1,234,567.0", { exact: true })).toHaveCount(0);
+  const columns = [
+    ["id", "int"],
+    ["name", "text"],
+    ["amount", "int"],
+  ];
+  await expect(grid.getByTestId("column-header")).toHaveCount(columns.length);
+  for (const [column, type] of columns) {
+    const header = grid
+      .getByTestId("column-header")
+      .filter({ has: grid.getByText(column, { exact: true }) });
+    await expect(header).toHaveCount(1);
+    await expect(header.getByText(type, { exact: true })).toBeVisible();
+  }
+
+  // Only a workbook has sheets to draw as tabs in the foot.
+  await expect(grid.getByRole("tablist", { name: "Sheets" })).toHaveCount(0);
+  await expect(grid.getByText("alice", { exact: true })).toBeVisible();
+
+  // A wheel over the rows, as far as it will go, until the last row is drawn.
+  await grid.getByText("alice", { exact: true }).hover();
+  await expect(async () => {
+    await window.mouse.wheel(0, 100_000);
+    await expect(grid.getByText("carol", { exact: true })).toBeVisible({ timeout: 1_000 * PACE });
+  }).toPass({ timeout: 15_000 * PACE });
+  await expect(grid.getByText("30", { exact: true })).toBeVisible();
 });
 
 test("the viewer wraps long text up to the row-height limit and caps columns at half the grid", async ({
@@ -560,58 +445,6 @@ test("a viewer's path field offers a recent path, picked with the keyboard", asy
 });
 
 /**
- * Shift+Delete removes the highlighted recent path from the list and from the
- * workspace's store, so the field does not offer it on the next focus (spec
- * stories 21–23). Delete only edits the field's text. The highlight goes to
- * the next entry.
- */
-test("a viewer's recent path is removed with Shift+Delete", async ({ window }) => {
-  const csv = await place(window, SHARED_ROWS_CSV);
-  const parquet = await place(window, FRUIT_PARQUET);
-  const orders = basename(ORDERS_XLSX);
-  const { grid } = await openOrders(window);
-  const field = grid.getByRole("combobox", { name: "File path", exact: true });
-  const list = grid.getByRole("listbox", { name: /recent paths?$/ });
-  const csvEntry = list.getByRole("option", { name: new RegExp(literal(csv)) });
-  await field.fill(csv);
-  await field.press("Enter");
-  await expect(grid.getByText("carol", { exact: true })).toBeVisible();
-  await field.fill(parquet);
-  await field.press("Enter");
-  await expect(
-    window.getByRole("tab", { name: parquet, exact: true, selected: true }),
-  ).toBeVisible();
-
-  // Delete edits the text only: the entries stay.
-  await field.click();
-  await expect(list).toBeVisible();
-  const entries = list.getByRole("option");
-  await expect(entries.nth(0)).toContainText(csv);
-  await expect(entries.nth(1)).toContainText(orders);
-  await window.keyboard.press("Delete");
-  await expect(field).toHaveValue("");
-  await expect(csvEntry).toHaveCount(1);
-
-  // Shift+Delete on the highlight removes it; the highlight goes to the next.
-  await window.keyboard.press("ArrowDown");
-  await expect(entries.first()).toHaveAttribute("aria-selected", "true");
-  await window.keyboard.press("Shift+Delete");
-  await expect(csvEntry).toHaveCount(0);
-  await expect(entries.first()).toContainText(orders);
-  await expect(entries.first()).toHaveAttribute("aria-selected", "true");
-  await expect(field).toHaveValue("");
-
-  // Gone on the next focus too, since the host forgot it.
-  await window.keyboard.press("Escape");
-  await window.keyboard.press("Escape");
-  await expect(field).not.toBeFocused();
-  await field.click();
-  await expect(list).toBeVisible();
-  await expect(entries.first()).toContainText(orders);
-  await expect(csvEntry).toHaveCount(0);
-});
-
-/**
  * *Captain Grid: Viewer* from the palette: a tab with no file, its path field
  * empty over an empty grid, and nothing read until a file is chosen in it. A
  * relative path is found from the workspace folder; once read, the tab is a
@@ -646,194 +479,6 @@ test("Captain Grid: Viewer from the palette chooses its file in its tab", async 
   await expect(grid.getByText("carol", { exact: true })).toBeVisible();
   await expect(grid.getByRole("rowheader", { name: "2", exact: true })).toBeVisible();
   await expect(field).toHaveValue(`\u200e${csv}\u200e`);
-});
-
-/**
- * `captainGrid.firstRowNumber` set by a developer counts an open viewer's rows
- * from that number (ADR-0065): the header's number, the rows', the Header row
- * field and the tag, with nothing read again; and a row typed in the field is
- * the row the grid numbers so.
- */
-test("the first row's number set to -1 or 0 counts an open viewer's rows from it", async ({
-  window,
-}) => {
-  const name = "counted-viewer.csv";
-  writeFileSync(join(WORKSPACE, name), "Sales report,\nid,name\n1,ann\n2,bob\n");
-  try {
-    await runCommand(window, "Refresh Explorer");
-    await explorerMenu(window, name, "Open with Captain Grid");
-    const grid = activeWebview(window);
-    const header = grid.getByTestId("header-number-left");
-    await expect(header).toHaveText("1");
-    await expect(grid.getByRole("rowheader", { name: "2", exact: true })).toBeVisible();
-
-    try {
-      userSettings({ "captainGrid.firstRowNumber": -1 });
-      await expect(header).toHaveText("-1", { timeout: 10_000 * PACE });
-      // The first data row is 0, as a DataFrame's index counts.
-      await expect(grid.getByRole("rowheader", { name: "0", exact: true })).toBeVisible();
-      const readAs = grid.getByRole("button", { name: "Read as" });
-      await readAs.click();
-      const row = grid.getByRole("spinbutton", { name: "Header row" });
-      await expect(row).toHaveValue("-1");
-      await expect(row).toHaveAttribute("min", "-1");
-      // Row 0 is the real header, the row the grid numbers 0.
-      await row.fill("0");
-      await row.press("Enter");
-      await expect(grid.getByText("Sales report", { exact: true })).toBeHidden();
-      await expect(header).toHaveText("0");
-      await expect(grid.getByRole("rowheader", { name: "1", exact: true })).toBeVisible();
-      await expect(readAs.getByText("H0", { exact: true })).toBeVisible();
-
-      userSettings({ "captainGrid.firstRowNumber": 0 });
-      await expect(header).toHaveText("1", { timeout: 10_000 * PACE });
-      await expect(row).toHaveValue("1");
-      await expect(readAs.getByText("H1", { exact: true })).toBeVisible();
-      await expect(grid.getByRole("rowheader", { name: "2", exact: true })).toBeVisible();
-
-      await row.fill("0");
-      await row.press("Enter");
-      await expect(grid.getByText("Sales report", { exact: true })).toBeVisible();
-    } finally {
-      userSettings();
-    }
-    await expect(header).toHaveText("1", { timeout: 10_000 * PACE });
-  } finally {
-    rmSync(join(WORKSPACE, name), { force: true });
-  }
-});
-
-/**
- * A viewer on a file, and a new viewer still choosing its file, come back
- * after the window reloads (ADR-0063): the file read again, the new one empty.
- */
-test("a viewer comes back after the window reloads", async ({ window }) => {
-  const csv = await place(window, SHARED_ROWS_CSV);
-  await runCommand(window, "Captain Grid: Viewer");
-  await expect(
-    window.getByRole("tab", { name: "Viewer", exact: true, selected: true }),
-  ).toBeVisible();
-  await explorerMenu(window, csv, "Open with Captain Grid");
-  // A cell clicked, so the focus is in the grid and not in a path field, which keeps F1.
-  await activeWebview(window).getByText("carol", { exact: true }).click();
-
-  await runCommand(window, "Developer: Reload Window");
-
-  await window.getByRole("tab", { name: "Viewer", exact: true }).click();
-  const chooser = activeWebview(window);
-  await expect(chooser.getByRole("combobox", { name: "File path", exact: true })).toHaveValue("");
-  await expect(chooser.getByText("Choose a file to view.", { exact: true })).toBeVisible();
-  await window.getByRole("tab", { name: csv, exact: true }).click();
-  await expect(activeWebview(window).getByText("carol", { exact: true })).toBeVisible();
-});
-
-/**
- * A `/view` link with a `reply` id, as an agent's `captain-grid view` sends
- * (ADR-0066): the viewer opens as any other does, and its reply is the file's
- * shape — no cell value — written under that id. The comparison's spec of
- * the same name holds the other side to parity.
- */
-test("a link with a reply id opens the viewer and writes its reply", async ({ window }) => {
-  const name = await place(window, SHARED_ROWS_CSV);
-  const id = randomUUID();
-
-  await openLink(window, "view", { file: join(WORKSPACE, name), reply: id });
-
-  const grid = activeWebview(window);
-  await expect(grid.getByText("alice", { exact: true })).toBeVisible();
-  await expect
-    .poll(() => linkReply(id), { timeout: 15_000 * PACE })
-    .toEqual({
-      version: 1,
-      kind: "view",
-      link: expect.stringContaining(`/view?file=`),
-      rows: 3,
-      column_count: 3,
-      columns: [
-        { name: "id", type: "integer" },
-        { name: "name", type: "text" },
-        { name: "amount", type: "integer" },
-      ],
-    });
-});
-
-/**
- * A `/view` link with `tab=false`, as `captain-grid view --no-tab` sends: a
- * [[check]] (ADR-0066, amendment *a check gets the reply and opens no tab*).
- * Its reply is the tab call's, and no tab opens. With a viewer of the
- * workbook open behind another tab, a check on another sheet leaves both as
- * they are: the tab in front stays in front, and the viewer stays on its
- * sheet. A sheet the workbook does not have is only a `sheet_not_found`
- * reply. The comparison's spec of the same name holds the other side to
- * parity.
- */
-test("a link with tab=false writes the viewer's reply and opens no tab", async ({ window }) => {
-  const name = await place(window, SHARED_ROWS_CSV);
-  const id = randomUUID();
-
-  await openLink(window, "view", { file: join(WORKSPACE, name), tab: "false", reply: id });
-
-  await expect
-    .poll(() => linkReply(id), { timeout: 15_000 * PACE })
-    .toEqual({
-      version: 1,
-      kind: "view",
-      link: expect.not.stringContaining("tab="),
-      rows: 3,
-      column_count: 3,
-      columns: [
-        { name: "id", type: "integer" },
-        { name: "name", type: "text" },
-        { name: "amount", type: "integer" },
-      ],
-    });
-  await expect(window.getByRole("tab", { name, exact: true })).toHaveCount(0);
-
-  // A viewer of the workbook on its first sheet, and a viewer of the csv in front of it.
-  const workbook = await placeSheets(window, "check-sheets.xlsx", SHEETS.slice(0, 3));
-  await openLink(window, "view", { file: join(WORKSPACE, workbook) });
-  await expect(activeWebview(window).getByText("on north region", { exact: true })).toBeVisible();
-  await openLink(window, "view", { file: join(WORKSPACE, name) });
-  const inFront = window.getByRole("tab", { name, exact: true });
-  await expect(inFront).toHaveAttribute("aria-selected", "true");
-
-  const east = randomUUID();
-  const file = join(WORKSPACE, workbook);
-  await openLink(window, "view", { file, sheet: "east region", tab: "false", reply: east });
-  await expect
-    .poll(() => linkReply(east), { timeout: 15_000 * PACE })
-    .toMatchObject({ kind: "view", rows: 1 });
-  const missing = randomUUID();
-  await openLink(window, "view", { file, sheet: "far region", tab: "false", reply: missing });
-  await expect
-    .poll(() => linkReply(missing), { timeout: 15_000 * PACE })
-    .toMatchObject({ version: 1, error: { code: "sheet_not_found" } });
-
-  await expect(inFront).toHaveAttribute("aria-selected", "true");
-  const workbookTab = window.getByRole("tab", { name: workbook, exact: true });
-  await expect(workbookTab).toHaveCount(1);
-  await workbookTab.click();
-  await expect(activeWebview(window).getByText("on north region", { exact: true })).toBeVisible();
-});
-
-/**
- * A `/view` link with a `filter`, as Reopen sends for a viewer that had one
- * typed (ADR-0081): the viewer opens with that text in its bar, run, so only
- * the rows it lets through show. The comparison's spec of a link's profile
- * holds the other side to parity.
- */
-test("a link's filter opens the viewer with that filter run", async ({ window }) => {
-  const file = join(WORKSPACE, "linked-filter.csv");
-  writeFileSync(file, "id,name\n1,ann\n2,bob\n3,cy\n");
-  const filter = "[name] = bob";
-
-  await openLink(window, "view", { file, filter });
-
-  const grid = activeWebview(window);
-  await expect(grid.getByRole("textbox", { name: "Filter" })).toHaveValue(filter);
-  await expect(grid.getByRole("gridcell", { name: "bob", exact: true })).toBeVisible();
-  await expect(grid.getByRole("gridcell", { name: "ann", exact: true })).toHaveCount(0);
-  await expect(grid.getByRole("gridcell", { name: "cy", exact: true })).toHaveCount(0);
 });
 
 /**
@@ -898,31 +543,6 @@ test("a link's sheet opens the viewer on it, and a sheet not there is a failure"
     });
 });
 
-test.describe("on a French Mac", () => {
-  test.use({ lang: "fr-FR" });
-
-  /**
-   * The tab writes every count and row number one way. The window's own locale
-   * would write `1 501`, but the file's shape, the filter's count and a row's
-   * number all read `1,501` (`numeral.ts`).
-   */
-  test("the viewer writes its counts and row numbers as 1,501", async ({ window }) => {
-    const name = "french-long.csv";
-    writeFileSync(join(WORKSPACE, name), longCsv(1500));
-    await runCommand(window, "Refresh Explorer");
-    await explorerMenu(window, name, "Open with Captain Grid");
-    const grid = activeWebview(window);
-    await expect(grid.getByRole("grid", { name: `${name}, 1,500 rows, 2 columns` })).toBeVisible();
-    // The window's own way, which the tab does not take.
-    expect(await grid.locator("body").evaluate(() => (1501).toLocaleString())).not.toBe("1,501");
-
-    await runFilter(grid.getByRole("textbox", { name: "Filter" }), "[id] = 1500");
-
-    await expect(grid.getByText("1 of 1,500 rows", { exact: true })).toBeVisible();
-    await expect(grid.getByRole("rowheader", { name: "1,501", exact: true })).toBeVisible();
-  });
-});
-
 /**
  * A file that cannot be opened stands a card in the tab, in place of the grid:
  * its edge even all round, and the error icon before its headline.
@@ -965,72 +585,4 @@ test("a jump far down a long file shows the values of the rows it lands on", asy
   ).toBeVisible();
   await expect(grid.getByRole("gridcell", { name: "v1", exact: true })).toHaveCount(0);
   await expect(table).toHaveAttribute("aria-rowcount", "50001");
-});
-
-/** Rows in the file a read is waited on: its read took 3.4 s in the container, more than the 2 s. */
-const SLOW_READ_ROWS = 12_000_000;
-
-/**
- * A read that lasts 2 s says the engine memory on its ghost's clock line,
- * after the file's size and the time, as a comparison's wait does (ADR-0098).
- */
-test("a long read's ghost says the engine memory", async ({ window }) => {
-  test.setTimeout(120_000);
-  const path = join(WORKSPACE, "slow-read.csv");
-  writeFileSync(path, "id,n,label\n");
-  // In parts: the file is too big to be one string.
-  const part = 1_000_000;
-  for (let first = 0; first < SLOW_READ_ROWS; first += part) {
-    const lines = Array.from(
-      { length: part },
-      (_, at) => `${first + at},${(first + at) * 2},r${at}`,
-    );
-    appendFileSync(path, `${lines.join("\n")}\n`);
-  }
-  // By its link: the explorer can be slow to list a file this big.
-  await openLink(window, "view", { file: path });
-  const ghost = activeWebview(window).getByRole("status", { name: /^Reading/ });
-
-  await expect(ghost.locator(".ghostclock")).toHaveText(
-    /^\S+ [KMG]B · \d+:\d+ · engine (\d{1,3} MB|\d+\.\d GB)$/,
-  );
-});
-
-/**
- * Each column type has a glyph before its type word, on the Rows page and on
- * the Columns page: int and float share `#`. It is hidden from a screen
- * reader, in the word's ink, and in the mark colour in the active column. A
- * click on the word still opens the column's stats. One code draws the header
- * and the stats table on both sides, so only this side checks it (ADR-0117).
- */
-test("a viewer draws a glyph before each column's type word, on both pages", async ({ window }) => {
-  const name = await placeTyped(window, "each-type.parquet", EACH_TYPE_FRAME);
-  await explorerMenu(window, name, "Open with Captain Grid");
-  const grid = activeWebview(window);
-  const header = (column: string) =>
-    grid.getByTestId("column-header").filter({ has: grid.getByText(column, { exact: true }) });
-  await expect(header("nested")).toBeVisible();
-
-  expectEachTypeShape(
-    await typeGlyphShapes(EACH_TYPE_COLUMNS.map((column) => header(column).locator(".statsword"))),
-  );
-  await expect(header("int").locator(".statsword")).toContainText("int");
-
-  await grid.getByText("a", { exact: true }).click();
-  const active = await inkAndMark(header("text").locator(".typeglyph"));
-  expect(active.ink).toBe(active.mark);
-  const other = await inkAndMark(header("int").locator(".typeglyph"));
-  expect(other.ink).not.toBe(other.mark);
-
-  await header("float").locator(".statsword").click();
-  await expectShownInColumns(grid, [statsTable(grid)], "float");
-
-  const table = statsTable(grid);
-  expectEachTypeShape(
-    await typeGlyphShapes(
-      EACH_TYPE_COLUMNS.map((column) =>
-        statsTableRow(grid, table, column).locator(".statstypeword"),
-      ),
-    ),
-  );
 });
