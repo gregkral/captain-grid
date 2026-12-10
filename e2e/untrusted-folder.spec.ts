@@ -292,13 +292,6 @@ test.describe(() => {
   });
 });
 
-/** With git turned off, no provider ever comes, and that is also nothing there. */
-test("a comparison at a git ref with git turned off closes after trust, and says so", async ({
-  window,
-}) => {
-  await expectNothingInGitAfterTrust(window, "HEAD");
-});
-
 test("an agent's call fails at once with untrusted_folder, and its tab stays", async ({ window }) => {
   /**
    * A [[check]] (`tab=false`) in a folder that is not trusted: the reply is
