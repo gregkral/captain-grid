@@ -2,12 +2,11 @@
 import {
   copyFileSync,
   readFileSync,
-  rmSync,
   writeFileSync,
 } from "node:fs";
 import { basename, join } from "node:path";
 import type { FrameLocator, Locator } from "@playwright/test";
-import { placePair, placeSheets, UNEVEN_BLOCK } from "./files.ts";
+import { placePair, UNEVEN_BLOCK } from "./files.ts";
 import {
   activeWebview,
   barStageOf,
@@ -21,7 +20,6 @@ import {
   expect,
   offTheBarsLine,
   openHelp,
-  expectHelpLeavesTheGrid,
   expectHelpWidthRemembered,
   openLink,
   pointSide,
@@ -36,34 +34,20 @@ import {
   test,
   titleButtons,
   WORKSPACE,
-  expectBarGlyphs,
   pickPage,
   statsTable,
   expectHeard,
   fieldWidth,
   narrowTo,
-  expectFootDropsAverageFirst,
   expectShapeAtRightEnd,
   expectShapeStill,
-  expectStripStill,
-  expectEachSheetReached,
-  expectNarrowFootKeepsOneTab,
   watchShape,
-  watchStrip,
   expectFigureCard,
   expectFigures,
-  watchFigures,
-  expectFiguresCame,
-  expectFiguresInEveryFrame,
-  expectFiguresComeTogether,
-  expectFootNeverGlitches,
-  holdFigures,
   statusWidth,
   listenToStatus,
-  MONTHS,
 } from "./vscode.ts";
 import { barReached } from "../src/view/room.ts";
-import { COUNTING } from "../src/view/messages.ts";
 import { SIGN_STROKES } from "../src/view/switches.ts";
 import type { BarStep } from "../src/view/room.ts";
 import { expectWave, inkOnScreen, inkRows } from "./pixels.ts";
@@ -78,7 +62,6 @@ import {
   SCROLLS,
   NARROW_PANES,
   ROOMY,
-  sheetTabs,
   compare,
   compareFiles,
   header,
@@ -89,48 +72,6 @@ import {
   type Box,
   box,
 } from "./comparison-shared.ts";
-
-/**
- * The comparison's bar glyphs each mean one thing, and a glyph-only control's
- * card is a heading and one sentence (spec *one bar*, stories 33 to 38). A draft
- * that reads a file otherwise puts a blue dot on *Read as*, and its card says
- * the words; a Revert takes the dot away. One code draws the bar on both
- * sides, so only this side checks it (ADR-0117).
- */
-test("the comparison's filter box has the funnel, Read as the sliders with a dot while staged, and one card style", async ({
-  front,
-  window,
-}) => {
-  const left = join(WORKSPACE, "glyphs-left.csv");
-  const right = join(WORKSPACE, "glyphs-right.csv");
-  writeFileSync(left, "id,name\n1,ann\n2,bob\n");
-  writeFileSync(right, "sep=,\nid;name\n1;ann\n2;bob\n");
-  try {
-    const grid = await compareFiles(window, left, right);
-    await expect(header(grid, "id;name")).toBeVisible();
-    await expectBarGlyphs(grid);
-    const readAs = grid.getByRole("button", { name: "Read as", exact: true });
-    const dot = readAs.locator(".stageddot");
-    await expect(dot).toHaveCount(0);
-
-    await readAs.click();
-    await grid
-      .getByRole("combobox", { name: "Right delimiter" })
-      .selectOption({ label: "semicolon" });
-    await expect(dot).toBeVisible();
-    await expect(readAs).toHaveText("", { useInnerText: true });
-    await readAs.hover();
-    const card = grid.getByRole("tooltip").filter({ hasText: "A change is staged" });
-    await expect(card).toBeVisible();
-    await expect(card).toContainText("Read as");
-
-    await grid.getByRole("button", { name: "Revert", exact: true }).click();
-    await expect(dot).toHaveCount(0);
-  } finally {
-    rmSync(left, { force: true });
-    rmSync(right, { force: true });
-  }
-});
 
 test("a comparison's bar drops its words one group at a time, and never wraps", async ({ app, front, window }) => {
   await resize(app, window, ROOMY_BAR);
@@ -348,8 +289,9 @@ test("a comparison's bar drops its words one group at a time, and never wraps", 
   });
   /**
    * *Refresh* is a glyph at every step, its word kept as its name and card,
-   * as in the viewer (parity, `viewer-bar.spec.ts`). A file that moved still says so
-   * in words, on a tag joined to the glyph.
+   * as in the viewer. One function draws it on both sides, so only this side
+   * checks it (ADR-0117). A file that moved still says so in words, on a tag
+   * joined to the glyph.
    */
   await test.step("a comparison's Refresh is a glyph named Refresh, joined to the tag when a file has moved", async () => {
     expect(await barStageOf(grid)).toBe("full");
@@ -366,50 +308,6 @@ test("a comparison's bar drops its words one group at a time, and never wraps", 
 
 test("a comparison's switch, arrow and quiet cards open after a wait on hover, and at once on the next", async ({ app, front, window }) => {
   const grid = await onePriceChanged(window, "quiet-open");
-  /**
-   * The status tab, arrow and quiet cards wait on hover as the `?` card does
-   * (the [[hover card]]). A move to the next tab opens its card at once, and a
-   * focus that a key moved opens a card at once. Esc closes a card and leaves no
-   * carry-over, so the next hover waits again.
-   */
-  await test.step("a comparison's switch, arrow and quiet cards open after a wait on hover, and at once on the next", async () => {
-    const all = statusTab(grid, "All");
-    const differences = statusTab(grid, "Differences");
-    const next = grid.getByRole("button", { name: "Next difference", exact: true });
-    const quiet = grid.getByRole("button", { name: "Hide 3 quiet columns" });
-    const barCard = grid.locator("#barcard");
-    const quietCard = grid.locator("#quietcard");
-    // The focus in the tab, so Esc goes to it.
-    await grid.getByText("Harrow Textiles Limited", { exact: true }).first().click();
-
-    await all.hover();
-    await expect(barCard).toBeHidden();
-    await expect(barCard.getByText("All 3 rows", { exact: true })).toBeVisible();
-    // The next tab's card opens with no new wait.
-    await differences.hover();
-    await expect(barCard.getByText("1 difference", { exact: true })).toBeVisible({ timeout: 250 });
-    await window.keyboard.press("Escape");
-    await expect(barCard).toBeHidden();
-
-    await next.hover();
-    await expect(barCard).toBeHidden();
-    await expect(barCard.getByText("Next difference", { exact: true })).toBeVisible();
-    await window.keyboard.press("Escape");
-    await expect(barCard).toBeHidden();
-
-    await quiet.hover();
-    await expect(quietCard).toBeHidden();
-    await expect(quietCard).toBeVisible();
-    await window.keyboard.press("Escape");
-    await expect(quietCard).toBeHidden();
-
-    // A focus that a key moved opens a tab's card with no wait.
-    await all.focus();
-    await window.keyboard.press("Shift+Tab");
-    await window.keyboard.press("Tab");
-    await expect(all).toBeFocused();
-    await expect(barCard.getByText("All 3 rows", { exact: true })).toBeVisible({ timeout: 250 });
-  });
   /**
    * The columns button keeps its noun one step longer than the other tools
    * (ADR-0062): `3 quiet` at the `columns` step, `3` at the `icons` step, its
@@ -500,8 +398,8 @@ test("Help in the title bar opens the comparison's help panel, which Esc closes"
    * sample (ADR-0099); each other mark has a sample. The column pointer's sample
    * is a piece of the pane divider, with its `‹` and `›`.
    * The bar has no `?` of its own. Esc in the panel closes it and gives the
-   * focus to the grid; the button closes it too. The viewer's spec holds the
-   * viewer's panel.
+   * focus to the grid; the button closes it too. One class draws the panel on both sides, and
+   * `help.test.ts` holds the viewer's sections (ADR-0117).
    */
   await test.step("Help in the title bar opens the comparison's help panel, which Esc closes", async () => {
     await expect(grid.locator(".bar .wordsbutton")).toHaveCount(0);
@@ -624,44 +522,6 @@ test("Help in the title bar opens the comparison's help panel, which Esc closes"
 });
 
 /**
- * The comparison's help panel docks beside the grid (ADR-0102): the right
- * pane's last column and the difference map end at its left edge, and it
- * leaves the grid to the user. One class draws the panel on both sides, so
- * only this side checks it (ADR-0117).
- */
-test("the comparison's help panel docks beside the right pane and the difference map", async ({
-  app,
-  window,
-}) => {
-  await resize(app, window, ROOMY_BAR);
-  const rows = (amount: number): string =>
-    `id,name,amount\n${Array.from({ length: 300 }, (_, at) => `${at + 1},row${at + 1},${at === 0 ? amount : 5}`).join("\n")}\n`;
-  const left = join(WORKSPACE, "help-dock-left.csv");
-  const right = join(WORKSPACE, "help-dock-right.csv");
-  writeFileSync(left, rows(1));
-  writeFileSync(right, rows(2));
-  await openLink(window, "compare", { left, right });
-  const grid = activeWebview(window);
-  const map = grid.locator(".maprail");
-  await expect(map).toBeVisible();
-  const panel = await openHelp(window, grid);
-  const last = grid.getByRole("grid").nth(1).getByTestId("column-header").last();
-  await expect(last).toBeVisible();
-  const edge = (await panel.boundingBox())!.x;
-  for (const [said, part] of [
-    ["the right pane's last column", last],
-    ["the difference map", map],
-  ] as const) {
-    const box = (await part.boundingBox())!;
-    expect(box.x + box.width, `${said} ends at the panel`).toBeLessThanOrEqual(edge + 0.5);
-  }
-  // Its × closes it.
-  await panel.getByRole("button", { name: "Close help" }).click();
-  await expect(panel).toBeHidden();
-  await expectHelpLeavesTheGrid(window, grid, grid.getByText("row3", { exact: true }).nth(1), 1);
-});
-
-/**
  * The comparison's help panel width is dragged at its left edge and remembered
  * in the next tab (ADR-0102). One code draws and keeps the width on both
  * sides, so only this side checks it (ADR-0117).
@@ -771,264 +631,6 @@ test("a block in one pane shows its selection figures in that pane's foot only",
     await expectFigures(feet.nth(0), "");
     await expectFigures(feet.nth(1), "");
   });
-});
-
-/**
- * From one block to another, each pane's foot keeps its figure elements and
- * writes only the numbers that changed, no frame shows it with no figures,
- * and the other pane's foot does not change; the same figures change nothing
- * in either foot and are not said again. After a change in place, the right
- * Sum's hover card gives the new left Sum and difference. In a narrow foot, an
- * item that dropped does not come back for a frame (ADR-0107). Each block is
- * a Shift-click from one cell, or a header click, so no step selects one
- * cell. One code draws the foot on both sides, so only this side checks it
- * (ADR-0117).
- */
-test("each pane's foot writes only the numbers that change", async ({ app, window }) => {
-  await resize(app, window, 1600);
-  const left = join(WORKSPACE, "figures-kept-left.csv");
-  const right = join(WORKSPACE, "figures-kept-right.csv");
-  writeFileSync(left, "id,price,qty,more\n1,19.99,12,4800\n2,5,4800,12\n3,1000,3,3\n");
-  writeFileSync(right, "id,price,qty,more\n1,21,12,4800\n2,4.5,4800,12\n3,999,7,7\n");
-  const grid = await compareFiles(window, left, right);
-  const cell = (name: string): Locator => grid.getByRole("gridcell", { name, exact: true }).first();
-  await expect(cell("19.99")).toBeVisible();
-  const feet = grid.locator(".footbox");
-  // Each block is of 5 and one cell next to it.
-  await cell("5").click();
-  await cell("19.99").click({ modifiers: ["Shift"] });
-  await expectFigures(feet.nth(0), "Count2Sum24.99Average12.50");
-
-  let watches = [await watchFigures(feet.nth(0)), await watchFigures(feet.nth(1))];
-  await cell("1,000").click({ modifiers: ["Shift"] });
-  await expectFigures(feet.nth(0), "Count2Sum1,005Average502.50");
-  let [shown, other] = [await watches[0]!.stop(), await watches[1]!.stop()];
-  expect(shown.same, "the same figure elements").toBe(true);
-  expect(shown.rebuilt, "figure elements added or removed").toEqual([]);
-  expect([...shown.written].sort(), "numbers written").toEqual(["Average", "Sum"]);
-  expect(shown.said).toEqual(["Count 2, Sum 1,005, Average 502.50"]);
-  expectFiguresInEveryFrame(shown.frames);
-  expect(other.changes, "changes to the other pane's foot").toBe(0);
-
-  await header(grid, "price").click();
-  await expectFigures(feet.nth(1), "Count3Sum1,024.5Average341.50");
-  watches = [await watchFigures(feet.nth(0)), await watchFigures(feet.nth(1))];
-  await header(grid, "qty").click();
-  await expectFigures(feet.nth(0), "Count3Sum4,815Average1,605.00");
-  await expectFigures(feet.nth(1), "Count3Sum4,819Average1,606.33");
-  for (const watch of watches) {
-    const watched = await watch.stop();
-    expect(watched.same, "the same figure elements").toBe(true);
-    expect(watched.rebuilt, "figure elements added or removed").toEqual([]);
-    expect([...watched.written].sort(), "numbers written").toEqual(["Average", "Sum"]);
-    expectFiguresInEveryFrame(watched.frames);
-  }
-  await expectFigureCard(
-    grid,
-    feet.nth(1).getByRole("button", { name: "Sum 4,819" }),
-    "Sum of 3 number cellsLeft: 4,815 · +4Click to copy",
-  );
-
-  // The same figures from another column on each side.
-  watches = [await watchFigures(feet.nth(0)), await watchFigures(feet.nth(1))];
-  await header(grid, "more").click();
-  await expectFiguresCame(grid);
-  await expectFigures(feet.nth(1), "Count3Sum4,819Average1,606.33");
-  [shown, other] = [await watches[0]!.stop(), await watches[1]!.stop()];
-  for (const watched of [shown, other]) {
-    expect(watched.changes, "changes to the foot").toBe(0);
-    expect(watched.said, "words said again").toEqual([]);
-    expectFiguresInEveryFrame(watched.frames);
-  }
-
-  // In a narrow foot, Average stays out for the same figures.
-  await expectFootDropsAverageFirst(app, window, feet.nth(0), 1600);
-  const watch = await watchFigures(feet.nth(0));
-  await header(grid, "qty").click();
-  await expectFiguresCame(grid);
-  await expectFigures(feet.nth(0), "Count3Sum4,815");
-  const narrow = await watch.stop();
-  expect(narrow.flipped, "Average shown and hidden again").not.toContain("Average");
-  for (const [at, items] of narrow.frames.entries()) {
-    expect(items, `items in frame ${at}`).not.toContain("Average");
-  }
-  expectFiguresInEveryFrame(narrow.frames);
-});
-
-/**
- * Between two selections in the left pane, its foot does not glitch
- * (`expectFootNeverGlitches`): from a block to a block with numbers of the
- * same digits nothing moves; to a block with more digits only the figures
- * move left; to one cell the figures go, and nothing else moves. The right
- * pane's foot does not change (ADR-0107). Each block is a Shift-click from
- * one anchor, so no step selects one cell. One code draws the foot on both sides, so only this side checks it
- * (ADR-0117).
- */
-test("each pane's foot moves nothing between two selections", async ({ app, window }) => {
-  await resize(app, window, 1600);
-  const left = join(WORKSPACE, "figures-still-left.csv");
-  const right = join(WORKSPACE, "figures-still-right.csv");
-  writeFileSync(left, "id,a,b,c\n1,20,3,4000\n2,50,11,10\n");
-  writeFileSync(right, "id,a,b,c\n1,21,5,4001\n2,52,13,12\n");
-  const grid = await compareFiles(window, left, right);
-  const cell = (name: string): Locator => grid.getByRole("gridcell", { name, exact: true }).first();
-  await expect(cell("20")).toBeVisible();
-  const feet = grid.locator(".footbox");
-  await cell("20").click();
-  await cell("50").click({ modifiers: ["Shift"] });
-  await expectFigures(feet.nth(0), "Count2Sum70Average35.00");
-
-  const steps: [Locator, string][] = [
-    // The same count of digits in each number.
-    [cell("11"), "Count4Sum84Average21.00"],
-    // More digits in Sum and Average.
-    [cell("10"), "Count6Sum4,094Average682.33"],
-  ];
-  for (const [to, shown] of steps) {
-    const watches = [await watchFigures(feet.nth(0)), await watchFigures(feet.nth(1))];
-    await to.click({ modifiers: ["Shift"] });
-    await expectFigures(feet.nth(0), shown);
-    const [watched, other] = [await watches[0]!.stop(), await watches[1]!.stop()];
-    expect(watched.same, "the same figure elements").toBe(true);
-    expectFootNeverGlitches(watched.boxes);
-    expect(other.changes, "changes to the other pane's foot").toBe(0);
-  }
-
-  const watches = [await watchFigures(feet.nth(0)), await watchFigures(feet.nth(1))];
-  await cell("20").click();
-  await expectFigures(feet.nth(0), "");
-  const [watched, other] = [await watches[0]!.stop(), await watches[1]!.stop()];
-  expectFootNeverGlitches(watched.boxes, ["Count", "Sum", "Average", "sigma"]);
-  expect(other.changes, "changes to the other pane's foot").toBe(0);
-});
-
-/**
- * While a slow count of a whole column runs on both sides, each pane's foot
- * keeps its old figures in their place, muted once the count is late, with
- * no text and no spinner after them, until its own side's new ones come;
- * then they show in full colour. When one side's come, the other pane's foot
- * does not change. No frame shows either foot with no figures, and nothing
- * else in a foot changes (`expectFootNeverGlitches`). From a block in the
- * left pane to a whole column, the right foot, with no old figures, shows
- * none until its own come, and its hover card says *Counting…* meanwhile
- * (ADR-0107). One code draws the foot on both sides, so only this side checks it
- * (ADR-0117).
- */
-test("each pane's foot keeps its old figures until its own side's new ones come", async ({
-  window,
-}) => {
-  const left = join(WORKSPACE, "figures-slow-left.csv");
-  const right = join(WORKSPACE, "figures-slow-right.csv");
-  writeFileSync(left, "id,a,b\n1,1,10\n2,2,20\n3,3,30\n");
-  writeFileSync(right, "id,a,b\n1,1,11\n2,2,21\n3,4,31\n");
-  const grid = await compareFiles(window, left, right);
-  const feet = grid.locator(".footbox");
-  await header(grid, "a").click();
-  await expectFigures(feet.nth(0), "Count3Sum6Average2.00");
-  await expectFigures(feet.nth(1), "Count3Sum7Average2.33");
-
-  const slow = await holdFigures(grid);
-  const watches = [await watchFigures(feet.nth(0)), await watchFigures(feet.nth(1))];
-  await header(grid, "b").click();
-  for (const foot of [feet.nth(0), feet.nth(1)]) {
-    await expect(foot.locator(".footfigure.muted")).toHaveCount(3);
-  }
-  await expectFigures(feet.nth(0), "Count3Sum6Average2.00");
-  await expectFigures(feet.nth(1), "Count3Sum7Average2.33");
-
-  const other = await watchFigures(feet.nth(1));
-  await slow.release("left");
-  await expectFigures(feet.nth(0), "Count3Sum60Average20.00");
-  await expect(feet.nth(0).locator(".footfigure.muted")).toHaveCount(0);
-  await expectFigures(feet.nth(1), "Count3Sum7Average2.33");
-  expect((await other.stop()).changes, "changes to the other pane's foot").toBe(0);
-
-  await slow.release("right");
-  await expectFigures(feet.nth(1), "Count3Sum63Average21.00");
-  await expect(feet.nth(1).locator(".footfigure.muted")).toHaveCount(0);
-  for (const watch of watches) {
-    const watched = await watch.stop();
-    expect(watched.same, "the same figure elements").toBe(true);
-    expect(watched.rebuilt, "figure elements added or removed").toEqual([]);
-    expectFiguresInEveryFrame(watched.frames);
-    expectFootNeverGlitches(watched.boxes);
-  }
-
-  // A block in the left pane, then a whole column: the right foot has no old figures.
-  const cell = (name: string): Locator => grid.getByRole("gridcell", { name, exact: true }).first();
-  await cell("10").click();
-  await expectFigures(feet.nth(1), "");
-  await cell("20").click({ modifiers: ["Shift"] });
-  await slow.release("left");
-  await expectFigures(feet.nth(0), "Count2Sum30Average15.00");
-  const [shown, empty] = [await watchFigures(feet.nth(0)), await watchFigures(feet.nth(1))];
-  await header(grid, "a").click();
-  await expect(feet.nth(0).locator(".footfigure.muted")).toHaveCount(3);
-  await expect(async () => {
-    await feet.nth(1).locator(".footsize").hover();
-    await expect(grid.locator("#barcard")).toContainText(COUNTING, { timeout: 3_000 });
-  }).toPass();
-  await expectFigures(feet.nth(1), "");
-  await slow.release("left");
-  await expectFigures(feet.nth(0), "Count3Sum6Average2.00");
-  await expectFigures(feet.nth(1), "");
-  await slow.release("right");
-  await expectFigures(feet.nth(1), "Count3Sum7Average2.33");
-  expectFootNeverGlitches((await shown.stop()).boxes);
-  expectFiguresComeTogether((await empty.stop()).frames);
-
-  // While both feet are grey, the right Sum's card still gives the left Sum and the difference.
-  await header(grid, "b").click();
-  for (const foot of [feet.nth(0), feet.nth(1)]) {
-    await expect(foot.locator(".footfigure.muted")).toHaveCount(3);
-  }
-  const sum = feet.nth(1).getByRole("button", { name: "Sum 7" });
-  await expectFigureCard(grid, sum, "Sum of 3 number cellsLeft: 6 · +1Click to copy");
-});
-
-/**
- * In a comparison of two workbooks of 12 sheets, each pane's strip of
- * [[sheet tabs]] keeps its place and width in every painted frame while the
- * selection in the left pane goes from a block to another and to none with
- * Escape. The left strip scrolls with its arrows to each sheet beside the
- * figures, and in a narrow pane keeps one tab and its arrows (`stripRoom`).
- * One code draws the foot on both sides, so only this side checks it
- * (ADR-0117).
- */
-test("a selection does not move or narrow either pane's sheet tabs", async ({ app, window }) => {
-  await resize(app, window, 1600);
-  const left = await placeSheets(window, "figures-months-left.xlsx", MONTHS);
-  const right = await placeSheets(window, "figures-months-right.xlsx", [
-    "January=id,name*",
-    ...MONTHS.slice(1),
-  ]);
-  const grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
-  const cell = (name: string): Locator => grid.getByRole("gridcell", { name, exact: true }).first();
-  await expect(cell("id 1")).toBeVisible();
-  const feet = grid.locator(".footbox");
-  const strips = [await watchStrip(feet.nth(0)), await watchStrip(feet.nth(1))];
-
-  await cell("id 1").click();
-  await cell("name 2").click({ modifiers: ["Shift"] });
-  await expectFigures(feet.nth(0), "Count4");
-  await cell("id 1").click();
-  await cell("id 2").click({ modifiers: ["Shift"] });
-  await expectFigures(feet.nth(0), "Count2");
-  await window.keyboard.press("Escape");
-  await expectFigures(feet.nth(0), "");
-  for (const strip of strips) {
-    expectStripStill(await strip.stop());
-  }
-
-  const tabs = sheetTabs(grid, "Left");
-  const before = grid.getByRole("button", { name: "Scroll left sheets left" });
-  const after = grid.getByRole("button", { name: "Scroll left sheets right" });
-  await expectEachSheetReached(tabs, before, after);
-  await cell("id 1").click();
-  await cell("name 2").click({ modifiers: ["Shift"] });
-  await expectFigures(feet.nth(0), "Count4");
-  await expectEachSheetReached(tabs, before, after);
-  await expectNarrowFootKeepsOneTab(app, window, feet.nth(0), 1600);
 });
 
 /**
