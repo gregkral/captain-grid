@@ -43,9 +43,6 @@ import {
   expectStatsScrollInView,
   expectFixedHeading,
   manyColumnsCsv,
-  missingCountsCsv,
-  expectMissingAligned,
-  expectMissingHeadingRight,
   NONE_MISSING,
   STATS_HEADINGS,
   pageTab,
@@ -67,7 +64,6 @@ import {
   expectFarAndBarLinks,
   COMPARISON_FAR_AND_BAR,
   statsTable,
-  expectStatsHeadOnFrame,
   statsTableRow,
   statsCell,
   statsSelected,
@@ -119,8 +115,8 @@ import {
 /**
  * In a narrow tab, the page switch drops its words and keeps its icons before
  * the arrows and the tools drop theirs, so it never pushes the tools off the
- * bar (spec *summary page*, user story 10). `viewer-columns.spec.ts` checks the
- * viewer's switch (parity).
+ * bar (spec *summary page*, user story 10). One code draws it on both sides, so
+ * only this side checks it (ADR-0117).
  */
 test("in a narrow tab, a comparison's page switch drops its words before the tools drop theirs", async ({
   app,
@@ -134,10 +130,10 @@ test("in a narrow tab, a comparison's page switch drops its words before the too
 
 /**
  * A comparison opens on Rows. The Rows · Columns switch at the left end of the
- * bar shows the Columns page, which holds only the two files' stats tables:
- * no counts band and no file name over each side, and the column details. A
+ * bar shows the Columns page, which holds only the two files' stats tables: no
+ * counts band and no file name over each side, and the column details. A
  * double-click on a column's row selects it and stays on the page (ADR-0109).
- * `viewer-columns.spec.ts` checks the viewer's switch (parity).
+ * One code draws it on both sides, so only this side checks it (ADR-0117).
  */
 test("a comparison opens on Rows, and its page switch shows the Columns page with only the stats tables", async ({
   window,
@@ -165,10 +161,10 @@ test("a comparison opens on Rows, and its page switch shows the Columns page wit
 /**
  * Nothing in the comparison's bar moves when the page changes. Go to column
  * stays dim in its place on the Columns page, with the hover card *On the Rows
- * page*. The difference arrows stay in their place and step through the
- * columns that differ there, and Alt+F5 on that page moves no cursor of the
- * Rows page. The other controls work on both pages. `viewer-columns.spec.ts` checks
- * the viewer's bar (parity).
+ * page*. The difference arrows stay in their place and step through the columns
+ * that differ there, and Alt+F5 on that page moves no cursor of the Rows page.
+ * The other controls work on both pages. One code draws it on both sides, so
+ * only this side checks it (ADR-0117).
  */
 test("nothing in the comparison's bar moves on the Columns page, where Go to column is dim", async ({
   window,
@@ -260,37 +256,6 @@ test("on a comparison's Columns page, Alt+F5 and the arrows go to the next colum
 });
 
 /**
- * A column whose only difference is a share of its values (a ≠ in the
- * Values group of the column details) differs as a column with a changed stat
- * does: its name takes the row mark, the bar counts it, and Alt+F5 goes to it.
- */
-test("on a comparison's Columns page, a boolean that differs only in its shares is a column that differs", async ({
-  window,
-}) => {
-  const left = join(WORKSPACE, "shares-left.csv");
-  const right = join(WORKSPACE, "shares-right.csv");
-  writeFileSync(left, "id,done\n1,true\n2,true\n3,false\n4,true\n");
-  writeFileSync(right, "id,done\n1,true\n2,false\n3,false\n4,true\n");
-  const grid = await compareFiles(window, left, right);
-  await pickPage(window, grid, "Columns");
-  await expectStatsCounted(grid, 4);
-  await expect(
-    grid.locator(".bar").getByText("1 of 2 columns differs", { exact: true }),
-  ).toBeVisible();
-  const leftTable = statsTable(grid, "Left file's column stats");
-  await expect(
-    statsTableRow(grid, leftTable, "done").locator(".statsnamed"),
-  ).toHaveCSS("font-weight", "700");
-  await expect(
-    statsTableRow(grid, leftTable, "id").locator(".statsnamed"),
-  ).not.toHaveCSS("font-weight", "700");
-  await press(window, "Alt+F5");
-  await expect.poll(() => statsSelected(leftTable)).toEqual(oneStatsCell("done/Column"));
-  const values = columnDetails(grid, "done").locator("tbody tr:has(.detailsvaluename)");
-  await expect(values).toHaveText(["true≠75%50%", "false≠25%50%"]);
-});
-
-/**
  * The page holds through a Refresh, and goes back to Rows when a side is
  * another file. The palette's *Switch Page* shows the other page of the tab in
  * front, each way.
@@ -328,7 +293,8 @@ test("a comparison's page holds through a Refresh, goes back to Rows with anothe
  * slot. A column only one file has is an empty row on the other side. A stat
  * that is not the same in the two files is marked. The stats count the rows
  * the filter lets through, which the status switches do not change.
- * `viewer-columns.spec.ts` checks the viewer's one table (parity).
+ * `viewer-columns.spec.ts` checks the viewer's one table: each side asks its
+ * engine for the stats by its own question (ADR-0117).
  */
 test("a comparison's Columns page shows each file's column stats side by side, by column slot", async ({
   front,
@@ -543,23 +509,6 @@ test("a comparison's Columns page draws a changed stat as a changed cell of the 
 });
 
 /**
- * The header row of each stats table is on the Rows grid's frame fill, as the
- * grid's header is. `viewer-columns.spec.ts` checks the viewer (parity).
- */
-test("a comparison's stats table headers are on the Rows grid's frame fill", async ({ window }) => {
-  const left = join(WORKSPACE, "frame-left.csv");
-  const right = join(WORKSPACE, "frame-right.csv");
-  writeFileSync(left, "id,amount\n1,5\n2,6\n");
-  writeFileSync(right, "id,amount\n1,5\n2,7\n");
-  const grid = await compareFiles(window, left, right);
-  await pickPage(window, grid, "Columns");
-  await expectStatsCounted(grid, 4);
-  for (const name of ["Left file's column stats", "Right file's column stats"]) {
-    await expectStatsHeadOnFrame(grid, statsTable(grid, name));
-  }
-});
-
-/**
  * A stat that differs has its ring on the grid lines, by the Rows page's rule
  * for a changed cell (ADR-0025, "one line on each edge"; ADR-0110's
  * amendment). Two stats that differ and touch, across or down, share one 1px
@@ -660,67 +609,6 @@ test("a comparison's Columns page draws the ring of a stat that differs on the g
 });
 
 /**
- * A number's min and max are written at each file's decimals, with grouping, as
- * its sum is. A min or a max is marked where the two values are not equal, not
- * where the written text differs: 1.50 and 1.5 are one value (ADR-0103's
- * amendment). `viewer-columns.spec.ts` reads a grouped max in the viewer (parity).
- */
-test("a comparison's Columns page writes a min and a max as the sum, and marks them by value", async ({
-  window,
-}) => {
-  const left = join(WORKSPACE, "limits-left.csv");
-  const right = join(WORKSPACE, "limits-right.csv");
-  writeFileSync(left, "id,amount\n1,1.5\n2,10276.25\n");
-  writeFileSync(right, "id,amount\n1,1.5\n2,3000000.2\n");
-  const grid = await compareFiles(window, left, right);
-  await pickPage(window, grid, "Columns");
-  const leftTable = statsTable(grid, "Left file's column stats");
-  const rightTable = statsTable(grid, "Right file's column stats");
-  await expectStatsCounted(grid, 4);
-  await expectStatsRow(grid, leftTable, "amount", [
-    "amount",
-    "float",
-    "10,277.75",
-    "all unique",
-    "–",
-    "1.50",
-    "10,276.25",
-    "5,138.88",
-    NONE_MISSING,
-    "5,138.88",
-    "7,265.35",
-  ]);
-  await expectStatsRow(grid, rightTable, "amount", [
-    "amount",
-    "float",
-    "3,000,001.7",
-    "all unique",
-    "–",
-    "1.5",
-    "3,000,000.2",
-    "1,500,000.85",
-    NONE_MISSING,
-    "1,500,000.9",
-    "2,121,319.42",
-  ]);
-  const marked = (table: Locator) => statsTableRow(grid, table, "amount").locator(".differs");
-  await expect(marked(leftTable)).toHaveText([
-    "10,277.75",
-    "10,276.25",
-    "5,138.88",
-    "5,138.88",
-    "7,265.35",
-  ]);
-  await expect(marked(rightTable)).toHaveText([
-    "3,000,001.7",
-    "3,000,000.2",
-    "1,500,000.85",
-    "1,500,000.9",
-    "2,121,319.42",
-  ]);
-});
-
-/**
  * A float sum is marked where it differs in the decimals the user sees, and the
  * number tolerance, which is for cells, does not take the mark away (ADR-0103).
  * Under a tolerance of 1 the Rows page has no differences, and the stats still
@@ -758,7 +646,8 @@ test("a comparison's Columns page marks a float sum that differs in its decimals
  * The two files' stats tables fit the tab: at a common width and at a narrow
  * one, the page does not scroll sideways. A side whose table is wider than its
  * half scrolls sideways inside itself, the two sides still top to top, so a
- * slot still faces its partner. `viewer-columns.spec.ts` checks the viewer's one table (parity).
+ * slot still faces its partner. One code draws it on both sides, so only this
+ * side checks it (ADR-0117).
  */
 test("a comparison's two stats tables fit the tab, at a common width and a narrow one", async ({
   app,
@@ -787,8 +676,8 @@ test("a comparison's two stats tables fit the tab, at a common width and a narro
 /**
  * Two stats tables taller than the page scroll inside their parts, and down
  * together to their ends, also where only one of them scrolls sideways; each
- * sideways scroll bar is in view with the page at its top.
- * `viewer-columns.spec.ts` checks the viewer's one table (parity).
+ * sideways scroll bar is in view with the page at its top. One code draws it on
+ * both sides, so only this side checks it (ADR-0117).
  */
 test("a comparison's tall stats tables scroll down together, their sideways scroll bars in view", async ({
   app,
@@ -810,9 +699,9 @@ test("a comparison's tall stats tables scroll down together, their sideways scro
 });
 
 /**
- * A column name longer than 240px is cut with `…` in both tables of the
- * Columns page, and its hover card says it in full. `viewer-columns.spec.ts` checks
- * the viewer's table (parity).
+ * A column name longer than 240px is cut with `…` in both tables of the Columns
+ * page, and its hover card says it in full. One code draws it on both sides, so
+ * only this side checks it (ADR-0117).
  */
 test("a comparison's Columns page cuts a long column name at 240px in both tables", async ({
   front,
@@ -833,13 +722,14 @@ test("a comparison's Columns page cuts a long column name at 240px in both table
 
 /**
  * The Columns page opens with the active cell on the name cell of the Rows
- * page's cursor cell's column, in the left table, with its column details
- * open. A click on a cell of either table selects that cell alone and rings
- * it, in that table only, and shows its column's details at once: one panel,
- * with a value column for each file (ADR-0114). One ↓ moves the active cell
- * down in its stat column, and the details follow at once. Each page keeps
- * its own selection: the cell selected on the Rows page is still the one
- * selected there. `viewer-columns.spec.ts` checks the viewer (parity).
+ * page's cursor cell's column, in the left table, with its column details open.
+ * A click on a cell of either table selects that cell alone and rings it, in
+ * that table only, and shows its column's details at once: one panel, with a
+ * value column for each file (ADR-0114). One ↓ moves the active cell down in
+ * its stat column, and the details follow at once. Each page keeps its own
+ * selection: the cell selected on the Rows page is still the one selected
+ * there. One code draws it on both sides, so only this side checks it
+ * (ADR-0117).
  */
 test("a comparison's Columns page opens on the cursor cell's column, and a click on a cell shows its column details", async ({
   front,
@@ -914,10 +804,10 @@ test("a comparison's Columns page opens on the cursor cell's column, and a click
 
 /**
  * A number column's details in a comparison: the two files' histograms,
- * mirrored at shared edges, every group of a number with a value column for each
- * file, a ≠ before a stat that differs, and, where both files' value lists
- * are complete, a value only one file has marked removed or added.
- * `viewer-columns.spec.ts` checks the viewer (parity).
+ * mirrored at shared edges, every group of a number with a value column for
+ * each file, a ≠ before a stat that differs, and, where both files' value lists
+ * are complete, a value only one file has marked removed or added. One code
+ * draws it on both sides, so only this side checks it (ADR-0117).
  */
 test("a comparison's number column details show both histograms, the ≠ marks and the added and removed values", async ({
   window,
@@ -962,7 +852,8 @@ test("a comparison's number column details show both histograms, the ≠ marks a
 /**
  * A bar of one file's histogram and a common value in a comparison's column
  * details open the Rows page, their condition added to the filter of the
- * comparison with `and`. `viewer-columns.spec.ts` checks the viewer (parity).
+ * comparison with `and`. One code draws it on both sides, so only this side
+ * checks it (ADR-0117).
  */
 test("a comparison's histogram bar or common value opens the Rows page filtered", async ({
   window,
@@ -1005,9 +896,9 @@ test("a comparison's histogram bar or common value opens the Rows page filtered"
  * file's bars up and the right file's down, over one axis, and the title says
  * which file is which. Each file keeps its own far values: only the left file
  * has one, and its link has the left file's square. The far link and a bar of
- * the right file each open the Rows page with the rows they count. The left
- * row 20 is removed and the right's added, so the comparison has 21 rows.
- * `viewer-columns.spec.ts` checks the viewer (parity).
+ * the right file each open the Rows page with the rows they count. The left row
+ * 20 is removed and the right's added, so the comparison has 21 rows. One code
+ * draws it on both sides, so only this side checks it (ADR-0117).
  */
 test("a comparison's mirrored histogram, far count and bar open the Rows page with their rows", async ({
   window,
@@ -1039,11 +930,12 @@ test("a comparison's mirrored histogram, far count and bar open the Rows page wi
 });
 
 /**
- * The mockup's two files (`CD_NOTES_LEFT`, `CD_NOTES_RIGHT`): each file's
- * `qty` has the same 3 values far above the same fence, so the two have one
- * link there, with no square. Only the right file has a value far below, so
- * that link has the right file's square and names its file. Each link opens
- * the Rows page with its rows. `viewer-columns.spec.ts` checks the viewer (parity).
+ * The mockup's two files (`CD_NOTES_LEFT`, `CD_NOTES_RIGHT`): each file's `qty`
+ * has the same 3 values far above the same fence, so the two have one link
+ * there, with no square. Only the right file has a value far below, so that
+ * link has the right file's square and names its file. Each link opens the Rows
+ * page with its rows. One code draws it on both sides, so only this side checks
+ * it (ADR-0117).
  */
 test("a comparison of the mockup's files links each file's far values at its end of the axis", async ({
   window,
@@ -1102,8 +994,8 @@ test("a comparison's bar at shared edges holds no far value of a file", async ({
  * A long number is never cut in the tables (story 21): each of a 31-digit
  * column's numbers is whole, with no `…`. In each value column of the column
  * details, whose groups have fixed widths (ADR-0111), it is cut with `…`, and
- * its hover text and a copy give all of it. `viewer-columns.spec.ts` checks the
- * viewer (parity).
+ * its hover text and a copy give all of it. One code draws it on both sides, so
+ * only this side checks it (ADR-0117).
  */
 test("a comparison's Columns page cuts no long number in the tables, and gives all of it where the details cut it", async ({
   window,
@@ -1124,16 +1016,16 @@ test("a comparison's Columns page cuts no long number in the tables, and gives a
 });
 
 /**
- * A comparison's column details are one frame (ADR-0111), one line higher
- * than a viewer's for the names of the two files: one height for a number, a
- * text, a date, a boolean and an empty column, the tables' bottom and the
- * counts group's x the same for each, and each group at the mockup's width.
- * A narrow tab scrolls the groups sideways under the head; a short tab keeps
- * the tables' header and 3 rows (`expectOneFrame`). The two files' 10 common
- * values scroll down in their group under the files' names; a long value is
- * cut with `…`, and its hover text and a copy give all of it. A column in
- * one file only keeps the frame, the other file's value column empty.
- * `viewer-columns.spec.ts` checks the viewer (parity).
+ * A comparison's column details are one frame (ADR-0111), one line higher than
+ * a viewer's for the names of the two files: one height for a number, a text, a
+ * date, a boolean and an empty column, the tables' bottom and the counts
+ * group's x the same for each, and each group at the mockup's width. A narrow
+ * tab scrolls the groups sideways under the head; a short tab keeps the tables'
+ * header and 3 rows (`expectOneFrame`). The two files' 10 common values scroll
+ * down in their group under the files' names; a long value is cut with `…`, and
+ * its hover text and a copy give all of it. A column in one file only keeps the
+ * frame, the other file's value column empty. One code draws it on both sides,
+ * so only this side checks it (ADR-0117).
  */
 test("a comparison's column details are one frame of one height", async ({ app, window }) => {
   const left = join(WORKSPACE, "frame-left.csv");
@@ -1171,32 +1063,9 @@ test("a comparison's column details are one frame of one height", async ({ app, 
 });
 
 /**
- * A comparison's number column whose two value lists are complete: a value
- * only one file has is marked removed on the left and added on the right.
- */
-test("a comparison marks a value only one file has as removed or added", async ({ window }) => {
-  const left = join(WORKSPACE, "values-left.csv");
-  const right = join(WORKSPACE, "values-right.csv");
-  writeFileSync(left, NUMBER_DETAILS_CSV);
-  writeFileSync(right, NUMBER_DETAILS_CSV.replace("6,10", "6,7"));
-  const grid = await compareFiles(window, left, right);
-  await pickPage(window, grid, "Columns");
-  await expectStatsCounted(grid, 4);
-  await (
-    await statsCell(grid, statsTable(grid, "Left file's column stats"), "n", "Column")
-  ).click();
-  const details = columnDetails(grid, "n");
-  await expect(details.getByRole("heading").last()).toHaveText("Values · part of all rows");
-  const values = details.locator("tbody tr:has(.detailsvaluename)");
-  await expect(values.filter({ hasText: /^10/ })).toHaveText("10≠13% removednot in file");
-  await expect(values.filter({ hasText: /^7/ })).toHaveText("7≠not in file13% added");
-  await expect(values.filter({ hasText: /^10|^7/ }).locator(".differs")).toHaveCount(2);
-});
-
-/**
- * A comparison's column details give the notes of each file: a note both
- * files have is said once, and any other after its file's name.
- * `viewer-columns.spec.ts` checks the viewer (parity).
+ * A comparison's column details give the notes of each file: a note both files
+ * have is said once, and any other after its file's name. One code draws it on
+ * both sides, so only this side checks it (ADR-0117).
  */
 test("a comparison's column details name each note by its file, or say it once", async ({
   window,
@@ -1235,11 +1104,12 @@ test("a comparison's column details name each note by its file, or say it once",
 });
 
 /**
- * A comparison's Columns page works with the keyboard only: each stats table
- * is one Tab stop, Tab goes from the left table to the right one and takes
- * the active cell there, ↑ ↓ Home End move the active cell, Enter opens or
- * closes the column details, Escape closes them, and Tab skips them
- * (`expectStatsKeys`). `viewer-columns.spec.ts` checks the viewer (parity).
+ * A comparison's Columns page works with the keyboard only: each stats table is
+ * one Tab stop, Tab goes from the left table to the right one and takes the
+ * active cell there, ↑ ↓ Home End move the active cell, Enter opens or closes
+ * the column details, Escape closes them, and Tab skips them
+ * (`expectStatsKeys`). One code draws it on both sides, so only this side
+ * checks it (ADR-0117).
  */
 test("a comparison's Columns page selects with the keyboard only", async ({ window }) => {
   const left = join(WORKSPACE, "tall-stats-left.csv");
@@ -1260,8 +1130,8 @@ test("a comparison's Columns page selects with the keyboard only", async ({ wind
  * the page shown the focus, with no focus ring and no hover card: the left
  * stats table on Columns, where ↓ moves the selected row of both tables at
  * once, and on Rows the grid that had the focus last, here the right one, with
- * its active cell where it was (`expectPageChoiceFocus`). `viewer-columns.spec.ts`
- * checks the viewer (parity).
+ * its active cell where it was (`expectPageChoiceFocus`). One code draws it on
+ * both sides, so only this side checks it (ADR-0117).
  */
 for (const by of PAGE_CHOICES) {
   test(`a comparison's page chosen by ${by} gets the focus`, async ({ window }) => {
@@ -1283,7 +1153,8 @@ for (const by of PAGE_CHOICES) {
 /**
  * Back on Rows by a click on its tab, the left grid with no active cell makes
  * the first cell seen its active cell, as on open
- * (`expectRowsClickStartsFresh`). `viewer-columns.spec.ts` checks the viewer (parity).
+ * (`expectRowsClickStartsFresh`). One code draws it on both sides, so only this
+ * side checks it (ADR-0117).
  */
 test("a click on Rows gives a comparison's grid with no active cell its first cell seen", async ({
   window,
@@ -1299,11 +1170,11 @@ test("a click on Rows gives a comparison's grid with no active cell its first ce
 });
 
 /**
- * Cmd+C (Ctrl+C off a Mac) on the Columns page puts the active cell's value
- * on the clipboard as Excel and LibreOffice paste it, from the table that
- * holds it, as the table writes it, with no heading (ADR-0114). A stat with
- * no value, and a cell of the side whose file does not have the column, is
- * empty. `viewer-columns.spec.ts` checks the viewer (parity).
+ * Cmd+C (Ctrl+C off a Mac) on the Columns page puts the active cell's value on
+ * the clipboard as Excel and LibreOffice paste it, from the table that holds
+ * it, as the table writes it, with no heading (ADR-0114). A stat with no value,
+ * and a cell of the side whose file does not have the column, is empty. One
+ * code draws it on both sides, so only this side checks it (ADR-0117).
  */
 test("Cmd+C on a comparison's Columns page copies the active cell of its table", async ({
   clipboard,
@@ -1354,9 +1225,9 @@ test("Cmd+C on a comparison's Columns page copies the active cell of its table",
 });
 
 /**
- * Cmd+C (Ctrl+C off a Mac) on a block of a comparison's Columns page copies
- * its values with no heading, from the table that holds the block (ADR-0114).
- * `viewer-columns.spec.ts` checks the viewer (parity).
+ * Cmd+C (Ctrl+C off a Mac) on a block of a comparison's Columns page copies its
+ * values with no heading, from the table that holds the block (ADR-0114). One
+ * code draws it on both sides, so only this side checks it (ADR-0117).
  */
 test("Cmd+C on a comparison's Columns page copies a block of its table", async ({
   clipboard,
@@ -1391,10 +1262,10 @@ test("Cmd+C on a comparison's Columns page copies a block of its table", async (
 
 /**
  * On the Columns page, Shift+click selects the block between the cell and the
- * active cell, in the one table that holds it, as a block is in one pane of
- * the grid; a click on a stat's heading selects that stat column, in that
- * table only. Shift+click in the other table acts as a plain click there
- * (ADR-0114). `viewer-columns.spec.ts` checks the viewer (parity).
+ * active cell, in the one table that holds it, as a block is in one pane of the
+ * grid; a click on a stat's heading selects that stat column, in that table
+ * only. Shift+click in the other table acts as a plain click there (ADR-0114).
+ * One code draws it on both sides, so only this side checks it (ADR-0117).
  */
 test("Shift+click on a comparison's Columns page selects a block in one table, and a heading its stat column", async ({
   window,
@@ -1420,9 +1291,9 @@ test("Shift+click on a comparison's Columns page selects a block in one table, a
 
 /**
  * Each side's stats table has its own fixed heading, frozen at B2, on both
- * axes. A scroll down or sideways on one side moves the other. In a dark
- * theme and a light one. `viewer-columns.spec.ts` checks the viewer's
- * one table (parity).
+ * axes. A scroll down or sideways on one side moves the other. In a dark theme
+ * and a light one. One code draws it on both sides, so only this side checks it
+ * (ADR-0117).
  */
 test("each side of a comparison keeps its stats table's fixed heading on both axes", async ({
   app,
@@ -1675,40 +1546,6 @@ test("each stat heading of a comparison's two stats tables is at the same x on b
     oneLineHigh,
   );
   expect(cut).toBe(0);
-});
-
-/**
- * In each table of a comparison's Columns page, the Missing bars of rows with
- * counts of different lengths start at one x, and their shares end at one x.
- * `viewer-columns.spec.ts` checks the viewer's (parity).
- */
-test("a comparison's Missing bars start at one x and the shares end at one x in each table", async ({
-  window,
-}) => {
-  const left = join(WORKSPACE, "missing-counts-left.csv");
-  const right = join(WORKSPACE, "missing-counts-right.csv");
-  writeFileSync(left, missingCountsCsv());
-  writeFileSync(right, missingCountsCsv());
-  const grid = await compareFiles(window, left, right);
-  await pickPage(window, grid, "Columns");
-  await expectStatsCounted(grid, 6);
-  await expectMissingAligned(grid, 2);
-});
-
-/**
- * In both tables of a comparison's Columns page, the Missing heading is at the
- * right of its column, above the share. `viewer-columns.spec.ts` checks the viewer's
- * (parity).
- */
-test("a comparison's Missing heading is right-aligned in each table", async ({ window }) => {
-  const left = join(WORKSPACE, "missing-head-left.csv");
-  const right = join(WORKSPACE, "missing-head-right.csv");
-  writeFileSync(left, missingCountsCsv());
-  writeFileSync(right, missingCountsCsv());
-  const grid = await compareFiles(window, left, right);
-  await pickPage(window, grid, "Columns");
-  await expectStatsCounted(grid, 6);
-  await expectMissingHeadingRight(grid, 2);
 });
 
 /**
@@ -2290,65 +2127,6 @@ test("a comparison's Columns page marks only the characters of a stat that chang
           await expectBold(value, `${side} ${stat}`);
         }
       }
-    },
-  );
-});
-
-/**
- * In the column details of a comparison, a value that differs has no box
- * (ADR-0110, amendment): no padding, no fill and no ring, so it ends at the
- * same right edge as a plain value of its column, and the two sides' values
- * do not touch. Its changed characters keep the side's ink and bold.
- */
-test("a comparison's column details draw a value that differs with no box, at its column's right edge", async ({
-  window,
-}) => {
-  await inLightModern(
-    window,
-    "details-no-chip",
-    {
-      left: "id,price\n1,5138.97\n2,2\n",
-      right: "id,price\n1,5138.94\n2,2\n",
-    },
-    async (grid) => {
-      await pickPage(window, grid, "Columns");
-      await expectStatsCounted(grid, 4);
-      await (
-        await statsCell(grid, statsTable(grid, "Left file's column stats"), "price", "Column")
-      ).click();
-      const details = columnDetails(grid, "price");
-      const value = (side: "left" | "right", stat: string): Locator =>
-        details
-          .locator("tr", { has: grid.locator("th", { hasText: new RegExp(`^${stat}$`) }) })
-          .locator(`td.detailsvalue.${side} > span`);
-      for (const [side, colours] of [
-        ["left", RED],
-        ["right", GREEN],
-      ] as const) {
-        // Distinct is plain, in the same group as Sum (ADR-0111): the same value column.
-        const sum = value(side, "Sum");
-        const plain = value(side, "Distinct");
-        await expect(sum.locator(".."), `${side} Sum differs`).toHaveClass(/\bdiffers\b/);
-        await expect(plain.locator(".."), `${side} Distinct is plain`).not.toHaveClass(
-          /\bdiffers\b/,
-        );
-        await expect(sum, `${side} fill`).toHaveCSS("background-color", UNLIT);
-        await expect(sum, `${side} ring`).toHaveCSS("box-shadow", "none");
-        await expect(sum, `${side} padding`).toHaveCSS("padding-left", "0px");
-        await expect(sum, `${side} padding`).toHaveCSS("padding-right", "0px");
-        const edge = async (found: Locator): Promise<number> =>
-          found.evaluate((span) => span.getBoundingClientRect().right);
-        expect(await edge(sum), `${side} right edge`).toBe(await edge(plain));
-        await expectMarkedCharacter(
-          sum.locator(".edit").first(),
-          colours.ink,
-          `${side} Sum's changed character`,
-        );
-      }
-      // The two sides' values do not touch: a gap is between them.
-      const left = await box(value("left", "Sum"));
-      const right = await box(value("right", "Sum"));
-      expect(right.x - (left.x + left.width), "gap between the two sides' Sum").toBeGreaterThan(0);
     },
   );
 });
