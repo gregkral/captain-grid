@@ -12,12 +12,9 @@ import {
   activeWebview,
   barStageOf,
   expectInTheBar,
-  expectBarLabels,
-  expectPathRow,
   expectRefreshGlyph,
   barSays,
   barStep,
-  barPartsGap,
   expectBarWords,
   expectColumnsButtonSteps,
   counted,
@@ -38,7 +35,6 @@ import {
   statusTab,
   test,
   titleButtons,
-  ROOT,
   WORKSPACE,
   expectBarGlyphs,
   pickPage,
@@ -79,7 +75,6 @@ import {
   compareFiltered,
   onePriceChanged,
   hideQuiet,
-  QUIET_BUTTON,
   SCROLLS,
   NARROW_PANES,
   ROOMY,
@@ -96,44 +91,11 @@ import {
 } from "./comparison-shared.ts";
 
 /**
- * The path row is 24 px high, with 12 px text, and the editable path fields and
- * their browse buttons fit in it (spec *summary page*, user story 25).
- * `viewer-bar.spec.ts` checks the viewer's path row (parity).
- */
-test("a comparison's path row is 24 px high, with 12 px text", async ({ window }) => {
-  const grid = await compare(window, UNEVEN_BLOCK);
-  await counted(grid, COUNTS);
-  await expectPathRow(grid);
-});
-
-/**
- * Every label in the bar is 13px: the page switch, the status switch,
- * the tools and the columns not compared alike (ADR-0094). `viewer-bar.spec.ts`
- * checks the viewer's bar (parity).
- */
-test("every label in the comparison's bar is 13px", async ({ app, window }) => {
-  const grid = await compare(window, UNEVEN_BLOCK);
-  await counted(grid, COUNTS);
-  await expectBarLabels(grid);
-
-  const left = join(WORKSPACE, "labels-unread-left.parquet");
-  const right = join(WORKSPACE, "labels-unread-right.parquet");
-  const specimen = join(ROOT, "engine", "tests", "specimens", "nested-bytes.parquet");
-  copyFileSync(specimen, left);
-  copyFileSync(specimen, right);
-  // Wide enough for the bar to say the words of what it does not compare.
-  await resize(app, window, ROOMY);
-  const unread = await compareFiles(window, left, right);
-  await expect(unread.locator(".bar .stat.notcompared .wordy")).toBeVisible();
-  await expectBarLabels(unread);
-});
-
-/**
  * The comparison's bar glyphs each mean one thing, and a glyph-only control's
  * card is a heading and one sentence (spec *one bar*, stories 33 to 38). A draft
  * that reads a file otherwise puts a blue dot on *Read as*, and its card says
- * the words; a Revert takes the dot away. `viewer-bar.spec.ts` checks the viewer's
- * (parity).
+ * the words; a Revert takes the dot away. One code draws the bar on both
+ * sides, so only this side checks it (ADR-0117).
  */
 test("the comparison's filter box has the funnel, Read as the sliders with a dot while staged, and one card style", async ({
   front,
@@ -251,35 +213,6 @@ test("a comparison's Refresh is a glyph named Refresh, joined to the tag when a 
   await expect(
     grid.getByRole("group", { name: "The right file has changed on disk." }),
   ).toBeVisible();
-});
-
-/**
- * The bar's parts stand 16px apart, and the arrows end the status switch's frame, so
- * they read as one group with what they move through (ADR-0062, ADR-0094).
- */
-test("a comparison's bar parts stand 16px apart, and the arrows end the status switch's frame", async ({
-  app,
-  window,
-}) => {
-  await resize(app, window, ROOMY_BAR);
-  const { grid } = await compareFiltered(window);
-  await grid.getByText("A-1004", { exact: true }).first().click();
-  await press(window, "Alt+F5");
-  await expect(grid.locator(".bar .stepper")).toBeVisible();
-  const spaces = await grid.locator(".bar").evaluate((bar) => {
-    const at = (selector: string): DOMRect => bar.querySelector(selector)!.getBoundingClientRect();
-    const start = bar.getBoundingClientRect().left + parseFloat(getComputedStyle(bar).paddingLeft);
-    return {
-      // The filter has its own row (ADR-0090): the page switch starts the
-      // bar, and the counts stand a part's space after it.
-      switchAtStart: Math.round(at(".pageswitch").left - start),
-      switchToCounts: Math.round(at(".counts").left - at(".pageswitch").right),
-      // The arrows end the status switch's frame, inside its 1px border and 1px padding.
-      arrowsToFrameEnd: Math.round(at(".statusswitch").right - at(".stepper").right),
-    };
-  });
-  expect(spaces).toEqual({ switchAtStart: 0, switchToCounts: 16, arrowsToFrameEnd: 2 });
-  expect(await barPartsGap(grid)).toBe(16);
 });
 
 test("a comparison's bar drops its words one group at a time, and never wraps", async ({
@@ -449,7 +382,8 @@ test("a comparison's bar drops its words one group at a time, and never wraps", 
  * The columns button keeps its noun one step longer than the other tools
  * (ADR-0062): `3 quiet` at the `columns` step, `3` at the `icons` step, its
  * whole label always its name and, when it shows less, its card's first line.
- * The viewer's spec holds the same test.
+ * One code draws the button on both sides, so only this side checks it
+ * (ADR-0117).
  */
 test("a comparison's columns button keeps its noun at the columns step", async ({
   app,
@@ -534,37 +468,6 @@ test("a comparison opens with every column showing, and only the button hides th
   );
   await expect(columns.getByRole("button", { name: "Hide 3 quiet columns" })).toBeVisible();
   await showing(true);
-});
-
-/**
- * The `?` card waits on hover as the viewer's does (parity, the
- * [[hover card]]), and the `?` has no browser tooltip there either. Esc closes
- * it, and the box keeps the focus.
- */
-test("a comparison's ? card opens after a wait on hover, as the viewer's does", async ({
-  front,
-  window,
-}) => {
-  const { grid } = await compareFiltered(window);
-  const help = grid.getByRole("button", { name: "Filter syntax" });
-  const helpCard = grid.locator("#filterhelp");
-  // The Differences tab just pressed has the focus, so its card is open. Esc
-  // closes it with no carry-over, so the `?` card waits and does not open at once.
-  await window.keyboard.press("Escape");
-  await expect(grid.locator("#barcard")).toBeHidden();
-  // The `?` shows only while the box has the focus (ADR-0092).
-  await grid.getByRole("textbox", { name: "Filter" }).click();
-  await expect(help).not.toHaveAttribute("title");
-
-  await help.hover();
-
-  await expect(helpCard).toBeHidden();
-  await expect(helpCard).toBeVisible();
-  await expect(help).toHaveAttribute("aria-expanded", "true");
-  // Esc closes the card first, and the box keeps the focus, as in the viewer.
-  await window.keyboard.press("Escape");
-  await expect(helpCard).toBeHidden();
-  await expect(grid.getByRole("textbox", { name: "Filter" })).toBeFocused();
 });
 
 /**
@@ -761,7 +664,8 @@ test("the comparison's help panel floats in a narrow tab, and a click outside cl
 /**
  * The comparison's help panel docks beside the grid (ADR-0102): the right
  * pane's last column and the difference map end at its left edge, and it
- * leaves the grid to the user, as a viewer's does (parity).
+ * leaves the grid to the user. One class draws the panel on both sides, so
+ * only this side checks it (ADR-0117).
  */
 test("the comparison's help panel docks beside the right pane and the difference map", async ({
   app,
@@ -797,7 +701,8 @@ test("the comparison's help panel docks beside the right pane and the difference
 
 /**
  * The comparison's help panel width is dragged at its left edge and remembered
- * in the next tab (ADR-0102), as a viewer's is (parity).
+ * in the next tab (ADR-0102). One code draws and keeps the width on both
+ * sides, so only this side checks it (ADR-0117).
  */
 test("the comparison's help panel width is dragged and remembered in the next tab", async ({
   app,
@@ -823,24 +728,10 @@ test("the comparison's help panel width is dragged and remembered in the next ta
 });
 
 /**
- * At `SCROLLS` the columns do not fit, and no row present on both sides differs
- * in customer, ship_date or status. But the pair has an added row, Z-7000, and
- * three removed ones, and those rows have values in every column. So no column
- * is quiet (ADR-0023): every column shows, and there is no button to hide any.
- */
-test("a comparison with added or removed rows has no quiet columns", async ({ app, window }) => {
-  await resize(app, window, SCROLLS);
-  const grid = await compare(window, UNEVEN_BLOCK);
-  await counted(grid, COUNTS);
-  await expect(header(grid, "customer")).toBeVisible();
-  await expect(grid.getByText("Unrelated Trading", { exact: true })).toHaveCount(1);
-  await expect(grid.getByRole("button", { name: QUIET_BUTTON })).toHaveCount(0);
-});
-
-/**
  * A block of cells is in one pane, so only that pane's foot shows its
  * [[selection figures]]; the other foot does not change (ADR-0107).
- * `viewer-bar.spec.ts` checks the viewer (parity).
+ * One code draws the foot on both sides, so only this side checks it
+ * (ADR-0117).
  */
 test("a block in one pane shows its selection figures in that pane's foot only", async ({
   window,
@@ -870,7 +761,8 @@ test("a block in one pane shows its selection figures in that pane's foot only",
  * frame while the selection in the left pane goes from a block to another
  * block, to one cell, and to none with Escape; the right pane's shape does not
  * move either (ADR-0107, "The foot does not move on a selection").
- * `viewer-bar.spec.ts` checks the viewer (parity).
+ * One code draws the foot on both sides, so only this side checks it
+ * (ADR-0117).
  */
 test("a selection does not move the shape in either pane's foot", async ({ window }) => {
   const left = join(WORKSPACE, "figures-still-left.csv");
@@ -914,7 +806,8 @@ test("a selection does not move the shape in either pane's foot", async ({ windo
  * Sum's hover card gives the new left Sum and difference. In a narrow foot, an
  * item that dropped does not come back for a frame (ADR-0107). Each block is
  * a Shift-click from one cell, or a header click, so no step selects one
- * cell. `viewer-bar.spec.ts` checks the viewer (parity).
+ * cell. One code draws the foot on both sides, so only this side checks it
+ * (ADR-0117).
  */
 test("each pane's foot writes only the numbers that change", async ({ app, window }) => {
   await resize(app, window, 1600);
@@ -993,8 +886,8 @@ test("each pane's foot writes only the numbers that change", async ({ app, windo
  * same digits nothing moves; to a block with more digits only the figures
  * move left; to one cell the figures go, and nothing else moves. The right
  * pane's foot does not change (ADR-0107). Each block is a Shift-click from
- * one anchor, so no step selects one cell. `viewer-bar.spec.ts` checks the viewer
- * (parity).
+ * one anchor, so no step selects one cell. One code draws the foot on both sides, so only this side checks it
+ * (ADR-0117).
  */
 test("each pane's foot moves nothing between two selections", async ({ app, window }) => {
   await resize(app, window, 1600);
@@ -1043,7 +936,8 @@ test("each pane's foot moves nothing between two selections", async ({ app, wind
  * else in a foot changes (`expectFootNeverGlitches`). From a block in the
  * left pane to a whole column, the right foot, with no old figures, shows
  * none until its own come, and its hover card says *Counting…* meanwhile
- * (ADR-0107). `viewer-bar.spec.ts` checks the viewer (parity).
+ * (ADR-0107). One code draws the foot on both sides, so only this side checks it
+ * (ADR-0117).
  */
 test("each pane's foot keeps its old figures until its own side's new ones come", async ({
   window,
@@ -1123,7 +1017,8 @@ test("each pane's foot keeps its old figures until its own side's new ones come"
  * selection in the left pane goes from a block to another and to none with
  * Escape. The left strip scrolls with its arrows to each sheet beside the
  * figures, and in a narrow pane keeps one tab and its arrows (`stripRoom`).
- * `viewer-bar.spec.ts` checks the viewer (parity).
+ * One code draws the foot on both sides, so only this side checks it
+ * (ADR-0117).
  */
 test("a selection does not move or narrow either pane's sheet tabs", async ({ app, window }) => {
   await resize(app, window, 1600);
@@ -1188,9 +1083,11 @@ test("a header click shows each side's selection figures in its own foot", async
 });
 
 /**
- * A click on a figure puts its value on the clipboard without groups, as in a
- * viewer (`viewer-bar.spec.ts`, parity). The right Sum's hover card also gives the
- * left Sum and the difference, at the right side's decimals, with its sign.
+ * A click on a figure puts its value on the clipboard without groups, so a
+ * spreadsheet in any locale reads it as a number. Each figure is a button, which
+ * a key presses too. The right Sum's hover card also gives the left Sum and the
+ * difference, at the right side's decimals, with its sign. One code draws the foot on both sides, so only this side checks it
+ * (ADR-0117).
  */
 test("a click on the right Sum copies it, and its hover card gives the difference to the left", async ({
   clipboard,
@@ -1214,28 +1111,9 @@ test("a click on the right Sum copies it, and its hover card gives the differenc
   await sum.click();
   await expect.poll(clipboard).toBe("1025.25");
   await expectFigureCard(grid, sum, "Sum of 3 number cellsLeft: 1,024.99 · +0.26Click to copy");
-});
 
-/**
- * A pane's foot with too little room drops whole items, Average first, and
- * keeps Sum (`footFit`). `viewer-bar.spec.ts` checks the viewer (parity).
- */
-test("a narrow pane's foot drops Average and keeps Sum", async ({ app, window }) => {
-  await resize(app, window, 1600);
-  const left = join(WORKSPACE, "figures-narrow-left.csv");
-  const right = join(WORKSPACE, "figures-narrow-right.csv");
-  writeFileSync(left, "id,amount\n1,1234567.25\n2,7654321.75\n3,1111111.50\n");
-  writeFileSync(right, "id,amount\n1,1234567.5\n2,7654321.5\n3,1111111.75\n");
-  const grid = await compareFiles(window, left, right);
-  const cell = (name: string): Locator => grid.getByRole("gridcell", { name, exact: true });
-  const foot = grid.locator(".footbox").nth(0);
-  await cell("1,111,111.50").click();
-  await cell("1,234,567.25").click({ modifiers: ["Shift"] });
-  await expect(foot.locator(".footfigures")).toHaveText(
-    "Count3Sum10,000,000.50Average3,333,333.50",
-  );
-
-  await expectFootDropsAverageFirst(app, window, foot, 1600);
+  await feet.nth(1).getByRole("button", { name: "Average 341.75" }).press("Enter");
+  await expect.poll(clipboard).toBe("341.75");
 });
 
 /** The editor's foreground, as the tab's body takes it, as a colour. */

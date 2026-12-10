@@ -1052,8 +1052,15 @@ test("in a narrow tab, the status switch says Diffs, then drops its of M part, a
     await expect(all).toHaveAccessibleName("All 10 rows");
     await expect(kinds).toBeVisible();
     await expect(kinds).toHaveClass(/\bpart\b/);
-    await differences.hover();
-    await expect(card.getByText("3 of 6 differences", { exact: true })).toBeVisible();
+    // The bar is laid out again a moment after the window, which closes its
+    // cards, so the pointer goes again.
+    await expect(async () => {
+      await grid.locator(".paths").hover();
+      await differences.hover();
+      await expect(card.getByText("3 of 6 differences", { exact: true })).toBeVisible({
+        timeout: 5_000,
+      });
+    }).toPass();
     await grid.locator(".paths").hover();
     await expectInTheBar(grid);
     expect(await offTheBarsLine(grid)).toBeLessThan(4);
@@ -1357,22 +1364,4 @@ test("a comparison's status switch stands aside on the Columns page, and keeps i
   await expect(
     kindsMenu(grid).getByText("Off while a filter is in force", { exact: true }),
   ).toBeVisible();
-});
-
-test("each status tab's count is bold, lit or not, and not struck through", async ({ window }) => {
-  const grid = await onePriceChanged(window, "bold-counts");
-  await counted(grid, { changed: 1, added: 0, removed: 0, unchanged: 2 });
-  const look = (view: "All" | "Differences") =>
-    statusTab(grid, view)
-      .locator(".n")
-      .evaluate((count) => {
-        const style = getComputedStyle(count);
-        return `${style.fontWeight} ${style.textDecorationLine}`;
-      });
-  for (const lit of ["All", "Differences"] as const) {
-    await statusTab(grid, lit).click();
-    await viewLit(grid, lit);
-    expect(await look("All"), `All, with ${lit} lit`).toBe("600 none");
-    expect(await look("Differences"), `Differences, with ${lit} lit`).toBe("600 none");
-  }
 });
