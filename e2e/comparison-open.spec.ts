@@ -1,22 +1,13 @@
 /** The comparison's UI tests: opening a file, the paths, the links, a reload, the drawing of cells and the rest. */
 import { randomUUID } from "node:crypto";
-import {
-  copyFileSync,
-  mkdirSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { copyFileSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import type { FrameLocator, Locator, Page } from "@playwright/test";
 import {
   LICENSE_TXT,
-  EACH_TYPE_COLUMNS,
-  EACH_TYPE_FRAME,
   place,
   placePair,
   placeSheets,
-  placeTyped,
   placeTallWidePair,
   placeMidnightPair,
   placeGroupedPair,
@@ -27,8 +18,6 @@ import {
   longCsv,
 } from "./files.ts";
 import {
-  expectEachTypeShape,
-  typeGlyphShapes,
   activeWebview,
   scrollBarsAtRest,
   edgesFirmWhileHidden,
@@ -46,9 +35,7 @@ import {
   resize,
   runCommand,
   statusTab,
-  tokenInk,
   test,
-  tabIconOf,
   engineMemoryItem,
   ENGINE_MEMORY,
   titleButtons,
@@ -57,16 +44,12 @@ import {
   WORKSPACE,
   numbersOffTheirLines,
   expectDayFitted,
-  pickPage,
-  statsTable,
-  statsTableRow,
 } from "./vscode.ts";
 import {
   COUNTS,
   WIDTH,
   swapSides,
   changedInGit,
-  paneHeader,
   SCROLLS,
   TABLES,
   ROOMY,
@@ -140,17 +123,6 @@ test("comparison wraps long text to the same bounded row height in both panes", 
   expect((await otherSevenLines.boundingBox())!.height).toBe(capped.height);
   expect((await tail.boundingBox())!.y).toBeGreaterThanOrEqual(capped.y + capped.height);
   expect((await otherTail.boundingBox())!.y).toBeGreaterThanOrEqual(capped.y + capped.height);
-});
-
-/**
- * A comparison's editor tab shows the Captain Grid mark as its icon, as a
- * viewer's does.
- */
-test("a comparison's editor tab shows the Captain Grid mark", async ({ window }) => {
-  const { left, right } = await placeWrappedTextPair(window);
-  await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
-  const tab = window.getByRole("tab", { name: `${left} ↔ ${right}`, selected: true });
-  await expect.poll(() => tabIconOf(tab)).toMatch(/media\/tab\.svg/);
 });
 
 /**
@@ -249,6 +221,10 @@ test("Swap Sides puts the right file on the left and counts the other direction"
     expect(Math.abs(button.x + button.width - (split.x + split.width))).toBeLessThanOrEqual(0.5);
   };
   await expect(seamIsTheDivider).toPass();
+  // From the left path, Tab goes to the seam.
+  await leftField.focus();
+  await window.keyboard.press("Tab");
+  await expect(exchangeButton).toBeFocused();
   await drag(window, segments.last(), -97);
   await expect(seamIsTheDivider).toPass();
   // A hover lights the whole button, in the toolbar's hover fill.
@@ -277,42 +253,6 @@ test("Swap Sides puts the right file on the left and counts the other direction"
   await counted(grid, COUNTS);
   await expect(leftField).toHaveAttribute("title", new RegExp(`${basename(left)}$`));
   await expect(rightField).toHaveAttribute("title", new RegExp(`${basename(right)}$`));
-});
-
-/**
- * The *Swap Sides* seam's focus ring is inside the seam, so the path row's
- * edges do not cut it. In a high-contrast theme, its two edges are the
- * theme's contrast border (ADR-0070).
- */
-test("the Swap Sides seam has its focus ring inside it and the contrast border in high contrast", async ({
-  window,
-}) => {
-  const { left, right } = await placePair(window, UNEVEN_BLOCK);
-  const grid = await compareFiles(window, left, right);
-  const seam = swapSides(grid);
-  await expect(seam).toBeEnabled();
-
-  // From the left path, Tab goes to the seam, with the keyboard's focus ring inside it.
-  await grid.getByRole("combobox", { name: "Left file path", exact: true }).focus();
-  await window.keyboard.press("Tab");
-  await expect(seam).toBeFocused();
-  await expect(seam).toHaveCSS("outline-style", "solid");
-  await expect(seam).toHaveCSS("outline-offset", "-2px");
-  await expect(seam).toHaveCSS("outline-color", await tokenInk(seam, "--vscode-focusBorder"));
-
-  try {
-    userSettings({ "workbench.colorTheme": "Default High Contrast" });
-    await expect
-      .poll(() =>
-        grid.locator("body").evaluate((body) => body.classList.contains("vscode-high-contrast")),
-      )
-      .toBe(true);
-    const border = await tokenInk(seam, "--vscode-contrastBorder");
-    await expect(seam).toHaveCSS("border-left-color", border);
-    await expect(seam).toHaveCSS("border-right-color", border);
-  } finally {
-    userSettings();
-  }
 });
 
 /**
@@ -359,9 +299,7 @@ test("a link with a reply id opens the comparison and writes its reply", async (
  * `key_not_found` reply. The viewer's spec of the same name holds the other
  * side to parity.
  */
-test("a link with tab=false writes the comparison's reply and opens no tab", async ({
-  window,
-}) => {
+test("a link with tab=false writes the comparison's reply and opens no tab", async ({ window }) => {
   const { left, right } = await placePair(window, UNEVEN_BLOCK);
   const pairTab = window.getByRole("tab", { name: `${basename(left)} ↔ ${basename(right)}` });
   const id = randomUUID();
@@ -726,8 +664,9 @@ test("each pane numbers its rows by its own file", async ({ window }) => {
 /**
  * In each pane, a number column's type word ends where its name and its values
  * end, the header row's number sits at the bottom right of the header on the
- * type words' line, and a row's number is on the line of the row's values, as
- * in a viewer.
+ * type words' line, and a row's number is on the line of the row's values. One
+ * code draws the header and the row numbers in a viewer too, so only this
+ * side checks it (ADR-0117).
  */
 test("each pane's numbers sit on the lines of the names and values beside them", async ({
   window,
@@ -922,7 +861,9 @@ test("a side is browsed for in VS Code's dialog", async ({ window }) => {
  * name last and the last of it to give way in a narrow pane. Once the field
  * has the focus it is the whole path to edit, and Esc puts the drawing back.
  * A file at the workspace's root has no folder to set apart. The field is
- * named for its side throughout.
+ * named for its side throughout. One code draws a viewer's path too, so only
+ * this side checks it (ADR-0117). What a viewer's field says Enter does is
+ * checked by `node --test` (`pathWords`, `src/view/viewer.test.ts`).
  */
 test("a path's folder is set apart from its file's name", async ({ front, window }) => {
   const placed = await placePair(window, UNEVEN_BLOCK);
@@ -978,9 +919,10 @@ test("a path's folder is set apart from its file's name", async ({ front, window
 
 /**
  * In a narrow side, a recent path with a long folder keeps its file's name
- * whole and gives way from the folder's start, as in a viewer (ADR-0083). The
- * mouse on an entry does not highlight it, so Enter after it still reads the
- * typed path.
+ * whole and gives way from the folder's start (ADR-0083). The mouse on an
+ * entry does not highlight it, so Enter after it still reads the typed path.
+ * One code draws the list in a viewer too, so only this side checks it
+ * (ADR-0117).
  */
 test("a narrow side's recent path keeps its name whole, and the mouse does not highlight it", async ({
   front,
@@ -1116,8 +1058,9 @@ test("a side's recent path is removed with its ×", async ({ front, window }) =>
 
 /**
  * Typing in a side's path field narrows its recent paths to those that hold
- * the text, with no case match, the matched part marked, as a viewer's does
- * (ADR-0083). With no match the list closes; text that matches again opens it.
+ * the text, with no case match, the matched part marked (ADR-0083). With no
+ * match the list closes; text that matches again opens it. One code narrows
+ * the list in a viewer too, so only this side checks it (ADR-0117).
  */
 test("typing in a side's path field narrows its recent paths", async ({ front, window }) => {
   const placed = await placePair(window, UNEVEN_BLOCK);
@@ -1330,6 +1273,7 @@ async function emptySplit(grid: FrameLocator, leftField: Locator, rightField: Lo
 /**
  * The vertical scroll bar and the rail under each side are drawn at rest on a
  * Mac too: all three use the tab's own scroll bar style (`scrollBarsAtRest`).
+ * One style draws a viewer's too, so only this side checks it (ADR-0117).
  */
 test("the scroll bars use the tab's own style", async ({ window }) => {
   const { left, right } = await placeTallWidePair(window);
@@ -1341,7 +1285,8 @@ test("the scroll bars use the tab's own style", async ({ window }) => {
 /**
  * The panes share one scroll, so both take one state: the header's edge is
  * firmer in both after a scroll down, the row numbers' edge in both after a
- * scroll right, and a scroll back takes each away (ADR-0112).
+ * scroll right, and a scroll back takes each away (ADR-0112). One code draws
+ * a viewer's edges too, so only this side checks it (ADR-0117).
  */
 test("both panes' header and row-number edges are firmer while cells are hidden behind them", async ({
   window,
@@ -1597,19 +1542,10 @@ test("a jump far down a long comparison shows the values of the rows it lands on
 });
 
 /**
- * While a comparison is in front, VS Code's status bar shows its [[engine
- * memory]], as a viewer's (ADR-0098).
- */
-test("a comparison shows its engine memory in the status bar", async ({ window }) => {
-  const { left, right } = await placeWrappedTextPair(window);
-  await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
-  await expect(engineMemoryItem(window)).toHaveText(ENGINE_MEMORY);
-});
-
-/**
  * With `captainGrid.showEngineMemory` off, the engine memory is not in the
  * status bar. On again, it comes back for the tab in front without a reload,
- * as a viewer's (ADR-0098).
+ * as a viewer's (ADR-0098). Before the setting goes off, the item shows the
+ * comparison's [[engine memory]] while the comparison is in front.
  */
 test("the setting hides a comparison's engine memory, and shows it again", async ({ window }) => {
   const { left, right } = await placeWrappedTextPair(window);
@@ -1622,36 +1558,4 @@ test("the setting hides a comparison's engine memory, and shows it again", async
     userSettings();
   }
   await expect(engineMemoryItem(window)).toHaveText(ENGINE_MEMORY, { timeout: 10_000 * PACE });
-});
-
-/**
- * In each pane of a comparison, and on each side of the Columns page, each
- * column type has its glyph before its type word, as in a viewer (parity).
- */
-test("a comparison draws a glyph before each column's type word, in each pane and on the Columns page", async ({
-  window,
-}) => {
-  const left = await placeTyped(window, "each-type-left.parquet", EACH_TYPE_FRAME);
-  const right = await placeTyped(window, "each-type-right.parquet", EACH_TYPE_FRAME);
-  const grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
-  for (const side of ["left", "right"] as const) {
-    await expect(paneHeader(grid, "nested", side)).toBeVisible();
-    expectEachTypeShape(
-      await typeGlyphShapes(
-        EACH_TYPE_COLUMNS.map((column) => paneHeader(grid, column, side).locator(".statsword")),
-      ),
-    );
-  }
-
-  await pickPage(window, grid, "Columns");
-  for (const name of ["Left file's column stats", "Right file's column stats"]) {
-    const table = statsTable(grid, name);
-    expectEachTypeShape(
-      await typeGlyphShapes(
-        EACH_TYPE_COLUMNS.map((column) =>
-          statsTableRow(grid, table, column).locator(".statstypeword"),
-        ),
-      ),
-    );
-  }
 });

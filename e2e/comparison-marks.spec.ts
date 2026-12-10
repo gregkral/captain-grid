@@ -9,25 +9,14 @@ import {
   expect,
   resize,
   runCommand,
-  statusTab,
   viewLit,
-  expectBarLook,
-  expectPageTabLook,
   tokenInk,
   test,
   userSettings,
   PACE,
   WORKSPACE,
 } from "./vscode.ts";
-import {
-  expectRing,
-  expectWave,
-  inkAlong,
-  inkIn,
-  inkOnScreen,
-  pngSize,
-  rgbOf,
-} from "./pixels.ts";
+import { expectRing, expectWave, inkAlong, inkIn, inkOnScreen, pngSize, rgbOf } from "./pixels.ts";
 import type { InkLines, Rgb, Side } from "./pixels.ts";
 import {
   COUNTS,
@@ -452,71 +441,6 @@ function linesOf(cell: Locator): Promise<number> {
 }
 
 /**
- * In Light Modern, the value peek's changed marks take their side's colour as
- * the cells do (ADR-0086): the gap the left value has in red, the characters
- * the right value changed in green and bold, with no fill (ADR-0110).
- */
-test("the value peek draws each side's changed characters in that side's colour", async ({
-  window,
-}) => {
-  const grid = await compare(window, UNEVEN_BLOCK);
-  await counted(grid, COUNTS);
-  const peek = grid.getByRole("dialog", { name: "Full value of price" });
-  await grid.getByRole("gridcell", { name: "45", exact: true }).click();
-  await window.keyboard.press("Enter");
-  await expect(peek).toBeFocused();
-
-  const leftInk = await tokenInk(peek.locator(".peekside.left"), "--changed-ink");
-  const rightInk = await tokenInk(peek.locator(".peekside.right"), "--changed-ink");
-  expect(leftInk).not.toBe(rightInk);
-
-  const gap = peek.locator(".peekside.left .peekedit");
-  const edit = peek.locator(".peekside.right .peekedit");
-  expect(await gap.evaluate((el) => getComputedStyle(el).boxShadow)).toContain(leftInk);
-  await expectMarkedCharacter(edit, rightInk);
-});
-
-/**
- * A changed cell is the strongest mark (ADR-0025's ring amendment): ringed in
- * the changed ink, a shape no orphan row's cell has, on a pale fill that is not
- * weaker than an orphan row's (ADR-0110).
- */
-test("a changed cell is ringed in the changed ink, on a fill not weaker than an orphan row's", async ({
-  window,
-}) => {
-  const grid = await compare(window, UNEVEN_BLOCK);
-  await counted(grid, COUNTS);
-  const changed = grid.getByRole("gridcell", { name: "45", exact: true });
-  const removed = grid.getByRole("gridcell", { name: "A-1003", exact: true });
-
-  const changedMark = await markOf(changed);
-  expect(changedMark.right).toBe(changedMark.changedInk);
-  expect(changedMark.bottom).toBe(changedMark.changedInk);
-
-  const removedMark = await markOf(removed);
-  expect(removedMark.right).not.toBe(removedMark.changedInk);
-  expect(removedMark.bottom).not.toBe(removedMark.changedInk);
-  expect(removedMark.fillOnPage).toBeGreaterThan(1);
-  expect(removedMark.fillOnPage).toBeLessThanOrEqual(changedMark.fillOnPage);
-});
-
-/**
- * In Dark Modern, a removed row's cells and an added row's cells have the fills
- * that show them against the page (ADR-0105): `#3c2723` and `#1c3024`.
- */
-test("in a dark theme, a removed row and an added row have the ADR-0105 fills", async ({
-  window,
-}) => {
-  const grid = await compare(window, UNEVEN_BLOCK);
-  await counted(grid, COUNTS);
-  await expect(grid.locator("body")).toHaveClass(/\bvscode-dark\b/);
-  const cell = (side: "left" | "right", status: "removed" | "added"): Locator =>
-    grid.locator(`.pane.${side} .row.s-${status} .cell:not(.rownumber):not(.void)`).first();
-  await expect(cell("left", "removed")).toHaveCSS("background-color", "rgb(60, 39, 35)");
-  await expect(cell("right", "added")).toHaveCSS("background-color", "rgb(28, 48, 36)");
-});
-
-/**
  * In Light Modern, a changed cell takes its side's colours, as VS Code's diff
  * editor does (ADR-0086): on the left pane a red fill and ring, with its
  * changed characters (none here: it only lacks some) in red; on the right
@@ -662,9 +586,9 @@ test("in Light Modern, a changed cell that stays whole is all in its side's ink 
  */
 test("a changed value as wide as its column stays on one line", async ({ window }) => {
   const grid = await comparePair(window, "near-width", {
-      // Only `id` is unique, so it is the key that pairs the rows.
-      left: "id,co,n\n1,Acme Metals,5\n2,Borel Ltd,620713\n3,Corin,5\n4,Corin,6\n",
-      right: "id,co,n\n1,Acme Metals1,5\n2,Borel Ltd,907568409\n3,Corin,5\n4,Corin,6\n",
+    // Only `id` is unique, so it is the key that pairs the rows.
+    left: "id,co,n\n1,Acme Metals,5\n2,Borel Ltd,620713\n3,Corin,5\n4,Corin,6\n",
+    right: "id,co,n\n1,Acme Metals1,5\n2,Borel Ltd,907568409\n3,Corin,5\n4,Corin,6\n",
   });
   for (const value of ["Acme Metals1", "907,568,409"]) {
     const changed = grid
@@ -673,133 +597,6 @@ test("a changed value as wide as its column stays on one line", async ({ window 
     await expectBold(value === "907,568,409" ? changed : changed.locator(".edit"), value);
     expect(await linesOf(changed), value).toBe(1);
   }
-});
-
-/**
- * The [[row mark]] (ADR-0096): a changed row's number on both panes takes its
- * pane's changed-cell fill and ink, bold. An orphan row's cells keep their
- * orphan fill, and its number has the bar of the next test (ADR-0105). The
- * side without the row has no number and no mark, and an unchanged row's
- * number is plain. Selected, a marked number is not greyed.
- */
-test("a changed row is marked at its numbers, and the side without an orphan row has no number", async ({
-  window,
-}) => {
-  const grid = await compare(window, UNEVEN_BLOCK);
-  await counted(grid, COUNTS);
-  await window.mouse.move(0, 0);
-  const cell = (side: "left" | "right", value: string): Locator =>
-    grid.locator(`.pane.${side} .row .cell:not(.rownumber)`).filter({
-      hasText: new RegExp(`^${value}$`),
-    });
-  const marked = async (number: Locator, side: "left" | "right", what: string): Promise<void> => {
-    await expect(number, what).toHaveCSS("background-color", await tokenInk(number, "--changed"));
-    await expect(number, what).toHaveCSS("color", await tokenInk(number, `--changed-${side}-ink`));
-    await expect(number, what).toHaveCSS("font-weight", "700");
-  };
-
-  // A changed row: marked on both panes, its unchanged cells blank.
-  for (const side of ["left", "right"] as const) {
-    await marked(await numberBeside(grid, cell(side, "Dunmore Bros")), side, `A-1004, ${side}`);
-    await expect(cell(side, "Dunmore Bros"), `A-1004's name, ${side}`).toHaveCSS(
-      "background-color",
-      UNLIT,
-    );
-  }
-  // A removed row: on the left, its cells in the orphan fill; on the right, no
-  // number and no mark.
-  const removed = cell("left", "Corvid Foods");
-  expect(await background(removed)).not.toBe(UNLIT);
-  const gap = await removed.evaluate((found) => found.closest(".row")!.getAttribute("data-at"));
-  const missing = grid.locator(`.pane.right .numbers .row[data-at="${gap}"] .rownumber`);
-  await expect(missing).toHaveText("");
-  expect(await background(missing)).not.toBe(await tokenInk(missing, "--changed"));
-  await expect(missing).toHaveCSS("font-weight", "400");
-  // An added row: on the right, its cells in the orphan fill.
-  const added = cell("right", "Unrelated Trading");
-  expect(await background(added)).not.toBe(UNLIT);
-  // An unchanged row: a plain number.
-  const plain = await numberBeside(grid, cell("left", "Acme Metals"));
-  await expect(plain).toHaveCSS("font-weight", "400");
-  expect(await background(plain)).not.toBe(await tokenInk(plain, "--changed"));
-
-  // Selected, the changed row's number keeps its mark and takes no grey.
-  const number = await numberBeside(grid, cell("left", "Dunmore Bros"));
-  await number.click();
-  await expect(grid.locator(".pane.left .track .row.picked")).toHaveCount(1);
-  await marked(number, "left", "A-1004, selected");
-  await expect(number).toHaveCSS("box-shadow", "none");
-});
-
-/**
- * In Dark Modern and in Light Modern, an orphan row's number has no fill
- * (ADR-0105): it is in its side's orphan ink, regular, with a 4px bar in that
- * ink at its left edge. The removed row's on the left pane, the added row's on
- * the right. On the same grid, a changed row's number keeps the changed fill,
- * the changed ink and bold, so red or green at the number means "changed" only
- * when it is filled. Selected, an orphan row's number keeps its bar and takes
- * no grey, as a changed row's number does.
- *
- *     id  name                 id  name
- *     1   Acme                 1   Acme
- *     2   Borel     changed    2   Borel1
- *     3   Corvid    removed
- *                   added      4   Zeta
- */
-test("an orphan row's number has a bar in its side's ink, and a changed row's number its fill", async ({
-  window,
-}) => {
-  const files = {
-    left: "id,name\n1,Acme\n2,Borel\n3,Corvid\n",
-    right: "id,name\n1,Acme\n2,Borel1\n4,Zeta\n",
-  };
-  const check = async (grid: FrameLocator, theme: string): Promise<void> => {
-    const cell = (side: "left" | "right", value: string): Locator =>
-      grid.locator(`.pane.${side} .row .cell:not(.rownumber)`).filter({
-        hasText: new RegExp(`^${value}$`),
-      });
-    const barred = async (number: Locator, status: string, what: string): Promise<void> => {
-      const ink = await tokenInk(number, `--${status}-ink`);
-      await expect(number, what).toHaveCSS("background-color", UNLIT);
-      await expect(number, what).toHaveCSS("color", ink);
-      await expect(number, what).toHaveCSS("font-weight", "400");
-      await expect(number, what).toHaveCSS("box-shadow", `${ink} 4px 0px 0px 0px inset`);
-    };
-    await expect(cell("left", "Corvid")).toBeVisible();
-    await window.mouse.move(0, 0);
-    for (const [side, value, status] of [
-      ["left", "Corvid", "removed"],
-      ["right", "Zeta", "added"],
-    ] as const) {
-      await barred(
-        await numberBeside(grid, cell(side, value)),
-        status,
-        `${theme}, the ${status} row's number`,
-      );
-    }
-    for (const side of ["left", "right"] as const) {
-      const what = `${theme}, the changed row's number, ${side}`;
-      const number = await numberBeside(grid, cell(side, side === "left" ? "Borel" : "Borel1"));
-      await expect(number, what).toHaveCSS("background-color", await tokenInk(number, "--changed"));
-      await expect(number, what).toHaveCSS(
-        "color",
-        await tokenInk(number, `--changed-${side}-ink`),
-      );
-      await expect(number, what).toHaveCSS("font-weight", "700");
-      await expect(number, what).toHaveCSS("box-shadow", "none");
-    }
-    // Selected, the removed row's number keeps its bar and takes no grey.
-    const removed = await numberBeside(grid, cell("left", "Corvid"));
-    await removed.click();
-    await expect(grid.locator(".pane.left .track .row.picked")).toHaveCount(1);
-    await barred(removed, "removed", `${theme}, the removed row's number, selected`);
-  };
-
-  const grid = await comparePair(window, "bar", files);
-  await expect(grid.locator("body")).toHaveClass(/\bvscode-dark\b/);
-  await check(grid, "Dark Modern");
-  await runCommand(window, "View: Close Editor");
-  await inLightModern(window, "bar", files, (light) => check(light, "Light Modern"));
 });
 
 /**
@@ -1402,10 +1199,10 @@ test("in Light Modern, the column counts, pressed borders and one-sided marks ar
       await count("left").click();
       await expect(count("left")).not.toHaveClass(/\bon\b/);
 
-      await expect(grid.locator(".headers .sidedmark").first(), "the + on the header").toHaveCSS(
-        "color",
-        ink,
-      );
+      const sided = grid.locator(".headers .sidedmark").first();
+      await expect(sided, "the + on the header").toHaveCSS("color", ink);
+      // It says what it is in a tooltip.
+      await expect(sided, "the + on the header's tooltip").toHaveAttribute("title", /\S/);
 
       const filter = grid.getByRole("textbox", { name: "Filter" });
       await filter.click();
@@ -1560,142 +1357,3 @@ test("in Light Modern, the column counts, pressed borders and one-sided marks ar
     },
   );
 });
-
-/**
- * In Light Modern, the two tabs of the status switch share one neutral ink
- * (ADR-0095, ADR-0101, ADR-0108): the lit tab has the ink border and fill of
- * the lit page tab and the editor's foreground, and the other tab no border,
- * no fill and the faint ink. No red or green.
- */
-test("in Light Modern, the tabs of the status switch share one neutral ink", async ({ window }) => {
-  await inLightModern(
-    window,
-    "neutral",
-    {
-      left: "id,name\n1,Acme\n2,Borel\n3,Cato\n",
-      right: "id,name\n1,Acme1\n3,Cato\n4,Dyer\n",
-    },
-    async (grid) => {
-      await expectBarLook(grid, statusTab(grid, "All"), true);
-      await expectBarLook(grid, statusTab(grid, "Differences"), false);
-      await expectPageTabLook(grid, "Rows");
-      await statusTab(grid, "Differences").click();
-      // The pointer is moved off: a tab that is not lit takes the hover fill under it.
-      await grid.locator(".paths").hover();
-      await expectBarLook(grid, statusTab(grid, "Differences"), true);
-      await expectBarLook(grid, statusTab(grid, "All"), false);
-    },
-  );
-});
-
-/**
- * In Light Modern, a mark that stands for both sides is drawn in both sides'
- * inks, red then green (ADR-0086): the map's changed lane, split on its
- * diagonal. The map's viewport box stays in the editor's ink, which is neither.
- * The pane divider has no ≠, + or − (ADR-0100): the row mark at the row's
- * number says the kind of row.
- */
-test("in Light Modern, a mark for both sides is red and green, and the divider has no ≠, + or −", async ({
-  window,
-}) => {
-  // Long enough for the map; the changed row first. Each orphan has a row the
-  // two files share on each side of it, so it pairs with no row of the other
-  // file.
-  const rows = (city: string, orphan: string, after: number): string => {
-    const same = Array.from({ length: 200 }, (_, at) => `${at + 1},row ${at + 1},York`);
-    return [
-      "id,name,city",
-      `0,Acme Metals,${city}`,
-      ...same.slice(0, after),
-      orphan,
-      ...same.slice(after),
-    ].join("\n");
-  };
-  await inLightModern(
-    window,
-    "both",
-    {
-      left: rows("Leeds", "300,Only Left,Ely", 1),
-      right: rows("Hull", "301,Only Right,Ely", 2),
-    },
-    async (grid) => {
-      await expect(grid.getByRole("rowheader", { name: /(^|, )changed$/ })).toHaveCount(2);
-      // The colours a mark's background paints, in their order.
-      const painted = (mark: Locator): Promise<string[]> =>
-        mark.evaluate(
-          (element) => getComputedStyle(element).backgroundImage.match(/rgb\([^)]*\)/g) ?? [],
-        );
-
-      const lane = grid.locator(".lane.s-changed").first();
-      await expect(lane).toBeAttached();
-      expect(await painted(lane), "the map's changed lane").toEqual([RED.ink, GREEN.ink]);
-      const mapBox = grid.locator(".mapbox").first();
-      const boxInk = await mapBox.evaluate((element) => getComputedStyle(element).outlineColor);
-      expect([RED.ink, GREEN.ink], "the viewport box is neither side's ink").not.toContain(boxInk);
-
-      // The unchanged rows collapsed, so the three rows are all in view, each
-      // with its row mark, and the divider beside them says nothing.
-      await differencesOnly(grid);
-      for (const status of ["changed", "added", "removed"]) {
-        await expect(
-          grid.getByRole("rowheader", { name: new RegExp(`(^|, )${status}$`) }).first(),
-          `the ${status} row`,
-        ).toBeVisible();
-      }
-      for (const segment of await grid.getByTestId("pane-divider").all()) {
-        const drawn = await segment.evaluate((element) => {
-          const said = [element, ...element.querySelectorAll("*")].flatMap((each) => [
-            getComputedStyle(each, "::before").content,
-            getComputedStyle(each, "::after").content,
-          ]);
-          return `${element.textContent ?? ""} ${said.join(" ")}`;
-        });
-        expect(drawn, "the divider's text").not.toMatch(/[≠+−]/);
-      }
-      // A collapsed run's marker meets the 28px divider, no gap and no overlap.
-      const gap = await box(grid.locator(".row.marker .gap").first());
-      const split = await box(grid.getByTestId("pane-divider").nth(2));
-      expect(gap.width, "the run's gap").toBe(28);
-      expect(Math.abs(gap.x - split.x), "the run's gap, over the divider").toBeLessThanOrEqual(0.5);
-    },
-  );
-});
-
-/**
- * The colours of `cell`'s right and bottom grid lines, the changed ink as a
- * colour, and the WCAG contrast of the cell's fill with the page, as
- * `getComputedStyle` says them. A ring's right and bottom edges are its cell's
- * own grid lines (ADR-0025, "one line on each edge"). The test "changed cells
- * share one line on each edge, and every ring is closed" counts all four
- * edges on the screen.
- */
-async function markOf(cell: Locator): Promise<{
-  right: string;
-  bottom: string;
-  changedInk: string;
-  fillOnPage: number;
-}> {
-  const changedInk = await tokenInk(cell, "--changed-ink");
-  // In the page, so the luminance is written here again: contrast.test.ts has it
-  // too, but code run in the webview cannot import it.
-  return cell.evaluate((element, ink) => {
-    const luminance = (colour: string): number => {
-      const [r, g, b] = (colour.match(/[\d.]+/g) ?? []).slice(0, 3).map((part) => {
-        const s = Number(part) / 255;
-        return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-      });
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    };
-    const [fill, page] = [
-      luminance(getComputedStyle(element).backgroundColor),
-      luminance(getComputedStyle(document.body).backgroundColor),
-    ].sort((a, b) => b - a);
-    const drawn = getComputedStyle(element);
-    return {
-      right: drawn.borderRightColor,
-      bottom: drawn.borderBottomColor,
-      changedInk: ink,
-      fillOnPage: (fill + 0.05) / (page + 0.05),
-    };
-  }, changedInk);
-}

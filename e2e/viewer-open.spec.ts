@@ -1,13 +1,6 @@
 /** The viewer's UI tests: opening a file, the paths, the links, a reload, the drawing of cells and the rest. */
 import { randomUUID } from "node:crypto";
-import {
-  appendFileSync,
-  copyFileSync,
-  mkdirSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { appendFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import {
@@ -19,7 +12,6 @@ import {
   place,
   placeSheets,
   placeTyped,
-  placeTallWidePair,
   placeUnnamedPair,
   placeMidnightPair,
   placeGroupedPair,
@@ -35,15 +27,11 @@ import {
   inkAndMark,
   typeGlyphShapes,
   activeWebview,
-  scrollBarsAtRest,
-  edgesFirmWhileHidden,
   answerDialog,
-  expectRecentCutAndHovered,
   tabIconOf,
   engineMemoryItem,
   ENGINE_MEMORY,
   expect,
-  explorerItem,
   explorerMenu,
   linkReply,
   literal,
@@ -55,7 +43,6 @@ import {
   resize,
   PACE,
   WORKSPACE,
-  numbersOffTheirLines,
   expectDayFitted,
   statsTable,
   statsTableRow,
@@ -400,46 +387,15 @@ test("a screen reader reads the viewer as a grid of the whole file", async ({ wi
 });
 
 /**
- * A viewer's editor tab shows the Captain Grid mark as its icon, as a
- * comparison's does.
+ * A viewer's editor tab shows the Captain Grid mark as its icon. One host
+ * function (`tabIcon`) gives it to both kinds of tab, so only this side
+ * checks it (ADR-0117).
  */
 test("a viewer's editor tab shows the Captain Grid mark", async ({ window }) => {
   const name = await place(window, FRUIT_PARQUET);
   await explorerMenu(window, name, "Open with Captain Grid");
   const tab = window.getByRole("tab", { name: new RegExp(`^${literal(name)}`), selected: true });
   await expect.poll(() => tabIconOf(tab)).toMatch(/media\/tab\.svg/);
-});
-
-/**
- * A viewer's path is drawn as a comparison's is: its folder set apart from its
- * file's name, the name last; and, not being a field, says nothing of Enter.
- */
-test("a viewer's path sets its folder apart from its file's name", async ({ window }) => {
-  const name = await place(window, SHARED_ROWS_CSV);
-  const folder = "nested";
-  const nested = join(WORKSPACE, folder);
-  mkdirSync(nested, { recursive: true });
-  renameSync(join(WORKSPACE, name), join(nested, name));
-  try {
-    await runCommand(window, "Refresh Explorer");
-    await (await explorerItem(window, folder)).click();
-    await explorerMenu(window, name, "Open with Captain Grid");
-    const grid = activeWebview(window);
-    const shownFolder = grid.getByText(new RegExp(`^${literal(folder)}[\\\\/]$`));
-    const shownName = grid.getByText(name, { exact: true });
-    await expect(shownFolder).toBeVisible();
-    await expect(shownName).toBeVisible();
-    expect((await shownName.boundingBox())!.x).toBeGreaterThan(
-      (await shownFolder.boundingBox())!.x,
-    );
-    // A field, which opens what is typed there rather than comparing it.
-    const field = grid.getByRole("combobox", { name: "File path", exact: true });
-    await field.focus();
-    await expect(field).toHaveAccessibleDescription("Enter to open · Esc to cancel");
-    await expect(grid.getByText(/Enter to compare/)).toHaveCount(0);
-  } finally {
-    rmSync(nested, { recursive: true, force: true });
-  }
 });
 
 /**
@@ -503,49 +459,6 @@ test("a viewer's path is pointed at another file, typed or browsed for", async (
     window.getByRole("tab", { name: orders, exact: true, selected: true }),
   ).toBeVisible();
   await expectRows(grid, [...LET_THROUGH, ...HELD_BACK], ["carol"]);
-});
-
-/**
- * A recent path with a folder too long for the list keeps its file's name
- * whole and gives way from the folder's start (ADR-0083). The mouse on an
- * entry does not highlight it, so Enter after it still reads the typed path.
- */
-test("a viewer's recent path keeps its name whole, and the mouse does not highlight it", async ({
-  window,
-}) => {
-  const csv = await place(window, SHARED_ROWS_CSV);
-  const orders = basename(ORDERS_XLSX);
-  const segments = Array.from({ length: 6 }, (_, at) => `exports-${at}-kept-for-a-long-time`);
-  const folder = join(...segments);
-  mkdirSync(join(WORKSPACE, folder), { recursive: true });
-  copyFileSync(join(WORKSPACE, csv), join(WORKSPACE, folder, csv));
-  try {
-    const { grid } = await openOrders(window);
-    const field = grid.getByRole("combobox", { name: "File path", exact: true });
-    const list = grid.getByRole("listbox", { name: /recent paths?$/ });
-    await field.fill(join(folder, csv));
-    await field.press("Enter");
-    await expect(grid.getByText("carol", { exact: true })).toBeVisible();
-    await field.fill(join(WORKSPACE, orders));
-    await field.press("Enter");
-    await expect(
-      window.getByRole("tab", { name: orders, exact: true, selected: true }),
-    ).toBeVisible();
-
-    // The file in the long folder is offered, and the typed name keeps it there.
-    await field.click();
-    await expect(list).toBeVisible();
-    await field.fill(csv);
-    const entry = list.getByRole("option", { name: new RegExp(literal(csv)) });
-    await expectRecentCutAndHovered(entry, field, csv, segments.at(-1)!);
-
-    // Enter reads the typed path, the file beside the workbook.
-    await window.keyboard.press("Enter");
-    await expect(window.getByRole("tab", { name: csv, exact: true, selected: true })).toBeVisible();
-    await expect(field).toHaveValue(`‎${csv}‎`);
-  } finally {
-    rmSync(join(WORKSPACE, segments[0]), { recursive: true, force: true });
-  }
 });
 
 /**
@@ -654,53 +567,6 @@ test("a viewer's recent path is removed with Shift+Delete", async ({ window }) =
 });
 
 /**
- * Typing in a viewer's path field narrows its recent paths to those that hold
- * the text, with no case match, the matched part marked (ADR-0083). With no
- * match the list closes; text that matches again opens it again.
- */
-test("typing in a viewer's path field narrows its recent paths", async ({ window }) => {
-  const csv = await place(window, SHARED_ROWS_CSV);
-  const parquet = await place(window, FRUIT_PARQUET);
-  const orders = basename(ORDERS_XLSX);
-  const { grid } = await openOrders(window);
-  const field = grid.getByRole("combobox", { name: "File path", exact: true });
-  const list = grid.getByRole("listbox", { name: /recent paths?$/ });
-  for (const path of [csv, parquet]) {
-    await field.fill(path);
-    await field.press("Enter");
-    await expect(
-      window.getByRole("tab", { name: path, exact: true, selected: true }),
-    ).toBeVisible();
-  }
-
-  await field.click();
-  await expect(list.getByRole("option", { name: new RegExp(literal(csv)) })).toHaveCount(1);
-  await window.keyboard.type("ORDE");
-  await expect(list.getByRole("option", { name: new RegExp(literal(csv)) })).toHaveCount(0);
-  const entry = list.getByRole("option", { name: new RegExp(literal(orders)) });
-  await expect(entry.locator("mark")).toHaveText("orde");
-
-  // No match closes the list; text that matches again opens it again.
-  await window.keyboard.type("zzz");
-  await expect(list).toBeHidden();
-  await expect(field).toHaveAttribute("aria-expanded", "false");
-  for (let at = 0; at < 3; at++) {
-    await window.keyboard.press("Backspace");
-  }
-  await expect(entry).toBeVisible();
-
-  await window.keyboard.press("ArrowDown");
-  await expect(list.getByRole("option", { selected: true })).toHaveAccessibleName(
-    new RegExp(literal(orders)),
-  );
-  await window.keyboard.press("Enter");
-  await expect(
-    window.getByRole("tab", { name: orders, exact: true, selected: true }),
-  ).toBeVisible();
-  await expect(grid.getByText("Köln", { exact: true }).first()).toBeVisible();
-});
-
-/**
  * *Captain Grid: Viewer* from the palette: a tab with no file, its path field
  * empty over an empty grid, and nothing read until a file is chosen in it. A
  * relative path is found from the workspace folder; once read, the tab is a
@@ -735,36 +601,6 @@ test("Captain Grid: Viewer from the palette chooses its file in its tab", async 
   await expect(grid.getByText("carol", { exact: true })).toBeVisible();
   await expect(grid.getByRole("rowheader", { name: "2", exact: true })).toBeVisible();
   await expect(field).toHaveValue(`\u200e${csv}\u200e`);
-});
-
-/**
- * A number column's type word ends where its name and its values end, the
- * header row's number sits at the bottom right of the header on the type
- * words' line, and a row's number is on the line of the row's values, as in
- * each pane of a comparison. The column is wider than its name, as a long
- * number makes it.
- */
-test("a viewer's numbers sit on the lines of the names and values beside them", async ({
-  window,
-}) => {
-  const name = "aligned-viewer.csv";
-  writeFileSync(
-    join(WORKSPACE, name),
-    "order_id,customer\n1,Jessop Freight\n2,Iver Chemical\n21000000,Harrow\n",
-  );
-  try {
-    await runCommand(window, "Refresh Explorer");
-    await explorerMenu(window, name, "Open with Captain Grid");
-    const grid = activeWebview(window);
-    await expect(grid.getByText("21,000,000", { exact: true })).toBeVisible();
-    const off = await numbersOffTheirLines(grid, "left", "order_id", "2");
-    expect(off.type, "type word").toBeLessThanOrEqual(1);
-    expect(off.header, "header number").toBeLessThanOrEqual(2);
-    expect(off.headerRight, "header number's right edge").toBeLessThanOrEqual(1);
-    expect(off.row, "row number").toBeLessThanOrEqual(1);
-  } finally {
-    rmSync(join(WORKSPACE, name), { force: true });
-  }
 });
 
 /**
@@ -820,87 +656,6 @@ test("the first row's number set to -1 or 0 counts an open viewer's rows from it
   } finally {
     rmSync(join(WORKSPACE, name), { force: true });
   }
-});
-
-/**
- * How a box is painted, as the eye sees it: its own fill, or the first one
- * behind it, and the marks laid over it. With `y`, what is painted at that
- * height in the box's column instead.
- */
-function painted(box: Locator, y?: number): Promise<{ fill: string; marks: string }> {
-  return box.evaluate((element, y) => {
-    const left = element.getBoundingClientRect().left;
-    const start = y === undefined ? element : document.elementFromPoint(left + 2, y)!;
-    let fill = "rgba(0, 0, 0, 0)";
-    for (let at: Element | null = start; at; at = at.parentElement) {
-      fill = getComputedStyle(at).backgroundColor;
-      if (fill !== "rgba(0, 0, 0, 0)" && fill !== "transparent") {
-        break;
-      }
-    }
-    return { fill, marks: getComputedStyle(start).boxShadow };
-  }, y);
-}
-
-/**
- * The row-number column sits on a background of its own, so it reads as where
- * a row is rather than one more column of values; the header's corner above it
- * shares it; and a cell selected in its row leaves it as it was.
- */
-test("the viewer's row numbers sit on a background of their own", async ({ window }) => {
-  const name = await place(window, SHARED_ROWS_CSV);
-  await explorerMenu(window, name, "Open with Captain Grid");
-  const grid = activeWebview(window);
-  const number = grid.getByRole("rowheader", { name: "2", exact: true });
-  const value = grid.getByRole("gridcell", { name: "alice", exact: true });
-  await expect(value).toBeVisible();
-
-  const before = await painted(number);
-  const unpicked = await painted(value);
-  expect(before.fill).not.toBe(unpicked.fill);
-  // The header's corner, level with the names, over the numbers.
-  const level = await grid
-    .getByTestId("column-header")
-    .first()
-    .evaluate((name) => {
-      const box = name.getBoundingClientRect();
-      return box.top + box.height / 2;
-    });
-  expect((await painted(number, level)).fill).toBe(before.fill);
-
-  await value.click();
-  // Off the cell, so what it wears is the selection and not the pointer's shade.
-  await window.mouse.move(0, 0);
-  // The click has landed once the cell wears the selection.
-  await expect.poll(async () => (await painted(value)).marks).not.toBe(unpicked.marks);
-  expect(await painted(number)).toEqual(before);
-});
-
-/**
- * The vertical scroll bar and the rail are drawn at rest on a Mac too: both
- * use the tab's own scroll bar style (`scrollBarsAtRest`).
- */
-test("the scroll bars use the tab's own style", async ({ window }) => {
-  const { left } = await placeTallWidePair(window);
-  await explorerMenu(window, left, "Open with Captain Grid");
-  const grid = activeWebview(window);
-  await expect(grid.getByRole("gridcell", { name: "c01 r0", exact: true })).toBeVisible();
-  await scrollBarsAtRest(grid, 1);
-});
-
-/**
- * While rows are hidden behind the header, the rule below it is firmer, and
- * while columns are hidden behind the row numbers, the rule beside them is
- * (ADR-0112). A scroll back takes each away.
- */
-test("the viewer's header and row-number edges are firmer while cells are hidden behind them", async ({
-  window,
-}) => {
-  const { left } = await placeTallWidePair(window);
-  await explorerMenu(window, left, "Open with Captain Grid");
-  const grid = activeWebview(window);
-  await expect(grid.getByRole("gridcell", { name: "c01 r0", exact: true })).toBeVisible();
-  await edgesFirmWhileHidden(grid, 1);
 });
 
 /**
@@ -1198,20 +953,10 @@ test("a jump far down a long file shows the values of the rows it lands on", asy
 });
 
 /**
- * While a viewer is in front, VS Code's status bar shows its [[engine
- * memory]], as a comparison's (ADR-0098).
- */
-test("a viewer shows its engine memory in the status bar", async ({ window }) => {
-  const name = await place(window, FRUIT_PARQUET);
-  await explorerMenu(window, name, "Open with Captain Grid");
-  await expect(activeWebview(window).getByTestId("column-header").first()).toBeVisible();
-  await expect(engineMemoryItem(window)).toHaveText(ENGINE_MEMORY);
-});
-
-/**
  * With `captainGrid.showEngineMemory` off, the engine memory is not in the
  * status bar. On again, it comes back for the tab in front without a reload
- * (ADR-0098).
+ * (ADR-0098). Before the setting goes off, the item shows the viewer's
+ * [[engine memory]] while the viewer is in front.
  */
 test("the setting hides a viewer's engine memory, and shows it again", async ({ window }) => {
   const name = await place(window, FRUIT_PARQUET);
@@ -1260,8 +1005,8 @@ test("a long read's ghost says the engine memory", async ({ window }) => {
  * Each column type has a glyph before its type word, on the Rows page and on
  * the Columns page: int and float share `#`. It is hidden from a screen
  * reader, in the word's ink, and in the mark colour in the active column. A
- * click on the word still opens the column's stats. `comparison-open.spec.ts`
- * checks each pane (parity).
+ * click on the word still opens the column's stats. One code draws the header
+ * and the stats table on both sides, so only this side checks it (ADR-0117).
  */
 test("a viewer draws a glyph before each column's type word, on both pages", async ({ window }) => {
   const name = await placeTyped(window, "each-type.parquet", EACH_TYPE_FRAME);
@@ -1288,7 +1033,9 @@ test("a viewer draws a glyph before each column's type word, on both pages", asy
   const table = statsTable(grid);
   expectEachTypeShape(
     await typeGlyphShapes(
-      EACH_TYPE_COLUMNS.map((column) => statsTableRow(grid, table, column).locator(".statstypeword")),
+      EACH_TYPE_COLUMNS.map((column) =>
+        statsTableRow(grid, table, column).locator(".statstypeword"),
+      ),
     ),
   );
 });
