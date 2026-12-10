@@ -741,196 +741,200 @@ test("with the row numbers off, a changed, an added and a removed row are marked
 });
 
 /**
- * On a changed row whose changed cell is off screen, a [[column pointer]] in
- * the [[pane divider]]'s lane for its way is a chevron in its row, over no
- * cell, and its hover card names the column and opens over the pane it points
- * to (ADR-0100). The card closes when the mouse leaves. A click takes both
- * panes sideways to it, closes the card, the pointer goes away, and the
- * selection stays where it was.
+ * One wide pair: each old test is a step. A step that takes the panes sideways is followed by a scroll back.
  */
-test("a column pointer names an off-screen changed column and goes to it", async ({ window }) => {
+test("a column pointer lights its row in both panes while the mouse is on it", async ({ window }) => {
   const { left, right } = await placeWidePair(window);
   const grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
-  const first = grid.getByRole("gridcell", { name: "c01-value-of-row-1", exact: true }).first();
-  await expect(first).toBeVisible();
-  await first.click();
-  await expect(first).toHaveClass(/\bringed\b/);
-
-  // One pointer for both panes, to c30, in the right lane of the changed row only.
-  const pointers = grid.locator(".colpointer:not([hidden]) .pointerlane:not([hidden])");
-  await expect(pointers).toHaveCount(1);
-  const pointer = pointerAt(grid, "right");
-  await expect(pointer).toHaveText("›");
-  await expectInDivider(grid, pointer, "right", first);
-  const changed = grid.getByRole("gridcell", { name: "y1", exact: true });
-  await expect(changed).not.toBeInViewport();
-
-  // Its card names the column and says what a click does, opens over the
-  // right pane, and closes when the mouse leaves.
-  await expectPointerCard(grid, pointer, ["c30", "Click to go to c30"]);
-  const divider = await box(gridDivider(grid));
-  expect((await box(grid.locator("#barcard"))).x).toBeGreaterThanOrEqual(
-    divider.x + divider.width - 1,
-  );
-  await grid.locator(".paths").hover();
-  await expect(grid.locator("#barcard")).toBeHidden();
-
-  await expectPointerCard(grid, pointer, ["c30", "Click to go to c30"]);
-  await pointer.click();
-  await expect(grid.locator("#barcard")).toBeHidden();
-  await expect(changed).toBeInViewport({ ratio: 1 });
-  await expect(pointers).toHaveCount(0);
-  await expect(first).toHaveClass(/\bringed\b/);
-  await expect(grid.getByTestId("difference-cursor")).toBeHidden();
-});
-
-/**
- * While the mouse is on a [[column pointer]], its row's cells in both panes
- * take the cell hover wash (`--hovered`), so the user sees which row the arrow
- * is for. The wash goes when the mouse leaves. Another row is never lit.
- */
-test("a column pointer lights its row in both panes while the mouse is on it", async ({
-  window,
-}) => {
-  const { left, right } = await placeWidePair(window);
-  const grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
-  const cells = grid.getByRole("gridcell", { name: "c01-value-of-row-1", exact: true });
-  await expect(cells.first()).toBeVisible();
-  const other = grid.getByRole("gridcell", { name: "c01-value-of-row-2", exact: true });
-  const washed = (cell: Locator): Promise<string> =>
-    cell.evaluate((el) => getComputedStyle(el).getPropertyValue("--mark-hover").trim());
-  await expect(cells).toHaveCount(2);
-
-  // A mouse move that the suite's window sends now and then can take the
-  // mouse off the arrow, so the mouse goes off and on again until it holds.
-  await expect(async () => {
-    await grid.locator(".paths").hover();
-    await pointerAt(grid, "right").hover();
-    for (const cell of [cells.first(), cells.last()]) {
-      expect(await washed(cell)).toContain("inset");
-    }
-  }).toPass();
-  expect(await washed(other.first())).toBe("");
-  expect(await washed(other.last())).toBe("");
-
-  await grid.locator(".paths").hover();
-  for (const cell of [cells.first(), cells.last()]) {
-    await expect.poll(() => washed(cell)).toBe("");
-  }
-});
-
-/**
- * A press on a [[column pointer]] is the divider's too (ADR-0100): one that
- * moves 3px or more drags the split and leaves the panes where they were
- * sideways. A double click on a pointer is two clicks on it: the panes go to
- * its column and the split stays. A double click on the divider where there
- * is no pointer gives an even split.
- */
-test("a drag from a column pointer moves the split and not the panes", async ({ window }) => {
-  const { left, right } = await placeWidePair(window);
-  const grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
-  const first = grid.getByRole("gridcell", { name: "c01-value-of-row-1", exact: true }).first();
-  const changed = grid.getByRole("gridcell", { name: "y1", exact: true });
-  const pointer = pointerAt(grid, "right");
-  await expect(pointer).toBeVisible();
-  const middle = async (): Promise<number> => {
-    const held = await box(gridDivider(grid));
-    return held.x + held.width / 2;
+  /** The panes back at their left edge, where the column pointer shows again. */
+  const scrollBack = async (): Promise<void> => {
+    await grid.locator(".rail").evaluateAll((all) =>
+      all.forEach((rail) => {
+        rail.scrollLeft = 0;
+      }),
+    );
+    await expect(pointerAt(grid, "right")).toBeVisible();
   };
 
-  const split = await middle();
-  const cellAt = (await box(first)).x;
-  const lane = await box(pointer);
-  const x = lane.x + lane.width / 2;
-  const y = lane.y + lane.height / 2;
-  await window.mouse.move(x, y);
-  await window.mouse.down();
-  await window.mouse.move(x - 120, y, { steps: 8 });
-  await window.mouse.up();
-  await expect.poll(middle).not.toBe(split);
-  expect(Math.abs((await middle()) - (x - 120))).toBeLessThanOrEqual(4);
-  expect((await box(first)).x).toBe(cellAt);
-  await expect(changed).not.toBeInViewport();
+  /**
+   * While the mouse is on a [[column pointer]], its row's cells in both panes
+   * take the cell hover wash (`--hovered`), so the user sees which row the arrow
+   * is for. The wash goes when the mouse leaves. Another row is never lit.
+   */
+  await test.step("a column pointer lights its row in both panes while the mouse is on it", async () => {
+    const cells = grid.getByRole("gridcell", { name: "c01-value-of-row-1", exact: true });
+    await expect(cells.first()).toBeVisible();
+    const other = grid.getByRole("gridcell", { name: "c01-value-of-row-2", exact: true });
+    const washed = (cell: Locator): Promise<string> =>
+      cell.evaluate((el) => getComputedStyle(el).getPropertyValue("--mark-hover").trim());
+    await expect(cells).toHaveCount(2);
 
-  // A double click on the pointer goes to its column, and the split stays.
-  const dragged = await middle();
-  await pointer.dblclick();
-  await expect(changed).toBeInViewport({ ratio: 1 });
-  expect(await middle()).toBe(dragged);
+    // A mouse move that the suite's window sends now and then can take the
+    // mouse off the arrow, so the mouse goes off and on again until it holds.
+    await expect(async () => {
+      await grid.locator(".paths").hover();
+      await pointerAt(grid, "right").hover();
+      for (const cell of [cells.first(), cells.last()]) {
+        expect(await washed(cell)).toContain("inset");
+      }
+    }).toPass();
+    expect(await washed(other.first())).toBe("");
+    expect(await washed(other.last())).toBe("");
 
-  // A double click on the divider at the unchanged row, which has no pointer, gives an even split.
-  const unchanged = await box(
-    grid.getByRole("gridcell", { name: "c01-value-of-row-2", exact: true }).first(),
-  );
-  const strip = await box(gridDivider(grid));
-  await window.mouse.dblclick(strip.x + strip.width / 2, unchanged.y + unchanged.height / 2);
-  await expect.poll(middle).not.toBe(dragged);
-  const panes = await Promise.all(
-    (["left", "right"] as const).map(
-      async (side) => (await box(grid.locator(`.body .pane.${side}`))).width,
-    ),
-  );
-  expect(Math.abs(panes[0]! - panes[1]!)).toBeLessThanOrEqual(2);
+    await grid.locator(".paths").hover();
+    for (const cell of [cells.first(), cells.last()]) {
+      await expect.poll(() => washed(cell)).toBe("");
+    }
+  });
+
+  /**
+   * A press on a [[column pointer]] that moves 3px or more is not a click, in
+   * any direction (ADR-0100): one that moves only up or down does not go to the
+   * column, and it leaves the split where it was.
+   */
+  await test.step("a press on a column pointer that moves up or down is not a click", async () => {
+    const changed = grid.getByRole("gridcell", { name: "y1", exact: true });
+    const pointer = pointerAt(grid, "right");
+    await expect(pointer).toBeVisible();
+    const split = await box(gridDivider(grid));
+
+    const lane = await box(pointer);
+    const x = lane.x + lane.width / 2;
+    const y = lane.y + lane.height / 2;
+    await window.mouse.move(x, y);
+    await window.mouse.down();
+    await window.mouse.move(x, y + 5, { steps: 3 });
+    await window.mouse.up();
+    // Long enough for a click to have moved the panes. A fixed wait, as nothing
+    // a user sees tells that a move did not come.
+    await window.waitForTimeout(500);
+    await expect(changed).not.toBeInViewport();
+    expect((await box(gridDivider(grid))).x).toBe(split.x);
+  });
+
+  /**
+   * A press on a [[column pointer]] that has not moved is not yet a drag
+   * (ADR-0100): its card stays open, its row stays lit, and the tab shows no
+   * resize cursor. Its release goes to the column.
+   */
+  await test.step("a press on a column pointer keeps its card and its lit row until it moves", async () => {
+    const cells = grid.getByRole("gridcell", { name: "c01-value-of-row-1", exact: true });
+    const changed = grid.getByRole("gridcell", { name: "y1", exact: true });
+    const pointer = pointerAt(grid, "right");
+    const washed = (cell: Locator): Promise<string> =>
+      cell.evaluate((el) => getComputedStyle(el).getPropertyValue("--mark-hover").trim());
+    await expectPointerCard(grid, pointer, ["c30", "Click to go to c30"]);
+
+    await window.mouse.down();
+    // Long enough for a card that was told the mouse left to close. A fixed
+    // wait, as nothing a user sees tells that a close did not come.
+    await window.waitForTimeout(500);
+    await expect(grid.locator("#barcard")).toBeVisible();
+    expect(await washed(cells.first())).toContain("inset");
+    expect(await washed(cells.last())).toContain("inset");
+    await expect(grid.locator("body")).not.toHaveClass(/\bdragging\b/);
+    await expect(pointer).toHaveCSS("cursor", "pointer");
+
+    await window.mouse.up();
+    await expect(changed).toBeInViewport({ ratio: 1 });
+    await scrollBack();
+  });
+
+  /**
+   * On a changed row whose changed cell is off screen, a [[column pointer]] in
+   * the [[pane divider]]'s lane for its way is a chevron in its row, over no
+   * cell, and its hover card names the column and opens over the pane it points
+   * to (ADR-0100). The card closes when the mouse leaves. A click takes both
+   * panes sideways to it, closes the card, the pointer goes away, and the
+   * selection stays where it was.
+   */
+  await test.step("a column pointer names an off-screen changed column and goes to it", async () => {
+    const first = grid.getByRole("gridcell", { name: "c01-value-of-row-1", exact: true }).first();
+    await expect(first).toBeVisible();
+    await first.click();
+    await expect(first).toHaveClass(/\bringed\b/);
+
+    // One pointer for both panes, to c30, in the right lane of the changed row only.
+    const pointers = grid.locator(".colpointer:not([hidden]) .pointerlane:not([hidden])");
+    await expect(pointers).toHaveCount(1);
+    const pointer = pointerAt(grid, "right");
+    await expect(pointer).toHaveText("›");
+    await expectInDivider(grid, pointer, "right", first);
+    const changed = grid.getByRole("gridcell", { name: "y1", exact: true });
+    await expect(changed).not.toBeInViewport();
+
+    // Its card names the column and says what a click does, opens over the
+    // right pane, and closes when the mouse leaves.
+    await expectPointerCard(grid, pointer, ["c30", "Click to go to c30"]);
+    const divider = await box(gridDivider(grid));
+    expect((await box(grid.locator("#barcard"))).x).toBeGreaterThanOrEqual(
+      divider.x + divider.width - 1,
+    );
+    await grid.locator(".paths").hover();
+    await expect(grid.locator("#barcard")).toBeHidden();
+
+    await expectPointerCard(grid, pointer, ["c30", "Click to go to c30"]);
+    await pointer.click();
+    await expect(grid.locator("#barcard")).toBeHidden();
+    await expect(changed).toBeInViewport({ ratio: 1 });
+    await expect(pointers).toHaveCount(0);
+    await expect(first).toHaveClass(/\bringed\b/);
+    await expect(grid.getByTestId("difference-cursor")).toBeHidden();
+    await scrollBack();
+  });
+
+  /**
+   * A press on a [[column pointer]] is the divider's too (ADR-0100): one that
+   * moves 3px or more drags the split and leaves the panes where they were
+   * sideways. A double click on a pointer is two clicks on it: the panes go to
+   * its column and the split stays. A double click on the divider where there
+   * is no pointer gives an even split.
+   */
+  await test.step("a drag from a column pointer moves the split and not the panes", async () => {
+    const first = grid.getByRole("gridcell", { name: "c01-value-of-row-1", exact: true }).first();
+    const changed = grid.getByRole("gridcell", { name: "y1", exact: true });
+    const pointer = pointerAt(grid, "right");
+    await expect(pointer).toBeVisible();
+    const middle = async (): Promise<number> => {
+      const held = await box(gridDivider(grid));
+      return held.x + held.width / 2;
+    };
+
+    const split = await middle();
+    const cellAt = (await box(first)).x;
+    const lane = await box(pointer);
+    const x = lane.x + lane.width / 2;
+    const y = lane.y + lane.height / 2;
+    await window.mouse.move(x, y);
+    await window.mouse.down();
+    await window.mouse.move(x - 120, y, { steps: 8 });
+    await window.mouse.up();
+    await expect.poll(middle).not.toBe(split);
+    expect(Math.abs((await middle()) - (x - 120))).toBeLessThanOrEqual(4);
+    expect((await box(first)).x).toBe(cellAt);
+    await expect(changed).not.toBeInViewport();
+
+    // A double click on the pointer goes to its column, and the split stays.
+    const dragged = await middle();
+    await pointer.dblclick();
+    await expect(changed).toBeInViewport({ ratio: 1 });
+    expect(await middle()).toBe(dragged);
+
+    // A double click on the divider at the unchanged row, which has no pointer, gives an even split.
+    const unchanged = await box(
+      grid.getByRole("gridcell", { name: "c01-value-of-row-2", exact: true }).first(),
+    );
+    const strip = await box(gridDivider(grid));
+    await window.mouse.dblclick(strip.x + strip.width / 2, unchanged.y + unchanged.height / 2);
+    await expect.poll(middle).not.toBe(dragged);
+    const panes = await Promise.all(
+      (["left", "right"] as const).map(
+        async (side) => (await box(grid.locator(`.body .pane.${side}`))).width,
+      ),
+    );
+    expect(Math.abs(panes[0]! - panes[1]!)).toBeLessThanOrEqual(2);
+  });
 });
-
-/**
- * A press on a [[column pointer]] that has not moved is not yet a drag
- * (ADR-0100): its card stays open, its row stays lit, and the tab shows no
- * resize cursor. Its release goes to the column.
- */
-test("a press on a column pointer keeps its card and its lit row until it moves", async ({
-  window,
-}) => {
-  const { left, right } = await placeWidePair(window);
-  const grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
-  const cells = grid.getByRole("gridcell", { name: "c01-value-of-row-1", exact: true });
-  const changed = grid.getByRole("gridcell", { name: "y1", exact: true });
-  const pointer = pointerAt(grid, "right");
-  const washed = (cell: Locator): Promise<string> =>
-    cell.evaluate((el) => getComputedStyle(el).getPropertyValue("--mark-hover").trim());
-  await expectPointerCard(grid, pointer, ["c30", "Click to go to c30"]);
-
-  await window.mouse.down();
-  // Long enough for a card that was told the mouse left to close. A fixed
-  // wait, as nothing a user sees tells that a close did not come.
-  await window.waitForTimeout(500);
-  await expect(grid.locator("#barcard")).toBeVisible();
-  expect(await washed(cells.first())).toContain("inset");
-  expect(await washed(cells.last())).toContain("inset");
-  await expect(grid.locator("body")).not.toHaveClass(/\bdragging\b/);
-  await expect(pointer).toHaveCSS("cursor", "pointer");
-
-  await window.mouse.up();
-  await expect(changed).toBeInViewport({ ratio: 1 });
-});
-
-/**
- * A press on a [[column pointer]] that moves 3px or more is not a click, in
- * any direction (ADR-0100): one that moves only up or down does not go to the
- * column, and it leaves the split where it was.
- */
-test("a press on a column pointer that moves up or down is not a click", async ({ window }) => {
-  const { left, right } = await placeWidePair(window);
-  const grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
-  const changed = grid.getByRole("gridcell", { name: "y1", exact: true });
-  const pointer = pointerAt(grid, "right");
-  await expect(pointer).toBeVisible();
-  const split = await box(gridDivider(grid));
-
-  const lane = await box(pointer);
-  const x = lane.x + lane.width / 2;
-  const y = lane.y + lane.height / 2;
-  await window.mouse.move(x, y);
-  await window.mouse.down();
-  await window.mouse.move(x, y + 5, { steps: 3 });
-  await window.mouse.up();
-  // Long enough for a click to have moved the panes. A fixed wait, as nothing
-  // a user sees tells that a move did not come.
-  await window.waitForTimeout(500);
-  await expect(changed).not.toBeInViewport();
-  expect((await box(gridDivider(grid))).x).toBe(split.x);
-});
-
 /**
  * Thirty columns keyed on c01, whose first row differs in the columns `changed`
  * names: a changed row with changed columns past both edges of a pane. The
@@ -1047,73 +1051,76 @@ test("a column pointer never names a pinned column", async ({ app, window }) => 
 });
 
 /**
- * A row with changed columns off screen on both sides shows both arrows, each
- * in its own lane of that row's part of the divider (ADR-0100).
+ * One spread pair: each old test is a step. The step that sets a theme comes last.
  */
 test("a row with changes off both sides shows both arrows", async ({ app, window }) => {
   await resize(app, window, ROOMY);
   const { left, right } = placeSpreadPair(["c02", "c15", "c30"]);
   const grid = await compareFiles(window, left, right);
-  await expect(pointerAt(grid, "right")).toBeVisible();
-  await expect(pointerAt(grid, "left")).toHaveCount(0);
-  await expect(async () => {
-    await pointerAt(grid, "right").click();
-    await expect(pointerAt(grid, "left")).toBeVisible({ timeout: 500 });
-  }).toPass();
-  const row = grid.getByRole("gridcell", { name: "c15-new", exact: true });
-  await expectInDivider(grid, pointerAt(grid, "left"), "left", row);
-  await expectInDivider(grid, pointerAt(grid, "right"), "right", row);
-});
 
-/**
- * A narrow pane shows the same chevrons, `‹` and `›`, as a wide one, and the
- * two do not overlap. A pointer is in the editor's ink with no box at rest. In
- * a high-contrast theme the hovered lane has no fill and the theme's contrast
- * border (ADR-0100).
- */
-test("in a narrow pane, the column pointers are the same chevrons", async ({ app, window }) => {
-  await resize(app, window, NARROW_PANES);
-  const { left, right } = placeSpreadPair(["c02", "c15", "c30"]);
-  const grid = await compareFiles(window, left, right);
-  await expect(pointerAt(grid, "right")).toHaveText("›");
-  // Each click goes to the nearest change past the right edge, until one is past the left too.
-  await expect(async () => {
-    await pointerAt(grid, "right").click();
-    await expect(pointerAt(grid, "left")).toBeVisible({ timeout: 500 });
-  }).toPass();
-  await expect(pointerAt(grid, "left")).toHaveText("‹");
-  await expect(pointerAt(grid, "right")).toHaveText("›");
-  const start = await box(pointerAt(grid, "left"));
-  const end = await box(pointerAt(grid, "right"));
-  expect(start.x + start.width).toBeLessThanOrEqual(end.x);
+  /**
+   * A row with changed columns off screen on both sides shows both arrows, each
+   * in its own lane of that row's part of the divider (ADR-0100).
+   */
+  await test.step("a row with changes off both sides shows both arrows", async () => {
+    await expect(pointerAt(grid, "right")).toBeVisible();
+    await expect(pointerAt(grid, "left")).toHaveCount(0);
+    await expect(async () => {
+      await pointerAt(grid, "right").click();
+      await expect(pointerAt(grid, "left")).toBeVisible({ timeout: 500 });
+    }).toPass();
+    const row = grid.getByRole("gridcell", { name: "c15-new", exact: true });
+    await expectInDivider(grid, pointerAt(grid, "left"), "left", row);
+    await expectInDivider(grid, pointerAt(grid, "right"), "right", row);
+  });
 
-  // At rest: the editor's ink, no fill, no border.
-  await grid.locator(".paths").hover();
-  const pointer = pointerAt(grid, "right");
-  await expect(pointer).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  await expect(pointer).toHaveCSS("border-top-style", "none");
-  await expect(pointer).toHaveCSS("color", await tokenInk(pointer, "--vscode-foreground"));
+  /**
+   * A narrow pane shows the same chevrons, `‹` and `›`, as a wide one, and the
+   * two do not overlap. A pointer is in the editor's ink with no box at rest. In
+   * a high-contrast theme the hovered lane has no fill and the theme's contrast
+   * border (ADR-0100).
+   */
+  await test.step("in a narrow pane, the column pointers are the same chevrons", async () => {
+    await resize(app, window, NARROW_PANES);
+    await expect(pointerAt(grid, "right")).toHaveText("›");
+    // Each click goes to the nearest change past the right edge, until one is past the left too.
+    await expect(async () => {
+      await pointerAt(grid, "right").click();
+      await expect(pointerAt(grid, "left")).toBeVisible({ timeout: 500 });
+    }).toPass();
+    await expect(pointerAt(grid, "left")).toHaveText("‹");
+    await expect(pointerAt(grid, "right")).toHaveText("›");
+    const start = await box(pointerAt(grid, "left"));
+    const end = await box(pointerAt(grid, "right"));
+    expect(start.x + start.width).toBeLessThanOrEqual(end.x);
 
-  // In a high-contrast theme, the hovered lane has no fill and the contrast border.
-  try {
-    userSettings({ "workbench.colorTheme": "Default High Contrast" });
-    await expect
-      .poll(() =>
-        grid.locator("body").evaluate((body) => body.classList.contains("vscode-high-contrast")),
-      )
-      .toBe(true);
-    await pointer.hover();
+    // At rest: the editor's ink, no fill, no border.
+    await grid.locator(".paths").hover();
+    const pointer = pointerAt(grid, "right");
     await expect(pointer).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-    await expect(pointer).toHaveCSS("outline-style", "solid");
-    await expect(pointer).toHaveCSS(
-      "outline-color",
-      await tokenInk(pointer, "--vscode-contrastBorder"),
-    );
-  } finally {
-    userSettings();
-  }
-});
+    await expect(pointer).toHaveCSS("border-top-style", "none");
+    await expect(pointer).toHaveCSS("color", await tokenInk(pointer, "--vscode-foreground"));
 
+    // In a high-contrast theme, the hovered lane has no fill and the contrast border.
+    try {
+      userSettings({ "workbench.colorTheme": "Default High Contrast" });
+      await expect
+        .poll(() =>
+          grid.locator("body").evaluate((body) => body.classList.contains("vscode-high-contrast")),
+        )
+        .toBe(true);
+      await pointer.hover();
+      await expect(pointer).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await expect(pointer).toHaveCSS("outline-style", "solid");
+      await expect(pointer).toHaveCSS(
+        "outline-color",
+        await tokenInk(pointer, "--vscode-contrastBorder"),
+      );
+    } finally {
+      userSettings();
+    }
+  });
+});
 /**
  * The header covers the [[column pointer]] of a row under it. A pointer whose
  * row is half under the header is cut at the header's lower edge, and its
