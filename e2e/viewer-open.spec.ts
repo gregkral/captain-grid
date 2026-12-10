@@ -485,8 +485,8 @@ test("Captain Grid: Viewer from the palette chooses its file in its tab", async 
  * A `/view` link with a `sheet`, as `captain-grid view --sheet` sends
  * (ADR-0066): the viewer opens on that sheet, not the first, and a viewer
  * already open on the file moves to it. A sheet the workbook does not have
- * is the engine's `sheet_not_found` reply. The
- * comparison's spec of a link's key and sheet holds the other side to parity.
+ * is the engine's `sheet_not_found` reply. One link
+ * code opens both tabs, so the comparison has no link test of its own for it.
  */
 test("a link's sheet opens the viewer on it, and a sheet not there is a failure", async ({
   window,

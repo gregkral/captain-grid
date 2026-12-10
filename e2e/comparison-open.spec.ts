@@ -200,8 +200,8 @@ test("Swap Sides puts the right file on the left and counts the other direction"
  * tab*). Its reply is the tab call's, and no tab opens. With a tab of the pair
  * open behind another tab, a check leaves both as they are: the tab in front
  * stays in front. A key column the files do not have is only a
- * `key_not_found` reply. The viewer's spec of the same name holds the other
- * side to parity.
+ * `key_not_found` reply. One link code serves a viewer's check too, so only
+ * this side checks it (ADR-0117).
  */
 test("a link with tab=false writes the comparison's reply and opens no tab", async ({ window }) => {
   const { left, right } = await placePair(window, UNEVEN_BLOCK);
