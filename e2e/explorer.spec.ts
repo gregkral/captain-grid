@@ -59,10 +59,11 @@ test("select for compare, then compare with selected, puts the first file on the
 
 /**
  * The one-step route takes the explorer's order: the first file it hands over
- * is the left. The `-right` workbook is clicked first and the `-left` one
- * Cmd-clicked after it, so the order the files were clicked in is neither their
- * names' order nor the tree's, and a pairing that sorted them would read the
- * other way round.
+ * is the left. The `-right` workbook is Cmd-clicked first and the `-left` one
+ * after it, so the order the files were clicked in is neither their names'
+ * order nor the tree's, and a pairing that sorted them would read the other
+ * way round. A plain click would open the workbook in the viewer, whose
+ * webview takes the focus as it loads; the menu then raced it for the focus.
  *
  * That VS Code hands a selection over in the order it was clicked is VS Code's
  * behaviour, not a promise (ADR-0027). If this fails with the tab reading
@@ -73,7 +74,7 @@ test("two files selected compare in the order the explorer gives them", async ({
   const pair = await placePair(window, UNEVEN_BLOCK);
   const [first, second] = [basename(pair.right), basename(pair.left)];
 
-  await (await explorerItem(window, first)).click();
+  await (await explorerItem(window, first)).click({ modifiers: ["ControlOrMeta"] });
   await (await explorerItem(window, second)).click({ modifiers: ["ControlOrMeta"] });
   await expect(window.getByRole("treeitem", { selected: true })).toHaveCount(2);
 

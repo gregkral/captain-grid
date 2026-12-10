@@ -47,6 +47,7 @@ import {
   landedOn,
   numbersAre,
   box,
+  paneHeader,
 } from "./comparison-shared.ts";
 
 test("two workbooks compare, show their differences, and the cursor walks them", async ({
@@ -1024,10 +1025,14 @@ test("a remembered sheet that has gone is said on the first sheet's tab", async 
   const right = await placeSheets(window, "gone-right.xlsx", TABLES);
   let grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
   await expect(grid.getByText("These files have no differences")).toBeVisible();
+  // A pair is remembered on its sheets when each sheet's read lands, not when
+  // its tab is lit: so wait for each read's columns before the tab closes.
   await sheetTabs(grid, "Left").getByRole("tab", { name: "customers" }).click();
   await lit(grid, "Left", "customers");
+  await expect(paneHeader(grid, "name", "left")).toBeVisible();
   await sheetTabs(grid, "Right").getByRole("tab", { name: "customers" }).click();
   await lit(grid, "Right", "customers");
+  await expect(paneHeader(grid, "name", "right")).toBeVisible();
   await runCommand(window, "View: Close Editor");
 
   // The left workbook loses customers.
