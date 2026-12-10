@@ -713,6 +713,11 @@ test("a cell's captain_grid.compare opens a comparison of a frame with a file", 
  * opened again opens no tab by itself, and once the kernel no longer holds
  * the frames, the button gives its place to the line an output viewer shows
  * for a frame that is gone.
+ *
+ * The first cell runs twice, so that its output is an [[output viewer]] (the
+ * first run installs the display hook). In the reopened notebook, that output
+ * asks the host for its frame and says that it is gone: then the host has the
+ * notebook open, and a tab that opened by itself would be there.
  */
 test("a cell's compare output opens its comparison again, and a reopened notebook opens no tab", async ({
   window,
@@ -722,9 +727,13 @@ test("a cell's compare output opens its comparison again, and a reopened noteboo
   await openNotebook(window, CALLED);
   await runNotebook(window, () => runCell(window, 0));
   await expectCellsDone(window);
+  await runCell(window, 0);
+  await expect(outputViewer(window).getByText("Quito", { exact: true })).toBeVisible({
+    timeout: 60_000 * PACE,
+  });
   await runCell(window, 1);
 
-  const title = (name: string) => `${name} · ${CALLED} [2]`;
+  const title = (name: string) => `${name} · ${CALLED} [3]`;
   const tab = window.getByRole("tab", { name: `${title("df")} ↔ ${title("df_b")}`, exact: true });
   await expect(tab).toBeVisible({ timeout: 60_000 * PACE });
   await counted(activeWebview(window), { changed: 0, added: 1, removed: 1 });
@@ -755,8 +764,12 @@ test("a cell's compare output opens its comparison again, and a reopened noteboo
   await (await explorerItem(window, CALLED)).click();
   await expect(open).toBeVisible({ timeout: 30_000 * PACE });
   // No fixed wait for a tab that must not open: the host gets the notebook's
-  // open before the button's click, so a tab that opened by itself is there
-  // by the time the host's reply to the click is (the check after it).
+  // open before the first cell's frame asks for its rows, so a tab that opened
+  // by itself is there by the time the host's reply is.
+  await expect(outputViewer(window).getByText(/kernel session that has ended/)).toBeVisible({
+    timeout: 60_000 * PACE,
+  });
+  await expect(window.getByRole("tab", { name: /↔/ })).toHaveCount(0);
   await open.click();
   await expect(outputs(window).getByText(/kernel session that has ended/)).toBeVisible({
     timeout: 60_000 * PACE,

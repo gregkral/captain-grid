@@ -20,7 +20,7 @@ function printed(t: TestContext, reporter: TimingReporter, ms: number): string[]
 
 test("a run ends with its wall time and its tests, the slowest first", (t) => {
   const reporter = new TimingReporter();
-  took(reporter, fake("viewer.spec.ts", "sorts a column"), 4_240);
+  took(reporter, fake("viewer-columns.spec.ts", "sorts a column"), 4_240);
   took(reporter, fake("setup.ts", "the first use"), 83_000);
   took(reporter, fake("notebook.spec.ts", "a frame", "opens"), 12_000);
 
@@ -30,14 +30,14 @@ test("a run ends with its wall time and its tests, the slowest first", (t) => {
     "Slowest tests:",
     "    83.0 s  setup.ts › the first use",
     "    12.0 s  notebook.spec.ts › a frame › opens",
-    "     4.2 s  viewer.spec.ts › sorts a column",
+    "     4.2 s  viewer-columns.spec.ts › sorts a column",
   ]);
 });
 
 test("only the 10 slowest tests are listed", (t) => {
   const reporter = new TimingReporter();
   for (let seconds = 1; seconds <= 12; seconds++) {
-    took(reporter, fake("viewer.spec.ts", `test ${seconds}`), seconds * 1000);
+    took(reporter, fake("viewer-columns.spec.ts", `test ${seconds}`), seconds * 1000);
   }
 
   const names = printed(t, reporter, 60_000)
@@ -52,14 +52,14 @@ test("only the 10 slowest tests are listed", (t) => {
 
 test("a retried test is listed once, with the time of all its tries", (t) => {
   const reporter = new TimingReporter();
-  const flaky = fake("viewer.spec.ts", "flaky");
+  const flaky = fake("viewer-columns.spec.ts", "flaky");
   took(reporter, flaky, 9_000);
-  took(reporter, fake("viewer.spec.ts", "steady"), 10_000);
+  took(reporter, fake("viewer-columns.spec.ts", "steady"), 10_000);
   took(reporter, flaky, 3_000);
 
   assert.deepEqual(printed(t, reporter, 22_000).slice(3), [
-    "    12.0 s  viewer.spec.ts › flaky (2 tries)",
-    "    10.0 s  viewer.spec.ts › steady",
+    "    12.0 s  viewer-columns.spec.ts › flaky (2 tries)",
+    "    10.0 s  viewer-columns.spec.ts › steady",
   ]);
 });
 

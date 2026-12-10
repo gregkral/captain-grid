@@ -8,7 +8,6 @@ import {
   activeWebview,
   expect,
   explorerMenu,
-  withoutRowBand,
 } from "./vscode.ts";
 
 /**
@@ -88,12 +87,3 @@ export const SHEETS = [
   "outer region",
   "far region",
 ];
-
-/**
- * The marks laid over a cell: a selection's edges and tint, or the pointer's
- * shade. Not the band across the active cell's row (ADR-0112), which marks the
- * row and not the cells selected: `expectEdgeMarks` tests it.
- */
-export function marks(cell: Locator): Promise<string> {
-  return cell.evaluate(withoutRowBand);
-}

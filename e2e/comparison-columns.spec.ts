@@ -82,6 +82,7 @@ import {
   FRAME_WIDTHS,
   expectNoValuesSaidFirst,
   expectValuesFirst,
+  marks,
 } from "./vscode.ts";
 import {
   expectRing,
@@ -108,7 +109,6 @@ import {
   header,
   press,
   drag,
-  marks,
   box,
 } from "./comparison-shared.ts";
 

@@ -163,7 +163,7 @@ ci: ## Run CI on the current branch, pushed, and follow it to its result: make c
 ci-e2e: ## Run the UI suite on a GitHub Windows runner, pushed, and follow it to its result: make ci-e2e GREP=viewer
 	WORKFLOW=e2e.yml GREP="$(GREP)" EXAMPLES= FUZZ= WINDOWS= MACOS= scripts/ci.sh
 
-test-ts: ## node --test, over the extension host, the comparison tab and the corpus export
+test-ts: ## node --test, over the extension host, the comparison tab, the corpus export and the UI suite's helpers
 	npm test
 
 # test-ts runs it too; this lists every ink's ratio, for choosing a colour.

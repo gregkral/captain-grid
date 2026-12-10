@@ -170,9 +170,8 @@ test("Save as in a viewer writes the rows the filter lets through as CSV, and op
  * Save as writes Excel through polars: the sheet is named after the source
  * sheet, the first row is frozen, the column filters are on, and a number and
  * a date stay a number and a date (spec *save as*, user stories 11–12, 38–39,
- * 42). One code writes Excel on both sides, so only this side checks a file
- * of one table as Excel; `comparison-save-as.spec.ts` checks the difference
- * file as Excel (ADR-0117).
+ * 42). `comparison-save-as.spec.ts` writes one file of a comparison as
+ * Excel too: each side asks its engine by its own question (ADR-0117).
  */
 test("Save as in a viewer writes Excel, with the source sheet's name, a frozen first row, filters and typed values", async ({
   window,

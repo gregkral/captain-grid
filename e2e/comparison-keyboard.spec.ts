@@ -37,6 +37,7 @@ import {
   explorerMenu,
   SELECT_FOR_COMPARE,
   COMPARE_WITH_SELECTED,
+  marks,
 } from "./vscode.ts";
 import {
   COUNTS,
@@ -51,7 +52,6 @@ import {
   rowIs,
   press,
   landedOn,
-  marks,
   box,
 } from "./comparison-shared.ts";
 
@@ -594,8 +594,8 @@ test("a comparison gives the focus back after Escape with no focus ring", async 
 /**
  * A comparison whose left file has no rows opens with the left grid in the
  * focus and no cell selected: the focus does not go to the right grid, which
- * has rows. As a viewer of a file with no rows opens (parity).
- * One code draws it on both sides, so only this side checks it (ADR-0117).
+ * has rows. As a viewer of a file with no rows opens (parity). The viewer
+ * checks it too: the open path and its focus differ by side (ADR-0117).
  */
 test("a left file with no rows opens with the left grid in the focus and no cell selected", async ({
   window,

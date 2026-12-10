@@ -1,4 +1,6 @@
 /** The viewer's UI tests: the keyboard, the focus, the selection, copy and the value peek. */
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import type { Locator } from "@playwright/test";
 import {
   FRUIT_PARQUET,
@@ -30,13 +32,16 @@ import {
   expectSelectionInMarkColour,
   expectEdgeMarks,
   expectEdgeMarksInHighContrast,
+  marks,
+  expectOpensOnNoCell,
+  openLink,
+  WORKSPACE,
 } from "./vscode.ts";
 import {
   FILTER,
   openOrders,
   runFilter,
   expectFiltered,
-  marks,
 } from "./viewer-shared.ts";
 
 /**
@@ -294,6 +299,22 @@ test("the grid has the focus on open, and the focus comes back to the tab", asyn
 
   await expectFirstKeyStarts(window, grid, "apple_banana_mango0", "apple_banana_mango1");
   await expectFocusComesBack(window, grid);
+});
+
+/**
+ * A viewer of a file with no rows opens with its grid in the focus and no cell
+ * selected. The comparison checks it too: the open path and its focus differ
+ * by side (ADR-0117).
+ */
+test("a file with no rows opens with the grid in the focus and no cell selected", async ({
+  window,
+}) => {
+  const file = join(WORKSPACE, "no-rows.csv");
+  writeFileSync(file, "id,name\n");
+  await openLink(window, "view", { file });
+  const grid = activeWebview(window);
+  await expect(grid.getByTestId("column-header").getByText("name", { exact: true })).toBeVisible();
+  await expectOpensOnNoCell(grid);
 });
 
 /**

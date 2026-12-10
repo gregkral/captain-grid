@@ -9317,7 +9317,7 @@ function drawnKeys(): string[] {
  * filter runs.
  */
 function saveCounts(): GridCounts | undefined {
-  return gridCounts(shape.viewer, shown.total, drawnKeys().length);
+  return gridCounts(shape.viewer, shown.total, () => drawnKeys().length);
 }
 
 /**

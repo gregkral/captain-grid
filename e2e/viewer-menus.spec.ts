@@ -17,8 +17,9 @@ import {
   expectPageKeys,
   expectGoToKey,
   expectReadKeys,
+  marks,
 } from "./vscode.ts";
-import { openOrders, marks } from "./viewer-shared.ts";
+import { openOrders } from "./viewer-shared.ts";
 
 /**
  * A type word has no underline at rest, and its ⋮ is in its ink, so the row

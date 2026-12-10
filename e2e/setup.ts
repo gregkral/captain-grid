@@ -1,15 +1,14 @@
 import { existsSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import type { FrameLocator, Locator, Page } from "@playwright/test";
 import { SHARED_ROWS_CSV, place } from "./files.ts";
+import { prepareFromPackage } from "./prepare.ts";
 import {
   activeWebview,
   expect,
   explorerMenu,
   openLink,
   PACE,
-  prepare,
-  ROOT,
   runCommand,
   STORAGE,
   test as base,
@@ -21,14 +20,14 @@ import {
  * `test`, with a retry that starts from nothing, as the first try did: the
  * first try built the environment, so a retry on that profile cannot see a
  * fresh install. Before the window opens, the retry makes the profile and the
- * workspace anew and installs the same .vsix (`prepare`, as the run's global
- * setup does).
+ * workspace anew and installs the same .vsix (`prepareFromPackage`, as the run's
+ * global setup does).
  */
 const test = base.extend<{ fromNothing: void }>({
   fromNothing: [
     async ({}, use, testInfo) => {
       if (testInfo.retry > 0) {
-        prepare(resolve(ROOT, process.env.VSIX ?? ""), false);
+        prepareFromPackage(false);
       }
       await use();
     },

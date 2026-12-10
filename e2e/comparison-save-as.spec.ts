@@ -125,6 +125,41 @@ test("Save as in a comparison writes the right file's shown rows as CSV", async 
 });
 
 /**
+ * Save as writes one file of a comparison as Excel: the sheet is `data` for a
+ * file with no sheets, the first row is frozen, the column filters are on
+ * (spec *save as*, user stories 11–12, 38–39). `viewer-save-as.spec.ts` saves
+ * a viewer's rows as Excel: each side asks its engine by its own question
+ * (ADR-0117). The Saved notice is drawn by one code on both sides, so only the
+ * viewer's test waits for it to go.
+ */
+test("Save as in a comparison writes the right file's shown rows as Excel", async ({ window }) => {
+  const { left, right } = await placeSavePair(window);
+  const grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
+  await differencesOnly(grid);
+  await saveAsIcon(grid).click();
+  const panel = savePanel(grid);
+  await panel.getByRole("radio", { name: "save-right.csv only" }).check();
+  await panel.getByRole("radio", { name: "Excel" }).check();
+  await expect(panel).toContainText(`save-right.shown.xlsx · in ${WORKSPACE}`);
+  const path = join(WORKSPACE, "save-right-saved.xlsx");
+  rmSync(path, { force: true });
+  try {
+    await saveTo(window, grid, path, "Saved 2 rows to save-right-saved.xlsx.");
+    const book = readWorkbook(path);
+    expect(book.sheets).toEqual(["data"]);
+    expect(book.frozen).toBe("A2");
+    expect(book.filters).toBe(true);
+    expect(book.rows).toEqual([
+      ["id", "name", "price"],
+      [2, "bobby", 2.5],
+      [5, "eve", 5.5],
+    ]);
+  } finally {
+    rmSync(path, { force: true });
+  }
+});
+
+/**
  * With *All* lit, a file of more rows than a sheet holds has Excel struck
  * through, and the note says to press *Differences*; with *Differences* lit,
  * Excel is offered again (spec *save as*, user stories 11–12). One code strikes

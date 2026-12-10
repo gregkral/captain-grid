@@ -59,15 +59,16 @@ export type GridCounts = { rows: number; columns: number };
 
 /**
  * The rows and the columns a grid shows, for the Save as card: in a viewer,
- * `rows` (the filter's count) and `columns` (the columns on screen). None in a
- * comparison, or in a viewer while its filter runs (`rows` not yet counted).
+ * `rows` (the filter's count) and `columns()` (the columns on screen). None in
+ * a comparison, or in a viewer while its filter runs (`rows` not yet counted).
+ * `columns` is called only when there is a count to give.
  */
 export function gridCounts(
   viewer: boolean,
   rows: number | undefined,
-  columns: number,
+  columns: () => number,
 ): GridCounts | undefined {
-  return viewer && rows !== undefined ? { rows, columns } : undefined;
+  return viewer && rows !== undefined ? { rows, columns: columns() } : undefined;
 }
 
 /**

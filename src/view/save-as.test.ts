@@ -55,13 +55,32 @@ describe("what the Save as card says the file holds", () => {
   });
 
   test("a comparison's card says what the grid shows, with no count, whatever its rows and columns", () => {
-    assert.equal(saveAsHolds(gridCounts(false, 3, 8)), "What the grid shows.");
-    assert.equal(saveAsHolds(gridCounts(false, 0, 1)), "What the grid shows.");
+    assert.equal(saveAsHolds(gridCounts(false, 3, () => 8)), "What the grid shows.");
+    assert.equal(saveAsHolds(gridCounts(false, 0, () => 1)), "What the grid shows.");
   });
 
   test("a viewer counts its rows and the columns drawn, and gives none while its filter runs", () => {
-    assert.deepEqual(gridCounts(true, 2, 7), { rows: 2, columns: 7 });
-    assert.equal(gridCounts(true, undefined, 7), undefined);
+    assert.deepEqual(
+      gridCounts(true, 2, () => 7),
+      { rows: 2, columns: 7 },
+    );
+    assert.equal(
+      gridCounts(true, undefined, () => 7),
+      undefined,
+    );
+  });
+
+  test("the columns are counted only when there is a count to give", () => {
+    let counted = 0;
+    const columns = (): number => {
+      counted += 1;
+      return 7;
+    };
+    gridCounts(false, 3, columns);
+    gridCounts(true, undefined, columns);
+    assert.equal(counted, 0);
+    gridCounts(true, 2, columns);
+    assert.equal(counted, 1);
   });
 });
 
