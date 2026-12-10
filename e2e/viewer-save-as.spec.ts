@@ -221,9 +221,8 @@ test("Save as in a viewer writes Excel, with the source sheet's name, a frozen f
 /**
  * The palette's *Save shown rows as…* and Ctrl+S (ADR-0093) open the viewer's
  * panel, Ctrl+S writes nothing of itself, and a second viewer's panel opens on the last format (spec *save
- * as*, user stories 8, 9, 13). `comparison-save-as.spec.ts` checks the comparison's:
- * Ctrl+S's `when` clause names each tab's webview, and each kind of tab keeps
- * its own last choice (ADR-0117).
+ * as*, user stories 8, 9, 13). One command and one `when` clause serve both kinds of
+ * tab, so only this side checks it (ADR-0117).
  */
 test("the palette and Ctrl+S open the viewer's Save as panel, Ctrl+S writes nothing, and the last format is remembered", async ({
   window,

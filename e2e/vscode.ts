@@ -1150,7 +1150,8 @@ export function literal(text: string): string {
  * The dialog reads what is typed some time after the box shows it: it lists
  * the path's folder, then puts the file's row in focus. An Enter before that
  * accepts the folder it was at, with "Please select a file.", and the dialog
- * stays open. So Enter waits for the file's row.
+ * stays open. So Enter waits for the file's row. Under load the dialog can also
+ * miss the typed path, so the last character is typed again until the row comes.
  */
 export async function answerDialog(window: Page, title: string, path: string): Promise<void> {
   const dialog = window.locator(".quick-input-widget");
@@ -1159,10 +1160,22 @@ export async function answerDialog(window: Page, title: string, path: string): P
   await window.keyboard.press("ControlOrMeta+A");
   await window.keyboard.type(path);
   await expect(dialog.getByRole("textbox")).toHaveValue(path);
-  await expect(dialog.locator(".monaco-list-row.focused")).toHaveAttribute(
-    "aria-label",
-    basename(path),
-  );
+  // Under load the dialog can miss the typed path and keep the folder's row in
+  // focus. Then the last character is typed again, which makes it read the path.
+  await expect(async () => {
+    try {
+      await expect(dialog.locator(".monaco-list-row.focused")).toHaveAttribute(
+        "aria-label",
+        basename(path),
+        { timeout: 3_000 * PACE },
+      );
+    } catch (error) {
+      await window.keyboard.press("Backspace");
+      await window.keyboard.type(path.slice(-1));
+      await expect(dialog.getByRole("textbox")).toHaveValue(path);
+      throw error;
+    }
+  }).toPass({ timeout: 30_000 * PACE });
   await window.keyboard.press("Enter");
   // Gone, or a second dialog in the same box: its title, either way.
   await expect(dialog.getByText(title, { exact: true })).toBeHidden();
@@ -1183,61 +1196,6 @@ export async function pointSide(
   });
   await field.fill(path);
   await field.press("Enter");
-}
-
-/**
- * A [[recent path]] whose folder is too long for its list (ADR-0083), as the
- * viewer and each comparison side draw it: the name is whole, and the folder
- * gives way from its start, so its last `/` stays beside the name. The mouse
- * on the entry shows the hover's fill and does not highlight it, so Enter
- * still reads what `field` holds.
- */
-export async function expectRecentCutAndHovered(
-  entry: Locator,
-  field: Locator,
-  name: string,
-  folder: string,
-): Promise<void> {
-  const named = entry.getByText(name, { exact: true });
-  const folded = entry.getByText(new RegExp(`${literal(folder)}[\\\\/]\u200e?$`));
-  await expect(named).toBeVisible();
-  const drawn = (await entry.boundingBox())!;
-  const whole = (await named.boundingBox())!;
-  expect(whole.x).toBeGreaterThanOrEqual(drawn.x);
-  expect(whole.x + whole.width).toBeLessThanOrEqual(drawn.x + drawn.width + 1);
-  // The folder's first character is cut off, and its last is in view. The
-  // folder is text and the typed text's marks, between two direction marks.
-  const ends = await folded.evaluate((span) => {
-    const walk = document.createTreeWalker(span, NodeFilter.SHOW_TEXT);
-    const texts: Text[] = [];
-    while (walk.nextNode()) {
-      if (walk.currentNode.textContent!.replaceAll("‎", "") !== "") {
-        texts.push(walk.currentNode as Text);
-      }
-    }
-    const at = (text: Text, from: number) => {
-      const range = document.createRange();
-      range.setStart(text, from);
-      range.setEnd(text, from + 1);
-      return range.getBoundingClientRect();
-    };
-    const [first, last] = [texts[0], texts.at(-1)!];
-    const box = span.getBoundingClientRect();
-    return {
-      first: at(first, 0).left - box.left,
-      last: box.right - at(last, last.textContent!.length - 1).right,
-    };
-  });
-  expect(ends.first).toBeLessThan(0);
-  expect(ends.last).toBeGreaterThanOrEqual(-1);
-
-  const fill = () => entry.evaluate((option) => getComputedStyle(option).backgroundColor);
-  const resting = await fill();
-  await entry.hover();
-  await expect.poll(fill).not.toBe(resting);
-  await expect(entry).toHaveAttribute("aria-selected", "false");
-  await expect(field).not.toHaveAttribute("aria-activedescendant");
-  await expect(field).toBeFocused();
 }
 
 /**
@@ -2287,88 +2245,6 @@ export async function sharedNamesHeaded(
 }
 
 /**
- * On `placeTallWidePair`, the vertical scroller and the rail under each of the
- * `panes` have something to scroll to, and each uses the tab's own scroll bar
- * style: its computed `scrollbar-color` is `auto`. VS Code sets
- * `scrollbar-color` on the webview's root, and Chromium then draws the
- * system's scroll bar in place of the `::-webkit-scrollbar` style. On a Mac
- * with a trackpad, that bar shows only while the user scrolls. This suite
- * runs on Linux, where the bar shows at rest either way, so it checks the cause.
- */
-export async function scrollBarsAtRest(grid: FrameLocator, panes: number): Promise<void> {
-  const scroller = grid.locator(".scroll");
-  const rails = grid.locator(".rail");
-  await expect(rails).toHaveCount(panes);
-  const bars = async (): Promise<{ overflows: boolean; color: string }[]> => [
-    await scroller.evaluate((element) => ({
-      overflows: element.scrollHeight > element.clientHeight,
-      color: getComputedStyle(element).scrollbarColor,
-    })),
-    ...(await rails.evaluateAll((all) =>
-      all.map((element) => ({
-        overflows: element.scrollWidth > element.clientWidth,
-        color: getComputedStyle(element).scrollbarColor,
-      })),
-    )),
-  ];
-  expect(await bars()).toEqual(Array(panes + 1).fill({ overflows: true, color: "auto" }));
-}
-
-/**
- * On `placeTallWidePair`, the rule below the header and the rule beside the row
- * numbers are firmer while cells are hidden behind them (ADR-0112): the
- * header's after a scroll down, the gutter's after a scroll right, in each of
- * the `panes` at once, since the panes share one scroll. A scroll back takes
- * each away.
- */
-export async function edgesFirmWhileHidden(grid: FrameLocator, panes: number): Promise<void> {
-  const scroller = grid.getByTestId("grid-scroll");
-  const rails = grid.locator(".rail");
-  await expect(rails).toHaveCount(panes);
-  const edges = async (): Promise<{ head: string[]; gutter: string[] }> => ({
-    head: await grid
-      .locator(".head .clip .headers")
-      .evaluateAll((all) =>
-        // Not the active cell's column, whose rule is in the mark colour.
-        all.map(
-          (headers) =>
-            getComputedStyle(headers.querySelector(".cell:not(.placemark)")!).borderBottomColor,
-        ),
-      ),
-    gutter: await grid
-      .locator(".body .numbers")
-      .evaluateAll((all) => all.map((numbers) => getComputedStyle(numbers).borderRightColor)),
-  });
-  const rest = await edges();
-  expect(rest.head).toHaveLength(panes);
-  expect(rest.gutter).toHaveLength(panes);
-  // Firm in each pane: one colour, not the one at rest.
-  const firm = (now: string[], before: string[]): boolean =>
-    new Set(now).size === 1 && now.every((colour, at) => colour !== before[at]);
-
-  await scroller.evaluate((scroll) => {
-    scroll.scrollTop = 200;
-  });
-  await expect.poll(async () => firm((await edges()).head, rest.head)).toBe(true);
-  expect((await edges()).gutter).toEqual(rest.gutter);
-
-  await rails.first().evaluate((rail) => {
-    rail.scrollLeft = 200;
-  });
-  await expect.poll(async () => firm((await edges()).gutter, rest.gutter)).toBe(true);
-  const both = await edges();
-  expect(both.gutter).toEqual(both.head);
-
-  await scroller.evaluate((scroll) => {
-    scroll.scrollTop = 0;
-  });
-  await rails.first().evaluate((rail) => {
-    rail.scrollLeft = 0;
-  });
-  await expect.poll(edges).toEqual(rest);
-}
-
-/**
  * Where a user left the rows of a sheet: the row in the middle of the grid,
  * named by its `id` cell (`sheets.py`), which they clicked; the marks that
  * cell wears for it; and how far sideways each pane was.
@@ -3082,24 +2958,6 @@ export async function expectRefusedInPlace(
   await expect(note).toBeInViewport({ ratio: 1 });
   await expect(filterBox).toHaveAccessibleErrorMessage(error);
   expect(await barLayout(grid)).toEqual(before);
-}
-
-/**
- * See that the date column `day` of `placeMidnightPair` opens as wide as the
- * column `text`, whose days are as long as the day the grid draws: not as wide
- * as the midnight the file wrote, nine characters more (ADR-0029, ADR-0017).
- * In a comparison, it looks at the left pane's columns. A midnight adds about
- * 60 px, so a difference under 12 px is the same width.
- */
-export async function expectDayFitted(grid: FrameLocator): Promise<void> {
-  const header = (name: string): Locator =>
-    grid
-      .getByTestId("column-header")
-      .filter({ has: grid.getByText(name, { exact: true }) })
-      .first();
-  await expect(grid.getByText("2025-08-05", { exact: true }).first()).toBeVisible();
-  const [day, text] = [(await header("day").boundingBox())!, (await header("text").boundingBox())!];
-  expect(Math.abs(day.width - text.width)).toBeLessThan(12);
 }
 
 /**
@@ -7207,97 +7065,6 @@ export function savePanel(grid: FrameLocator): Locator {
   return grid.getByRole("dialog", { name: "Save as", exact: true });
 }
 
-/** The Save as panel's *What goes in* list. */
-function saveLines(grid: FrameLocator): Locator {
-  return savePanel(grid).getByRole("list", { name: "What goes in" });
-}
-
-/** The fade at the bottom of the Save as panel's list, which shows while more is below. */
-function saveFade(grid: FrameLocator): Locator {
-  return savePanel(grid).locator(".savefade");
-}
-
-/** Tab once from the last *Format* choice of the open Save as panel. */
-async function tabFromFormat(window: Page, grid: FrameLocator): Promise<void> {
-  await savePanel(grid).getByRole("radio", { checked: true }).last().focus();
-  await window.keyboard.press("Tab");
-}
-
-/**
- * See that the open Save as panel's list is longer than about six lines, and
- * stops there (spec *the Save as panel stays short*, user stories 9–19): it
- * scrolls inside the panel, *Save…* is in view, the fade shows until the keys
- * scroll it to its end, and Tab stops on it. In a tab shorter than the panel,
- * the panel stops at the tab's bottom, and *Save…* is still in view.
- */
-export async function expectSaveListCut(
-  app: ElectronApplication,
-  window: Page,
-  grid: FrameLocator,
-): Promise<void> {
-  const panel = savePanel(grid);
-  const lines = saveLines(grid);
-  const save = panel.getByRole("button", { name: "Save…" });
-  await expect(lines).not.toContainText("Counting…");
-  const list = await lines.evaluate((ul) => ({
-    cut: ul.scrollHeight > ul.clientHeight,
-    height: ul.clientHeight,
-    // The shortest line is one line high.
-    line: Math.min(...Array.from(ul.children, (each) => each.getBoundingClientRect().height)),
-  }));
-  expect(list.cut, "the list scrolls inside the panel").toBe(true);
-  expect(list.height / list.line, "the list stops at about six lines").toBeGreaterThan(5.5);
-  expect(list.height / list.line, "the list stops at about six lines").toBeLessThan(7.5);
-  await expect(save).toBeInViewport({ ratio: 1 });
-  await expect(saveFade(grid)).toBeVisible();
-
-  const scrolled = () => lines.evaluate((ul) => ul.scrollTop);
-  await tabFromFormat(window, grid);
-  await expect(lines).toBeFocused();
-  await window.keyboard.press("ArrowDown");
-  await expect.poll(scrolled).toBeGreaterThan(0);
-  await window.keyboard.press("PageDown");
-  await window.keyboard.press("End");
-  await expect(saveFade(grid)).toBeHidden();
-  await window.keyboard.press("Home");
-  await expect(saveFade(grid)).toBeVisible();
-
-  // A tab whose bottom cuts the list at half its height: shorter than the panel,
-  // but tall enough for the panel's other parts. The 4 is the gap the panel
-  // keeps to the tab's bottom.
-  const tooTall = await panel.evaluate(
-    (box, listHeight) => box.getBoundingClientRect().bottom - listHeight / 2 + 4 - innerHeight,
-    list.height,
-  );
-  expect(tooTall, "the panel fits the full tab").toBeLessThan(0);
-  const [width, height] = await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0].getSize(),
-  );
-  await resize(app, window, width, height + Math.floor(tooTall));
-  await expect(panel).toBeVisible();
-  await expect
-    .poll(() => panel.evaluate((box) => box.getBoundingClientRect().bottom <= innerHeight))
-    .toBe(true);
-  await expect(save).toBeInViewport({ ratio: 1 });
-  await expect
-    .poll(() => lines.evaluate((ul, before) => ul.clientHeight < before, list.height))
-    .toBe(true);
-}
-
-/**
- * See that the open Save as panel's list fits: no fade, no empty space under
- * its lines, and Tab goes from *Format* past it to *Cancel* (spec *the Save as
- * panel stays short*, user stories 16, 19).
- */
-export async function expectSaveListFits(window: Page, grid: FrameLocator): Promise<void> {
-  const lines = saveLines(grid);
-  await expect(lines).not.toContainText("Counting…");
-  expect(await lines.evaluate((list) => list.scrollHeight - list.clientHeight)).toBe(0);
-  await expect(saveFade(grid)).toBeHidden();
-  await tabFromFormat(window, grid);
-  await expect(savePanel(grid).getByRole("button", { name: "Cancel" })).toBeFocused();
-}
-
 /**
  * Point at `control` until its hover card, headed `heading`, shows, and give
  * the card: the tab may draw the bar again under the pointer, which closes it.
@@ -7658,20 +7425,6 @@ export async function expectLongSaveCancelled(
   await panel.getByRole("button", { name: "Cancel" }).click();
 }
 
-/**
- * See the panel open on Parquet, Excel struck through, where the last choice
- * the workspace kept is Excel and the tab has more rows than a sheet holds.
- * Used by both specs (parity).
- */
-export async function expectRememberedExcelFalls(grid: FrameLocator): Promise<void> {
-  const panel = savePanel(grid);
-  await saveAsIcon(grid).click();
-  await expect(panel.getByRole("radio", { name: "Excel" })).toBeDisabled();
-  await expect(panel.getByRole("radio", { name: "Parquet", exact: true })).toBeChecked();
-  await expect(panel).toContainText("Excel holds 1,048,575 rows on a sheet; this is 1,048,576.");
-  await panel.getByRole("button", { name: "Cancel" }).click();
-}
-
 /** The VS Code notice that says `said`. */
 export function savedNotice(window: Page, said: string): Locator {
   return window.locator(".notification-toast").filter({ hasText: said });
@@ -7773,40 +7526,4 @@ export function editorTabs(window: Page): Promise<string[]> {
     .locator(".tabs-container")
     .getByRole("tab")
     .evaluateAll((tabs) => tabs.map((tab) => tab.getAttribute("aria-label") ?? ""));
-}
-
-/** The ink of an element and of a probe set to the CSS token `--mark`, for what the mark colour is on this theme. */
-export async function inkAndMark(glyph: Locator): Promise<{ ink: string; mark: string }> {
-  return glyph.evaluate((one) => {
-    const probe = document.createElement("span");
-    probe.style.color = "var(--mark)";
-    document.body.append(probe);
-    const mark = getComputedStyle(probe).color;
-    probe.remove();
-    return { ink: getComputedStyle(one).color, mark };
-  });
-}
-
-/**
- * Each of `words` (a type word, in a header or in a stats table) has one glyph,
- * hidden from a screen reader and 12px wide. Give back each glyph's shape, so
- * the caller checks which types share one.
- */
-export async function typeGlyphShapes(words: Locator[]): Promise<string[]> {
-  const shapes: string[] = [];
-  for (const word of words) {
-    const glyph = word.locator("svg.typeglyph");
-    await expect(glyph).toHaveCount(1);
-    await expect(glyph).toHaveAttribute("aria-hidden", "true");
-    expect((await glyph.boundingBox())?.width).toBe(12);
-    shapes.push(await glyph.innerHTML());
-  }
-  return shapes;
-}
-
-/** The eight columns of `EACH_TYPE_FRAME` show seven different shapes, and `int` and `float` the same one. */
-export function expectEachTypeShape(shapes: string[]): void {
-  expect(shapes).toHaveLength(8);
-  expect(shapes[1]).toBe(shapes[2]);
-  expect(new Set(shapes).size).toBe(7);
 }
