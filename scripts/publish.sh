@@ -2,6 +2,8 @@
 # `make publish` (ADR-0116): bump, build, commit, push and make the GitHub release.
 # The Marketplace upload is manual: this script prints the steps and opens the page.
 # BUMP is the npm version part: patch (default), minor or major.
+# NOTES is optional text for the top of the release notes. GitHub adds the list
+# of the PRs merged since the last release (--generate-notes).
 set -euo pipefail
 
 BUMP=${BUMP:-patch}
@@ -47,7 +49,9 @@ sha=$(git rev-parse HEAD)
 
 release=(gh release create "v$v" "$vsix" --repo "$REPO" --target "$sha"
   --title "Captain Grid extension for Visual Studio Code"
-  --notes "Install: code --install-extension $vsix")
+  --generate-notes --notes "${NOTES:+$NOTES
+
+}Install: code --install-extension $vsix")
 if ! git push; then
   echo "publish: the push failed. The bump v$v is committed here only. Do not bump again." >&2
   echo "Run git push, then this command:" >&2

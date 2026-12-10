@@ -4,7 +4,7 @@ Status: accepted
 
 # The Marketplace upload is manual
 
-`make publish` bumps the version, builds the `.vsix`, commits and pushes the bump, and creates the GitHub release. It does not upload to the Marketplace. It prints the upload steps, opens the Marketplace manage page and shows the `.vsix` in Finder. The maintainer uploads the file on the page.
+`make publish` bumps the version, builds the `.vsix`, commits and pushes the bump, and creates the GitHub release. The release notes list the PRs merged since the last release, below the optional `NOTES=` text. It does not upload to the Marketplace. It prints the upload steps, opens the Marketplace manage page and shows the `.vsix` in Finder. The maintainer uploads the file on the page.
 
 Microsoft retired global Personal Access Tokens in Azure DevOps on 2026-12-01. `vsce` has no local, token-free publish for a single publisher, so the old `vsce publish` step cannot work.
 

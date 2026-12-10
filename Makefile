@@ -207,13 +207,16 @@ package: ## Build a .vsix, for installing without the Development Host
 
 # Each release is a new version, so VS Code restarts for the update.
 # BUMP= is the npm version part: patch, minor or major.
+# NOTES= is optional text for the top of the GitHub release notes. Below it,
+# GitHub lists the PRs merged since the last release.
 # scripts/publish.sh does the steps (ADR-0116). The Marketplace upload is
 # manual, because Microsoft retired the global tokens that vsce needs. GitHub
 # and the Marketplace get the same .vsix. The Marketplace cannot use a version
 # two times, even after an unpublish.
 BUMP ?= patch
+export NOTES
 
-publish: leak-check ## Bump (BUMP=patch|minor|major), build, commit, push, create the GitHub release; the Marketplace upload is manual
+publish: leak-check ## Bump (BUMP=patch|minor|major), build, commit, push, create the GitHub release (NOTES="..." on top of the PR list); the Marketplace upload is manual
 	MAKE=$(MAKE) BUMP=$(BUMP) scripts/publish.sh
 
 install: package ## Build the .vsix and install it into the VS Code on this machine

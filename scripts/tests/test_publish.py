@@ -199,6 +199,23 @@ def test_bump_is_passed_through(world):
     assert version(world) == "1.1.0"
 
 
+def test_the_notes_list_the_prs_below_the_maintainers_text(world):
+    r = publish(world, NOTES="Faster load.")
+    assert r.returncode == 0, r.stderr
+    release = next(c for c in calls(world) if c.startswith("gh release create"))
+    assert "--generate-notes" in release
+    notes = "--notes Faster load.\n\nInstall: code --install-extension captain-grid-1.0.1.vsix"
+    assert notes in world.log.read_text()
+
+
+def test_without_notes_the_install_line_comes_first(world):
+    r = publish(world)
+    assert r.returncode == 0, r.stderr
+    assert (
+        "--notes Install: code --install-extension captain-grid-1.0.1.vsix" in world.log.read_text()
+    )
+
+
 def test_a_failed_package_says_how_to_restore_the_files(world):
     r = publish(world, FAIL_PACKAGE="1")
     assert r.returncode != 0
