@@ -58,55 +58,12 @@ import {
 } from "./viewer-shared.ts";
 
 /**
- * A search term without groups finds a grouped number, and the mark covers the
- * digits it matched and the comma between them (ADR-0106). `comparison-filter.spec.ts`
- * holds the same in each pane (parity).
- */
-test("the viewer's filter finds a grouped number without its groups and marks across the comma", async ({
-  window,
-}) => {
-  const { left } = await placeGroupedPair(window);
-  await explorerMenu(window, left, "Open with Captain Grid");
-  const grid = activeWebview(window);
-  const filterBox = grid.getByRole("textbox", { name: "Filter" });
-  await filterBox.pressSequentially("897987");
-  await filterBox.press("Enter");
-  const cell = grid.locator(".row .cell").filter({ hasText: "897,987,987" });
-  await expect(cell.locator("mark.matched")).toHaveText("897,987");
-  await expect(grid.locator(".row .cell").filter({ hasText: /^12$/ })).toHaveCount(0);
-});
-
-/**
- * The matches in the active cell are the current match (ADR-0113): a click on a
- * lit cell draws it in gold, and an arrow key off the cell takes the gold away.
- * `comparison-filter.spec.ts` holds the same in each pane (parity).
- */
-test("the viewer draws the matches in the active cell as the current match", async ({
-  window,
-}) => {
-  const { left } = await placeGroupedPair(window);
-  await explorerMenu(window, left, "Open with Captain Grid");
-  const grid = activeWebview(window);
-  const filterBox = grid.getByRole("textbox", { name: "Filter" });
-  await filterBox.pressSequentially("5");
-  await filterBox.press("Enter");
-  const cells = grid.locator(".row .cell");
-  const first = cells.filter({ hasText: /^5\.6$/ }).locator("mark.matched");
-  const second = cells.filter({ hasText: /^1,234,567$/ }).locator("mark.matched");
-  // Running the filter makes no match current.
-  await expectCurrentMatch(first, second, false);
-  await cells.filter({ hasText: /^5\.6$/ }).click();
-  await expectCurrentMatch(first, second, true);
-  await grid.getByRole("grid").first().press("ArrowLeft");
-  await expectCurrentMatch(first, second, false);
-});
-
-/**
  * The chevrons step the active cell through the filter's matches (ADR-0113):
  * they show only after a run, Enter and Shift+Enter in the box step once the
  * text has run, F3 and Shift+F3 step from anywhere in the tab, each step is
- * said, and ⌄ goes off at the last match. `comparison-filter.spec.ts` holds the same
- * across the two panes (parity).
+ * said, and ⌄ goes off at the last match. `comparison-filter.spec.ts` holds
+ * the same across the two panes (parity): each side asks its own host for the
+ * next match.
  */
 test("the viewer steps through the filter's matches with the chevrons, F3 and Enter", async ({
   window,
@@ -142,42 +99,6 @@ test("the viewer steps through the filter's matches with the chevrons, F3 and En
   await expect(previous).toBeDisabled();
   await next.click();
   await expectCurrentMatch(second, first, true);
-});
-
-/** A filter that lights no cell has no chevrons, and F3 does nothing (ADR-0113). */
-test("the viewer shows no chevrons for a filter that lights no cell", async ({ window }) => {
-  const { left } = await placeGroupedPair(window);
-  await explorerMenu(window, left, "Open with Captain Grid");
-  const grid = activeWebview(window);
-  const filterBox = grid.getByRole("textbox", { name: "Filter" });
-  await filterBox.pressSequentially("[price] > 3");
-  await filterBox.press("Enter");
-  await expect(grid.locator(".filtercount")).toHaveText(/2/);
-  await expect(grid.getByRole("button", { name: "Next match" })).toBeHidden();
-  await window.keyboard.press("F3");
-  await expect(grid.getByTestId("difference-said")).toHaveText("");
-});
-
-/**
- * A long filter wraps over the grid's top with the focus: a step to a match
- * under its lines scrolls the match out from under them, and Enter adds no
- * line (ADR-0113). `comparison-filter.spec.ts` holds the same (parity).
- */
-test("the viewer steps to a match under a wrapped filter box", async ({ window }) => {
-  const { left } = await placeTallWidePair(window);
-  await explorerMenu(window, left, "Open with Captain Grid");
-  const grid = activeWebview(window);
-  const cell = (name: string) => grid.getByRole("gridcell", { name, exact: true });
-  await expect(cell("c01 r0")).toBeVisible();
-  await expectStepBelowWrappedBox(grid, cell("c01 r0"), cell("c01 r29"), cell("c01 r30"));
-});
-
-test("the viewer's filter narrows the rows to those it lets through", async ({ window }) => {
-  const { grid, filterBox } = await openOrders(window);
-
-  await runFilter(filterBox, FILTER);
-
-  await expectFiltered(grid);
 });
 
 /**
@@ -222,23 +143,6 @@ async function widthOf(box: Locator): Promise<number> {
 }
 
 /**
- * A file with no number column says Filter rows alone in its filter box, at
- * rest and with the focus (spec *the placeholder*). `comparison-filter.spec.ts` checks
- * the example in a comparison (parity).
- */
-test("the viewer's filter box of a file with no number column gives no example", async ({
-  window,
-}) => {
-  const name = await place(window, FRUIT_PARQUET);
-  await explorerMenu(window, name, "Open with Captain Grid");
-  const grid = activeWebview(window);
-  const filterBox = grid.getByRole("textbox", { name: "Filter" });
-  await expect(filterBox).toHaveAttribute("placeholder", "Filter rows");
-  await filterBox.click();
-  await expect(filterBox).toHaveAttribute("placeholder", "Filter rows");
-});
-
-/**
  * The filter box is in the bar, after the page switch, with the count after
  * it, and no filter row is under the bar (ADR-0092). The count says nothing
  * while no filter is on. The copy icon is inside the box by the `?`, and both
@@ -276,7 +180,8 @@ test("the viewer's filter box is in the bar, with no filter row, the copy icon i
  * With the focus, the viewer's filter box grows, the tools drop their words to
  * give it the room, and the count stays (ADR-0092). Esc and Tab give the words
  * back, a click on Go to column lands there, and text not run keeps the box
- * wide. `comparison-filter.spec.ts` checks the same (parity).
+ * wide. `comparison-filter.spec.ts` checks the same (parity): the two bars
+ * hold different groups.
  */
 test("the viewer's filter box grows with the focus, the tools drop their words, and the count stays", async ({
   app,
@@ -297,7 +202,7 @@ test("the viewer's filter box grows with the focus, the tools drop their words, 
  * Explorer, changes nothing in the filter bar; a click on a cell back in the
  * tab gives the room back, and the `[` picklist closes as the focus leaves.
  * The filter is `FILTER` eight times, so that it wraps in the focused box.
- * `comparison-filter.spec.ts` checks the same (parity).
+ * One filter bar draws it on both sides, so only this side checks it (ADR-0117).
  */
 test("the viewer's filter bar holds when the focus leaves the tab", async ({ window }) => {
   const { grid, filterBox } = await openOrders(window);
@@ -335,8 +240,8 @@ test("out of room, the viewer's bar lets its groups go for the focused filter bo
 /**
  * The `?` is inside the filter box at its right edge, and the × comes in to its
  * left. The copy icon is inside the box too, by the `?` (ADR-0092). The count is
- * about the result, not the text, and stays after the box. `comparison-filter.spec.ts`
- * checks the `?` and × there (parity).
+ * about the result, not the text, and stays after the box. One filter bar
+ * draws it on both sides, so only this side checks it (ADR-0117).
  */
 test("the viewer's ? stays at the filter box's right edge while you type, and the × comes in to its left", async ({
   window,
@@ -368,8 +273,8 @@ test("the viewer's ? stays at the filter box's right edge while you type, and th
 
 /**
  * A pasted line break is a space, and Enter runs the filter and adds no line:
- * the box's lines come only from wrapping. `comparison-filter.spec.ts` checks the same
- * (parity).
+ * the box's lines come only from wrapping. One filter bar draws it on both
+ * sides, so only this side checks it (ADR-0117).
  */
 test("a line break pasted into the viewer's filter box is a space, and Enter adds no line", async ({
   window,
@@ -384,7 +289,8 @@ test("a line break pasted into the viewer's filter box is a space, and Enter add
 /**
  * Tab into the viewer's filter box puts the caret at the end of a long filter,
  * which the box cuts while it does not have the focus, and Ctrl+F selects all
- * of it. `comparison-filter.spec.ts` checks the same (parity).
+ * of it. `comparison-filter.spec.ts` checks the same (parity): the stop after
+ * the box differs, a viewer's copy icon or the `?`.
  */
 test("Tab into the viewer's filter box puts the caret at the end, and Ctrl+F selects all", async ({
   window,
@@ -402,7 +308,8 @@ test("Tab into the viewer's filter box puts the caret at the end, and Ctrl+F sel
 /**
  * Without the focus, a filter that the viewer's filter box cuts with `…` shows
  * whole in a hover card; a filter the box shows whole has none, and nor does
- * the box with the focus. `comparison-filter.spec.ts` checks the same (parity).
+ * the box with the focus. One filter bar draws it on both sides, so only this
+ * side checks it (ADR-0117).
  */
 test("a hover card shows a filter that the viewer's filter box cuts, and only then", async ({
   window,
@@ -421,7 +328,8 @@ test("a hover card shows a filter that the viewer's filter box cuts, and only th
 /**
  * While the viewer's filter box has the focus, all of its text is in view: it
  * wraps over the grid, up to six lines. Left, it is
- * one line again. `comparison-filter.spec.ts` checks the same (parity).
+ * one line again. One filter bar draws it on both sides, so only this
+ * side checks it (ADR-0117).
  */
 test("the viewer's filter box shows all of its text while it has the focus", async ({
   app,
@@ -441,7 +349,8 @@ test("the viewer's filter box shows all of its text while it has the focus", asy
 /**
  * A click after the text of a filter the viewer's box was left with puts the
  * caret at its end, and a recalled filter shows whole, the caret at its end.
- * `comparison-filter.spec.ts` checks the same (parity).
+ * One filter bar draws it on both sides, so only this
+ * side checks it (ADR-0117).
  */
 test("a click after the viewer's filter puts the caret at the end, and a recalled filter shows whole", async ({
   window,
@@ -464,7 +373,8 @@ test("a click after the viewer's filter puts the caret at the end, and a recalle
  * In a wrapped filter, ↑ and ↓ move the caret between its lines, and step to
  * an older or a newer filter only on the first or the last line. A one-line
  * filter steps as before, and the `[` list keeps its own ↑ and ↓.
- * `comparison-filter.spec.ts` checks the same (parity).
+ * One filter bar draws it on both sides, so only this
+ * side checks it (ADR-0117).
  */
 test("↑ and ↓ move between the lines of the viewer's filter box, and recall on its first and last line", async ({
   window,
@@ -482,8 +392,8 @@ test("↑ and ↓ move between the lines of the viewer's filter box, and recall 
 
 /**
  * The `[` list, the `?` card and the error note open under the bottom of the
- * viewer's grown filter box: the box never covers them. `comparison-filter.spec.ts`
- * checks the same (parity).
+ * viewer's grown filter box: the box never covers them. One filter bar draws
+ * it on both sides, so only this side checks it (ADR-0117).
  */
 test("the [ list, the ? card and the error note stay under the viewer's grown filter box", async ({
   front,
@@ -498,24 +408,10 @@ test("the [ list, the ? card and the error note stay under the viewer's grown fi
   );
 });
 
-test("the viewer's count is shown whole beside a filter that ran", async ({ window }) => {
-  const { grid, filterBox } = await openOrders(window);
-
-  await runFilter(filterBox, FILTER);
-  await grid.getByText("Zoë", { exact: true }).click();
-
-  const count = grid.getByText(COUNT, { exact: true });
-  await expect(count).toBeVisible();
-  const [drawn, needed] = await count.evaluate((said) => [said.clientWidth, said.scrollWidth]);
-  expect(drawn).toBeGreaterThanOrEqual(needed);
-  // Beside the box, on its line.
-  const box = (await filterBox.boundingBox())!;
-  const at = (await count.boundingBox())!;
-  expect(at.x).toBeGreaterThanOrEqual(box.x + box.width);
-  expect(Math.abs(at.y + at.height / 2 - (box.y + box.height / 2))).toBeLessThan(4);
-});
-
-/** *Clear Filter* from the key: the × without the mouse (`comparison-filter.spec.ts` checks it there, parity). */
+/**
+ * *Clear Filter* from the key: the × without the mouse. One filter bar draws
+ * it on both sides, so only this side checks it (ADR-0117).
+ */
 test("Clear Filter in the viewer empties the box from the grid, the box and a bar control, and its cards say the key", async ({
   window,
 }) => {
@@ -603,7 +499,8 @@ test("a filter that does not parse is refused, the grid keeps its rows, and its 
  * file, and the bar's status says the result, once. The card has no status role,
  * and hides the filter from a screen reader. *Clear filter* comes after the bar
  * and before the grid, acts as the × does, and puts the focus in the box. On the
- * Rows page only. `comparison-filter.spec.ts` checks the same (parity).
+ * Rows page only. One card draws it on both sides, so only this side checks it
+ * (ADR-0117).
  */
 test("a viewer's filter with no match shows the no-match card, and Clear filter takes it away", async ({
   window,
@@ -634,7 +531,10 @@ test("a viewer's filter with no match shows the no-match card, and Clear filter 
   await expectRows(grid, [...LET_THROUGH, ...HELD_BACK], []);
 });
 
-/** A very long filter stops at 3 lines with `…`, and the button stays in view (parity). */
+/**
+ * A very long filter stops at 3 lines with `…`, and the button stays in view.
+ * One card draws it on both sides, so only this side checks it (ADR-0117).
+ */
 test("a viewer's no-match card cuts a long filter at 3 lines, and its button stays in view", async ({
   window,
 }) => {
@@ -660,27 +560,6 @@ test("an empty file gets the no-match card and 0 of 0 rows", async ({ window }) 
 });
 
 /**
- * From 10,000 the filter's count is short, cut and never rounded up, and a
- * screen reader hears the exact numbers (ADR-0094, short counts).
- */
-test("the viewer's filter count is short from 10,000, and exact to a screen reader", async ({
-  window,
-}) => {
-  const name = "short-count.csv";
-  writeFileSync(join(WORKSPACE, name), longCsv(12_345));
-  await runCommand(window, "Refresh Explorer");
-  await explorerMenu(window, name, "Open with Captain Grid");
-  const grid = activeWebview(window);
-  await expect(grid.getByRole("grid", { name: `${name}, 12,345 rows, 2 columns` })).toBeVisible();
-
-  await runFilter(grid.getByRole("textbox", { name: "Filter" }), "[id] <= 10268");
-
-  const status = grid.locator(".filterbar").getByRole("status");
-  await expectCountDrawn(status, "10.2K of 12.3K rows");
-  await expect(status).toMatchAriaSnapshot("- status: 10,268 of 12,345 rows.");
-});
-
-/**
  * The empty filter box says the longest form of its words that fits whole, and
  * never a cut one: at 500px, where *Filter rows* does not fit, it says *Filter*
  * right after the tab opens, with no resize, and again after the focus leaves.
@@ -688,7 +567,8 @@ test("the viewer's filter count is short from 10,000, and exact to a screen read
  * wide enough for *Filter rows*. It says *Filter rows* again when the tab
  * gets wider, and it gives the example again when the focus widens the box,
  * with no reload. Its accessible name stays *Filter* at each width.
- * `comparison-filter.spec.ts` checks the comparison's box (parity).
+ * One filter bar draws it on both sides, so only this
+ * side checks it (ADR-0117).
  */
 test("the viewer's empty filter box never cuts its words, at a narrow tab and after a resize", async ({
   app,

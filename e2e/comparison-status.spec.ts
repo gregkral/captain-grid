@@ -184,7 +184,8 @@ test("the status switch is one framed row of two 24px tabs, each its word and it
  * has no outline, a dashed one under the pointer, and the focus ring when it
  * has the keyboard focus, also under the pointer. On the Columns page and under
  * a filter, the status switch stands aside: the tab that was lit loses its
- * outline (CONTEXT.md, *Status switch*). `viewer-columns.spec.ts` checks the viewer's page tab (parity).
+ * outline (CONTEXT.md, *Status switch*). One code draws the page tab on both
+ * sides, so only this side checks it (ADR-0117).
  */
 test("in a high-contrast theme a lit tab of the status switch and the lit page tab are outlined, and an off one is not", async ({
   window,
