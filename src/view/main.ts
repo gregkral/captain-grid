@@ -158,6 +158,7 @@ import { SIDES } from "../stale.ts";
 import { reopenLink } from "../link-to.ts";
 import {
   COLUMN_MENU,
+  columnMenuTitle,
   PEEK,
   SWAP_SIDES,
   WHOLE_FILE,
@@ -6240,10 +6241,11 @@ function columnMenuButton(column: Column, name: string, side: PaneSide): HTMLEle
   press.append(icon("more"));
   // Its name is still the mark it was drawn as, now that it is an icon.
   press.setAttribute("aria-label", "⋮");
-  const opens = has(shape, "profile")
-    ? `Key, skip, pin, sort or hide ${name}`
-    : `Pin, sort, hide or count ${name}`;
-  press.title = `${opens} (${keysSaid(VIEW_KEYS.columnMenu, onMac())})`;
+  press.title = columnMenuTitle(
+    name,
+    has(shape, "profile"),
+    keysSaid(VIEW_KEYS.columnMenu, onMac()),
+  );
   press.setAttribute("aria-haspopup", "menu");
   press.setAttribute("aria-expanded", "false");
   press.addEventListener("click", (event) => {

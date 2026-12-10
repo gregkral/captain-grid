@@ -16,8 +16,6 @@ import {
   expectPicklistKeepsShiftTab,
   firstKeyAgain,
   expectFocusComesBack,
-  menuKeysOpenCellMenu,
-  menuKeysFollowSelection,
   expectFocusComesBackToGridMenuAndHelp,
   differencesOnly,
   chooseOnGrid,
@@ -200,6 +198,7 @@ test("next and previous differences start from a clicked cell", async ({ window 
  * A row's number in either pane selects that aligned row in both, and a cell
  * clicked after it is all that is selected, in the pane it was clicked in
  * (ADR-0039).
+ * One code draws it on both sides, so only this side checks it (ADR-0117).
  */
 test("a row's number selects the row in both panes, and a cell clicked then selects that cell alone", async ({
   window,
@@ -226,41 +225,10 @@ test("a row's number selects the row in both panes, and a cell clicked then sele
 });
 
 /**
- * A comparison put behind another tab and brought back is the comparison it
- * was: its cell still selected — not a grid read afresh, as a webview VS Code
- * tears down while hidden would be. The viewer keeps its filter and selection
- * the same way (`viewer-keyboard.spec.ts`).
- */
-test("a comparison behind another tab keeps its selection", async ({ window }) => {
-  const grid = await compare(window, UNEVEN_BLOCK);
-  await counted(grid, COUNTS);
-  const right = grid.getByRole("gridcell", { name: "A-1004", exact: true }).nth(1);
-  await expect(right).toBeVisible();
-  const rest = await marks(right);
-  await right.click();
-  // Off the cell, so what it wears is the selection and not the pointer's shade.
-  // In steps, as a hand moves it, so that the webview sees the pointer leave
-  // the cell: after one jump out of the webview, it does not always hear it.
-  await window.mouse.move(0, 0, { steps: 10 });
-  await expect.poll(() => right.evaluate((element) => element.matches(":hover"))).toBe(false);
-  await expect.poll(() => marks(right)).not.toBe(rest);
-  const selected = await marks(right);
-
-  await runCommand(window, "File: New Untitled Text File");
-  await window.getByRole("tab", { name: new RegExp(`^${UNEVEN_BLOCK}`) }).click();
-
-  const back = activeWebview(window);
-  await counted(back, COUNTS);
-  await window.mouse.move(0, 0);
-  await expect
-    .poll(() => marks(back.getByRole("gridcell", { name: "A-1004", exact: true }).nth(1)))
-    .toBe(selected);
-});
-
-/**
  * Shift-click on a second cell in a pane selects the block between the two,
  * in that pane alone; Shift-click in the other pane selects just the cell
  * clicked there, since a block holds the cells of one file (ADR-0039).
+ * One code draws it on both sides, so only this side checks it (ADR-0117).
  */
 test("a Shift-click on a cell selects the block from the last cell clicked, in that pane alone", async ({
   window,
@@ -352,24 +320,6 @@ test("the arrows move the selected cell within its pane, and Shift grows a block
 });
 
 /**
- * A double-click on a cell selects its row, in both panes, as a click on the
- * row's number does (ADR-0039).
- */
-test("a double-click on a cell selects its row in both panes", async ({ window }) => {
-  const grid = await compare(window, UNEVEN_BLOCK);
-  await counted(grid, COUNTS);
-  const left = grid.getByRole("gridcell", { name: "A-1004", exact: true }).first();
-  const right = grid.getByRole("gridcell", { name: "A-1004", exact: true }).nth(1);
-  const other = grid.getByRole("gridcell", { name: "A-1006", exact: true }).first();
-  await expect(right).toBeVisible();
-  const rest = { left: await marks(left), other: await marks(other) };
-
-  await right.dblclick();
-  await expect.poll(() => marks(left)).not.toBe(rest.left);
-  expect(await marks(other)).toBe(rest.other);
-});
-
-/**
  * The row numbers are held at each pane's edge, as the pinned run is, and ahead
  * of it: a sideways scroll slides the scrolling columns under both and moves
  * neither.
@@ -417,6 +367,7 @@ test("Cmd+C copies the cells selected, a row from both panes side by side", asyn
  * the old value is read and then the new. A step of the difference cursor
  * tells a screen reader which difference of how many it is on, its row and
  * the column that differs, and leaves the selection where it was.
+ * One code draws it on both sides, so only this side checks it (ADR-0117).
  */
 test("Tab moves into each pane's grid, and a step of the cursor is said", async ({ window }) => {
   const left = join(WORKSPACE, "said-left.csv");
@@ -541,6 +492,7 @@ test("a click while a comparison opens keeps the focus off its grid", async ({ w
  * The first cell seen, which a comparison opens on, counts a pinned column as
  * the first column. On a grid scrolled down, it is the first row in view, so
  * the view does not jump. As in a viewer (parity).
+ * One code draws it on both sides, so only this side checks it (ADR-0117).
  */
 test("the first cell seen is in the pinned column, and in the first row in view", async ({
   window,
@@ -604,6 +556,7 @@ test("the first cell seen steps over an orphan row's empty side and a collapsed 
  * left grid on open, nor after a scroll takes its active cell out of view,
  * nor after a click or an arrow, and on the right grid's active cell, or on
  * its grid box while it points at no cell, after Tab. As in a viewer (parity).
+ * One code draws it on both sides, so only this side checks it (ADR-0117).
  */
 test("a comparison's grids have the focus ring only after Tab", async ({ window }) => {
   const left = join(WORKSPACE, "ring-left.csv");
@@ -621,6 +574,7 @@ test("a comparison's grids have the focus ring only after Tab", async ({ window 
 /**
  * Escape on a column's ⋮ menu gives the focus back with no focus ring, and a
  * bar control that Tab reaches keeps it. As in a viewer (parity).
+ * One code draws it on both sides, so only this side checks it (ADR-0117).
  */
 test("a comparison gives the focus back after Escape with no focus ring", async ({ window }) => {
   const left = join(WORKSPACE, "ring-escape-left.csv");
@@ -639,6 +593,7 @@ test("a comparison gives the focus back after Escape with no focus ring", async 
  * A comparison whose left file has no rows opens with the left grid in the
  * focus and no cell selected: the focus does not go to the right grid, which
  * has rows. As a viewer of a file with no rows opens (parity).
+ * One code draws it on both sides, so only this side checks it (ADR-0117).
  */
 test("a left file with no rows opens with the left grid in the focus and no cell selected", async ({
   window,
@@ -654,28 +609,12 @@ test("a left file with no rows opens with the left grid in the focus and no cell
 });
 
 /**
- * Shift+F10 and the Menu key open the right-click menu of the active cell, with
- * no mouse, as in a viewer (parity).
- */
-test("Shift+F10 and the Menu key open the menu of the active cell", async ({ window }) => {
-  const left = join(WORKSPACE, "menu-left.csv");
-  const right = join(WORKSPACE, "menu-right.csv");
-  writeFileSync(left, "id,name\n1,ann\n2,bob\n");
-  writeFileSync(right, "id,name\n1,ann\n2,bobby\n");
-  const grid = await compareFiles(window, left, right);
-  await expect(grid.getByRole("gridcell", { name: "bobby", exact: true })).toBeVisible();
-
-  await tabIntoGrid(window, grid, 0);
-  await window.keyboard.press("ArrowRight");
-  await expect.poll(() => pointedAt(grid, 0)).toBe("ann");
-  await menuKeysOpenCellMenu(window, grid, 0);
-});
-
-/**
  * Enter on the active cell opens the [[value peek]] as it does in a viewer
  * (parity): a changed row's two values, left above right, and an orphan row's
  * one value, never an empty other side. It follows the arrows, Escape closes it
  * alone, and Cmd+C copies the text selected in it (ADR-0068).
+ * Escape gives the focus back to the grid. One code draws it on both sides,
+ * so only this side checks it (ADR-0117).
  */
 test("Enter opens the value peek on both sides of a row, or an orphan row's one side", async ({
   clipboard,
@@ -696,6 +635,9 @@ test("Enter opens the value peek on both sides of a row, or an orphan row's one 
   // Down to A-1005, which the right file does not have.
   await window.keyboard.press("ArrowDown");
   await expect(sides).toHaveText(["Left8.75"]);
+  // Nothing selected in it: the copy is the grid selection's, as ever.
+  await window.keyboard.press("ControlOrMeta+c");
+  await expect.poll(clipboard).toBe("8.75\r\n");
 
   await peek
     .locator(".peektext")
@@ -707,6 +649,7 @@ test("Enter opens the value peek on both sides of a row, or an orphan row's one 
 
   await window.keyboard.press("Escape");
   await expect(peek).toHaveCount(0);
+  await expect(grid.getByRole("grid").nth(0)).toBeFocused();
   // One Escape closed the value peek and nothing else: the cell is still selected.
   await app.evaluate(({ clipboard }) => clipboard.clear());
   await window.keyboard.press("ControlOrMeta+c");
@@ -723,36 +666,12 @@ test("Enter opens the value peek on both sides of a row, or an orphan row's one 
 });
 
 /**
- * The value peek says how to close it as it does in a viewer (parity): the Esc
- * key in its head, and a close button that closes it and leaves the cell
- * selected.
- */
-test("the value peek shows the key that closes it, and a close button", async ({
-  clipboard,
-  app,
-  window,
-}) => {
-  const grid = await compare(window, UNEVEN_BLOCK);
-  await counted(grid, COUNTS);
-  const peek = grid.getByRole("dialog", { name: "Full value of price" });
-
-  await grid.getByRole("gridcell", { name: "45", exact: true }).click();
-  await window.keyboard.press("Enter");
-  await expect(peek).toBeFocused();
-  await expect(peek.locator(".peekkeys")).toHaveText("Esc closes");
-  await peek.getByRole("button", { name: "Close full value" }).click();
-  await expect(peek).toHaveCount(0);
-  await app.evaluate(({ clipboard }) => clipboard.clear());
-  await window.keyboard.press("ControlOrMeta+c");
-  await expect.poll(clipboard).toBe("45\r\n");
-});
-
-/**
  * A right-click on the grid opens VS Code's own context menu, with the items a
  * viewer's has (parity, ADR-0068). Show Full Value on the side an orphan row is
  * missing from shows the side that has it. A header gives only Copy Selection,
  * which copies what Cmd+C copies, and a right-click inside the selection keeps
  * it. A collapsed run's marker gives no menu.
+ * One code draws it on both sides, so only this side checks it (ADR-0117).
  */
 test("the grid's context menu shows a full value, on a row's missing side too, and copies the selection", async ({
   clipboard,
@@ -828,6 +747,8 @@ test("the grid's context menu shows a full value, on a row's missing side too, a
  * viewer's does (parity): both panes side by side, and on an orphan row the
  * side that has it, the other blank. It copies that one row while other rows
  * are selected, and keeps them selected.
+ * One code draws it on both sides, so only this side checks it (ADR-0117).
+ * The viewer's copy of one row is in `viewer-keyboard.spec.ts`.
  */
 test("Copy Row copies the row right-clicked from both panes, as a selected row copies", async ({
   clipboard,
@@ -914,7 +835,10 @@ test("Tab goes from the left grid to the right grid, and Shift+Tab back", async 
   await expectPicklistKeepsShiftTab(window, grid);
 });
 
-/** Tab goes round inside the tab also when the files have no rows (ADR-0089). */
+/**
+ * Tab goes round inside the tab also when the files have no rows (ADR-0089).
+ * One code draws it on both sides, so only this side checks it (ADR-0117).
+ */
 test("Tab goes round inside the tab on files with no rows", async ({ window }) => {
   const left = join(WORKSPACE, "tabs-empty-left.csv");
   const right = join(WORKSPACE, "tabs-empty-right.csv");
@@ -929,6 +853,8 @@ test("Tab goes round inside the tab on files with no rows", async ({ window }) =
  * Alt+Down on a pane's grid opens the ⋮ menu of the active cell's column, as in
  * a viewer (parity); Escape gives the focus back to that grid. No ⋮ is a Tab
  * stop, and a click on one still opens its menu.
+ * One code draws it on both sides, so only this side checks it (ADR-0117).
+ * The viewer's words in the ⋮ tooltip are checked in `keys.test.ts`.
  */
 test("Alt+Down opens the active cell's column menu, and no ⋮ is a Tab stop", async ({ window }) => {
   const left = join(WORKSPACE, "alt-left.csv");
@@ -990,6 +916,7 @@ test("Alt+Down opens the active cell's column menu, and no ⋮ is a Tab stop", a
  * The focus comes back to the right grid, with its active cell, when the user
  * leaves the tab and comes back. A ⋮ menu closes, and its grid gets the focus.
  * The help panel stays open, and gets the focus. As in a viewer (parity).
+ * One code draws it on both sides, so only this side checks it (ADR-0117).
  */
 test("the focus comes back to the right grid, from a column menu, and to the help panel", async ({
   window,
@@ -1003,22 +930,4 @@ test("the focus comes back to the right grid, from a column menu, and to the hel
 
   await tabIntoGrid(window, grid, 1);
   await expectFocusComesBackToGridMenuAndHelp(window, grid, 1);
-});
-
-/**
- * Shift+F10 with a selected header opens the header's menu, and with nothing
- * selected asks for no Captain Grid menu. A mouse right-click on the grid where
- * no cell is stays as it was. As in a viewer (parity).
- */
-test("Shift+F10 follows the selection, and a right-click off the cells is not a menu key", async ({
-  window,
-}) => {
-  const left = join(WORKSPACE, "follow-left.csv");
-  const right = join(WORKSPACE, "follow-right.csv");
-  writeFileSync(left, "id,name\n1,ann\n2,bob\n");
-  writeFileSync(right, "id,name\n1,ann\n2,bobby\n");
-  const grid = await compareFiles(window, left, right);
-  await expect(grid.getByRole("gridcell", { name: "bobby", exact: true })).toBeVisible();
-
-  await menuKeysFollowSelection(window, grid, "name");
 });

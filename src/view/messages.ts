@@ -247,6 +247,16 @@ export const COLUMN_MENU = {
   hideColumns: (count: number): string => `Hide ${count} Columns`,
 } as const;
 
+/**
+ * The tooltip of a column's ⋮: what its menu does to the column `name`, and
+ * `keys`, the key that opens the same menu. A tab with a profile (a
+ * comparison) offers the profile's roles too.
+ */
+export function columnMenuTitle(name: string, profile: boolean, keys: string): string {
+  const opens = profile ? "Key, skip, pin, sort or hide" : "Pin, sort, hide or count";
+  return `${opens} ${name} (${keys})`;
+}
+
 /** An item of the grid's context menu, as the host relays it to the view. */
 export type GridMenuItem = keyof typeof GRID_MENU;
 

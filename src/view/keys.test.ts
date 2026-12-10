@@ -4,7 +4,8 @@
  */
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { chordPressed, keysLine, keysSaid, modifiersHeld } from "./keys.ts";
+import { VIEW_KEYS, chordPressed, keysLine, keysSaid, modifiersHeld } from "./keys.ts";
+import { columnMenuTitle } from "./messages.ts";
 
 describe("a chord as the tab says it", () => {
   test("is a line of a card, the same in each card", () => {
@@ -42,6 +43,25 @@ describe("a chord as the tab says it", () => {
     assert.equal(keysSaid("shift+arrows", false), "Shift+Arrow keys");
     assert.equal(keysSaid("tab", true), "Tab");
     assert.equal(keysSaid("tab", false), "Tab");
+  });
+});
+
+describe("a column's ⋮ tooltip", () => {
+  test("names what its menu does, and the key that opens the same menu, on each platform", () => {
+    const mac = keysSaid(VIEW_KEYS.columnMenu, true);
+    const other = keysSaid(VIEW_KEYS.columnMenu, false);
+    assert.equal(columnMenuTitle("price", false, mac), "Pin, sort, hide or count price (⌥↓)");
+    assert.equal(
+      columnMenuTitle("price", false, other),
+      "Pin, sort, hide or count price (Alt+Down)",
+    );
+  });
+
+  test("offers the profile's roles where the tab has a profile, as a comparison does", () => {
+    assert.equal(
+      columnMenuTitle("price", true, "Alt+Down"),
+      "Key, skip, pin, sort or hide price (Alt+Down)",
+    );
   });
 });
 
