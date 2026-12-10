@@ -840,7 +840,7 @@ export const test = base.extend<
   clipboard: async ({ app }, use) => {
     const free = await LOCKS.hold("clipboard");
     try {
-      await use(() => app.evaluate(({ clipboard }) => clipboard.readText()));
+      await use(() => inMain(() => app.evaluate(({ clipboard }) => clipboard.readText())));
     } finally {
       free();
     }
@@ -857,20 +857,38 @@ export const test = base.extend<
 });
 
 /**
+ * A call into Electron's main process (`app.evaluate`), made once more when
+ * Playwright says that its promise was garbage collected, which it says under
+ * a heavy load (seen in two different tests). Any other failure goes on.
+ */
+async function inMain<T>(call: () => Promise<T>): Promise<T> {
+  try {
+    return await call();
+  } catch (failure) {
+    if (!String(failure).includes("Resulting promise was garbage collected")) {
+      throw failure;
+    }
+    return call();
+  }
+}
+
+/**
  * Bring the test's window in front of every other window, and wait until
  * macOS has made it the focused one.
  */
 async function toFront(app: ElectronApplication): Promise<void> {
   await expect
     .poll(() =>
-      app.evaluate(({ app: electron, BrowserWindow }) => {
-        const [only] = BrowserWindow.getAllWindows();
-        if (!only.isFocused()) {
-          electron.focus({ steal: true });
-          only.focus();
-        }
-        return only.isFocused();
-      }),
+      inMain(() =>
+        app.evaluate(({ app: electron, BrowserWindow }) => {
+          const [only] = BrowserWindow.getAllWindows();
+          if (!only.isFocused()) {
+            electron.focus({ steal: true });
+            only.focus();
+          }
+          return only.isFocused();
+        }),
+      ),
     )
     .toBe(true);
 }
@@ -935,13 +953,15 @@ async function launchedWith(
  * closed at, which after a test that `resize`s it is a narrow one.
  */
 async function fillScreen(app: ElectronApplication, window: Page): Promise<void> {
-  const width = await app.evaluate(({ BrowserWindow, screen }) => {
-    const [only] = BrowserWindow.getAllWindows();
-    const { workArea } = screen.getDisplayMatching(only.getBounds());
-    only.unmaximize();
-    only.setBounds(workArea);
-    return only.getContentBounds().width;
-  });
+  const width = await inMain(() =>
+    app.evaluate(({ BrowserWindow, screen }) => {
+      const [only] = BrowserWindow.getAllWindows();
+      const { workArea } = screen.getDisplayMatching(only.getBounds());
+      only.unmaximize();
+      only.setBounds(workArea);
+      return only.getContentBounds().width;
+    }),
+  );
   await expect.poll(() => window.evaluate(() => innerWidth)).toBe(width);
 }
 
@@ -959,15 +979,17 @@ export async function resize(
   // quarters: at 125%, 593 pixels came back 594 and the wait below never ended.
   width = Math.ceil(width / 4) * 4;
   const innerBefore = await window.evaluate(() => innerHeight);
-  const outerBefore = await app.evaluate(
-    ({ BrowserWindow }, [wide, high]) => {
-      const [only] = BrowserWindow.getAllWindows();
-      const outer = only.getSize()[1];
-      only.unmaximize();
-      only.setSize(wide, high ?? outer);
-      return outer;
-    },
-    [width, height] as const,
+  const outerBefore = await inMain(() =>
+    app.evaluate(
+      ({ BrowserWindow }, [wide, high]) => {
+        const [only] = BrowserWindow.getAllWindows();
+        const outer = only.getSize()[1];
+        only.unmaximize();
+        only.setSize(wide, high ?? outer);
+        return outer;
+      },
+      [width, height] as const,
+    ),
   );
   await expect.poll(() => window.evaluate(() => innerWidth)).toBe(width);
   if (height !== undefined) {
@@ -7289,8 +7311,8 @@ export async function expectSaveListCut(
     list.height,
   );
   expect(tooTall, "the panel fits the full tab").toBeLessThan(0);
-  const [width, height] = await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0].getSize(),
+  const [width, height] = await inMain(() =>
+    app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getSize()),
   );
   await resize(app, window, width, height + Math.floor(tooTall));
   await expect(panel).toBeVisible();
