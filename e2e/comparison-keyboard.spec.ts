@@ -177,148 +177,323 @@ test("the other pane marks the paired column of the active cell", async ({ windo
   await expectPairedHeaderInHighContrast(grid.locator(".pane.right .headers .cell.paired"));
 });
 
-test("next and previous differences start from a clicked cell", async ({ window }) => {
-  const grid = await compare(window, UNEVEN_BLOCK);
-  await counted(grid, COUNTS);
-  const next = (): Promise<void> => press(window, "Alt+F5");
-  const previous = (): Promise<void> => press(window, "Shift+Alt+F5");
-
-  // An existing cursor must not take precedence over a cell clicked later.
-  await next();
-  await landedOn(grid, DIFFERENCES[FIRST]);
-  await grid.getByText("47.5", { exact: true }).click();
-  await next();
-  await landedOn(grid, DIFFERENCES[FIRST + 2]);
-
-  // A fresh click also resets the start point for the opposite direction.
-  await grid.getByText("47.5", { exact: true }).click();
-  await previous();
-  await landedOn(grid, DIFFERENCES[FIRST]);
-});
-
 /**
- * A row's number in either pane selects that aligned row in both, and a cell
- * clicked after it is all that is selected, in the pane it was clicked in
- * (ADR-0039).
- * One code draws it on both sides, so only this side checks it (ADR-0117).
+ * One comparison of the uneven block pair: the difference cursor, the selection, the
+ * value peek, copy and the context menu, each a step. The last two steps turn the view to
+ * *Differences*.
  */
-test("a row's number selects the row in both panes, and a cell clicked then selects that cell alone", async ({
-  window,
-}) => {
+test("next and previous differences start from a clicked cell", async ({ front, clipboard, app, window }) => {
   const grid = await compare(window, UNEVEN_BLOCK);
   await counted(grid, COUNTS);
-  const left = grid.getByRole("gridcell", { name: "A-1004", exact: true }).first();
-  const right = grid.getByRole("gridcell", { name: "A-1004", exact: true }).nth(1);
-  const other = grid.getByRole("gridcell", { name: "A-1006", exact: true }).first();
-  await expect(right).toBeVisible();
-  const rest = { left: await marks(left), right: await marks(right), other: await marks(other) };
 
-  await grid.getByRole("rowheader", { name: "5, changed", exact: true }).first().click();
-  await expect.poll(() => marks(left)).not.toBe(rest.left);
-  expect(await marks(right)).not.toBe(rest.right);
-  expect(await marks(other)).toBe(rest.other);
+  await test.step("next and previous differences start from a clicked cell", async () => {
+    const next = (): Promise<void> => press(window, "Alt+F5");
+    const previous = (): Promise<void> => press(window, "Shift+Alt+F5");
 
-  await right.click();
-  // Off the cell, so what it wears is the selection and not the pointer's shade.
-  await window.mouse.move(0, 0);
-  await expect.poll(() => marks(left)).toBe(rest.left);
-  expect(await marks(right)).not.toBe(rest.right);
-  expect(await marks(other)).toBe(rest.other);
-});
+    // An existing cursor must not take precedence over a cell clicked later.
+    await next();
+    await landedOn(grid, DIFFERENCES[FIRST]);
+    await grid.getByText("47.5", { exact: true }).click();
+    await next();
+    await landedOn(grid, DIFFERENCES[FIRST + 2]);
 
-/**
- * Shift-click on a second cell in a pane selects the block between the two,
- * in that pane alone; Shift-click in the other pane selects just the cell
- * clicked there, since a block holds the cells of one file (ADR-0039).
- * One code draws it on both sides, so only this side checks it (ADR-0117).
- */
-test("a Shift-click on a cell selects the block from the last cell clicked, in that pane alone", async ({
-  window,
-}) => {
-  const grid = await compare(window, UNEVEN_BLOCK);
-  await counted(grid, COUNTS);
-  const cell = (name: string, pane: number): Locator =>
-    grid.getByRole("gridcell", { name, exact: true }).nth(pane);
-  const corner = cell("Dunmore Bros", 0);
-  const inside = cell("A-1004", 0);
-  const outside = cell("12", 0);
-  const across = cell("Dunmore Bros", 1);
-  const there = cell("Fenwick Supply", 1);
-  await expect(there).toBeVisible();
-  const rest = {
-    corner: await marks(corner),
-    inside: await marks(inside),
-    outside: await marks(outside),
-    across: await marks(across),
-    there: await marks(there),
-  };
+    // A fresh click also resets the start point for the opposite direction.
+    await grid.getByText("47.5", { exact: true }).click();
+    await previous();
+    await landedOn(grid, DIFFERENCES[FIRST]);
+  });
 
-  await corner.click();
-  await cell("A-1006", 0).click({ modifiers: ["Shift"] });
-  // Off the cell, so what it wears is the selection and not the pointer's shade.
-  await window.mouse.move(0, 0);
-  await expect.poll(() => marks(inside)).not.toBe(rest.inside);
-  expect(await marks(corner)).not.toBe(rest.corner);
-  expect(await marks(outside)).toBe(rest.outside);
-  expect(await marks(across)).toBe(rest.across);
+  /**
+   * A row's number in either pane selects that aligned row in both, and a cell
+   * clicked after it is all that is selected, in the pane it was clicked in
+   * (ADR-0039).
+   * One code draws it on both sides, so only this side checks it (ADR-0117).
+   */
+  await test.step("a row's number selects the row in both panes, and a cell clicked then selects that cell alone", async () => {
+    const left = grid.getByRole("gridcell", { name: "A-1004", exact: true }).first();
+    const right = grid.getByRole("gridcell", { name: "A-1004", exact: true }).nth(1);
+    const other = grid.getByRole("gridcell", { name: "A-1006", exact: true }).first();
+    await expect(right).toBeVisible();
+    const rest = { left: await marks(left), right: await marks(right), other: await marks(other) };
 
-  await there.click({ modifiers: ["Shift"] });
-  await window.mouse.move(0, 0);
-  await expect.poll(() => marks(inside)).toBe(rest.inside);
-  expect(await marks(corner)).toBe(rest.corner);
-  expect(await marks(there)).not.toBe(rest.there);
-  expect(await marks(across)).toBe(rest.across);
-});
+    await grid.getByRole("rowheader", { name: "5, changed", exact: true }).first().click();
+    await expect.poll(() => marks(left)).not.toBe(rest.left);
+    expect(await marks(right)).not.toBe(rest.right);
+    expect(await marks(other)).toBe(rest.other);
 
-/**
- * An arrow moves the selected cell within its pane and steps over a collapsed
- * run, which is not a row, as Shift with an arrow does growing a block; Shift+Space
- * then selects the row in both panes (ADR-0039).
- */
-test("the arrows move the selected cell within its pane, and Shift grows a block, over a collapsed run", async ({
-  front,
-  window,
-}) => {
-  const grid = await compare(window, UNEVEN_BLOCK);
-  await counted(grid, COUNTS);
-  await differencesOnly(grid);
-  const cell = (name: string, pane: number): Locator =>
-    grid.getByRole("gridcell", { name, exact: true }).nth(pane);
-  const start = cell("Fenwick Supply", 1);
-  const beyond = cell("Unrelated Trading", 0);
-  const across = cell("A-1006", 0);
-  await expect(beyond).toBeVisible();
-  const rest = {
-    start: await marks(start),
-    beyond: await marks(beyond),
-    across: await marks(across),
-  };
+    await right.click();
+    // Off the cell, so what it wears is the selection and not the pointer's shade.
+    await window.mouse.move(0, 0);
+    await expect.poll(() => marks(left)).toBe(rest.left);
+    expect(await marks(right)).not.toBe(rest.right);
+    expect(await marks(other)).toBe(rest.other);
+  });
 
-  await start.click();
-  // On a row's number, which no pointer shades, so what the cells wear is the
-  // selection: the cell clicked stays under a pointer moved out of the tab.
-  await grid.getByRole("rowheader").first().hover();
-  // Down onto the missing side of A-1007, then over the run to Z-7000.
-  await window.keyboard.press("ArrowDown");
-  await window.keyboard.press("ArrowDown");
-  await expect.poll(() => marks(beyond)).not.toBe(rest.beyond);
-  expect(await marks(start)).toBe(rest.start);
+  /**
+   * Shift-click on a second cell in a pane selects the block between the two,
+   * in that pane alone; Shift-click in the other pane selects just the cell
+   * clicked there, since a block holds the cells of one file (ADR-0039).
+   * One code draws it on both sides, so only this side checks it (ADR-0117).
+   */
+  await test.step("a Shift-click on a cell selects the block from the last cell clicked, in that pane alone", async () => {
+    const cell = (name: string, pane: number): Locator =>
+      grid.getByRole("gridcell", { name, exact: true }).nth(pane);
+    const corner = cell("Dunmore Bros", 0);
+    const inside = cell("A-1004", 0);
+    const outside = cell("12", 0);
+    const across = cell("Dunmore Bros", 1);
+    const there = cell("Fenwick Supply", 1);
+    await expect(there).toBeVisible();
+    const rest = {
+      corner: await marks(corner),
+      inside: await marks(inside),
+      outside: await marks(outside),
+      across: await marks(across),
+      there: await marks(there),
+    };
 
-  // Shift back over the run: a block from Z-7000 up to A-1006, in this pane.
-  await window.keyboard.press("Shift+ArrowUp");
-  await window.keyboard.press("Shift+ArrowUp");
-  await expect.poll(() => marks(start)).not.toBe(rest.start);
-  expect(await marks(beyond)).not.toBe(rest.beyond);
-  expect(await marks(across)).toBe(rest.across);
+    await corner.click();
+    await cell("A-1006", 0).click({ modifiers: ["Shift"] });
+    // Off the cell, so what it wears is the selection and not the pointer's shade.
+    await window.mouse.move(0, 0);
+    await expect.poll(() => marks(inside)).not.toBe(rest.inside);
+    expect(await marks(corner)).not.toBe(rest.corner);
+    expect(await marks(outside)).toBe(rest.outside);
+    expect(await marks(across)).toBe(rest.across);
 
-  // From the active cell, Z-7000, where the block began: up to A-1006 alone.
-  await window.keyboard.press("ArrowUp");
-  await window.keyboard.press("ArrowUp");
-  await expect.poll(() => marks(beyond)).toBe(rest.beyond);
-  expect(await marks(start)).not.toBe(rest.start);
-  expect(await marks(across)).toBe(rest.across);
-  await window.keyboard.press("Shift+Space");
-  await expect.poll(() => marks(across)).not.toBe(rest.across);
+    await there.click({ modifiers: ["Shift"] });
+    await window.mouse.move(0, 0);
+    await expect.poll(() => marks(inside)).toBe(rest.inside);
+    expect(await marks(corner)).toBe(rest.corner);
+    expect(await marks(there)).not.toBe(rest.there);
+    expect(await marks(across)).toBe(rest.across);
+  });
+
+  /**
+   * Enter on the active cell opens the [[value peek]] as it does in a viewer
+   * (parity): a changed row's two values, left above right, and an orphan row's
+   * one value, never an empty other side. It follows the arrows, Escape closes it
+   * alone, and Cmd+C copies the text selected in it (ADR-0068).
+   * Escape gives the focus back to the grid. One code draws it on both sides,
+   * so only this side checks it (ADR-0117).
+   */
+  await test.step("Enter opens the value peek on both sides of a row, or an orphan row's one side", async () => {
+    const peek = grid.getByRole("dialog", { name: "Full value of price" });
+    const sides = peek.locator(".peekside");
+    await app.evaluate(({ clipboard }) => clipboard.clear());
+
+    await grid.getByRole("gridcell", { name: "45", exact: true }).click();
+    await window.keyboard.press("Enter");
+    await expect(peek).toBeFocused();
+    await expect(sides).toHaveText(["Left45", "Right47.5"]);
+
+    // Down to A-1005, which the right file does not have.
+    await window.keyboard.press("ArrowDown");
+    await expect(sides).toHaveText(["Left8.75"]);
+    // Nothing selected in it: the copy is the grid selection's, as ever.
+    await window.keyboard.press("ControlOrMeta+c");
+    await expect.poll(clipboard).toBe("8.75\r\n");
+
+    await peek
+      .locator(".peektext")
+      .evaluate((value) =>
+        getSelection()!.setBaseAndExtent(value.firstChild!, 1, value.firstChild!, 4),
+      );
+    await window.keyboard.press("ControlOrMeta+c");
+    await expect.poll(clipboard).toBe(".75");
+
+    await window.keyboard.press("Escape");
+    await expect(peek).toHaveCount(0);
+    await expect(grid.getByRole("grid").nth(0)).toBeFocused();
+    // One Escape closed the value peek and nothing else: the cell is still selected.
+    await app.evaluate(({ clipboard }) => clipboard.clear());
+    await window.keyboard.press("ControlOrMeta+c");
+    await expect.poll(clipboard).toBe("8.75\r\n");
+    await window.keyboard.press("Enter");
+    await expect(sides).toHaveText(["Left8.75"]);
+    await window.keyboard.press("Enter");
+    await expect(peek).toHaveCount(0);
+
+    await window.keyboard.press("Enter");
+    await expect(peek).toBeVisible();
+    await header(grid, "customer").click();
+    await expect(peek).toHaveCount(0);
+  });
+
+  /**
+   * A right-click on the grid opens VS Code's own context menu, with the items a
+   * viewer's has (parity, ADR-0068). Show Full Value on the side an orphan row is
+   * missing from shows the side that has it. A header gives only Copy Selection,
+   * which copies what Cmd+C copies, and a right-click inside the selection keeps
+   * it. A collapsed run's marker gives no menu.
+   * One code draws it on both sides, so only this side checks it (ADR-0117).
+   */
+  await test.step("the grid's context menu shows a full value, on a row's missing side too, and copies the selection", async () => {
+    await differencesOnly(grid);
+    const peek = grid.getByRole("dialog", { name: "Full value of price" });
+    const sides = peek.locator(".peekside");
+    await app.evaluate(({ clipboard }) => clipboard.clear());
+    const changed = grid.getByRole("gridcell", { name: "47.5", exact: true });
+
+    let menu = await openGridMenu(window, changed);
+    expect(await menuItems(menu, 3)).toEqual(["Show Full Value", "Copy Selection", "Copy Row"]);
+    await chooseOnGrid(window, menu, "Show Full Value");
+    await expect(sides).toHaveText(["Left45", "Right47.5"]);
+    await chooseOnGrid(window, await openGridMenu(window, changed), "Copy Selection");
+    await expect.poll(clipboard).toBe("47.5\r\n");
+
+    // A-1005's price on the right, which the right file does not have: in the
+    // right pane's price column, level with the left value.
+    const left = (await grid.getByRole("gridcell", { name: "8.75", exact: true }).boundingBox())!;
+    const column = (await changed.boundingBox())!;
+    await window.mouse.click(column.x + column.width / 2, left.y + left.height / 2, {
+      button: "right",
+    });
+    menu = window.getByRole("menu");
+    expect(await menuItems(menu, 3)).toEqual(["Show Full Value", "Copy Selection", "Copy Row"]);
+    await chooseOnGrid(window, menu, "Show Full Value");
+    await expect(sides).toHaveText(["Left8.75"]);
+
+    // A header: its column selected, only Copy Selection, and the copy Cmd+C makes.
+    menu = await openGridMenu(window, header(grid, "price"));
+    expect(await menuItems(menu, 1)).toEqual(["Copy Selection"]);
+    await chooseOnGrid(window, menu, "Copy Selection");
+    await expect.poll(clipboard).toMatch(/^price\tprice\r\n/);
+    const columnCopy = await clipboard();
+    await app.evaluate(({ clipboard }) => clipboard.clear());
+    await header(grid, "price").click();
+    await window.keyboard.press("ControlOrMeta+c");
+    await expect.poll(clipboard).toBe(columnCopy);
+
+    // Inside the column selected: kept, so the whole column copies again.
+    await app.evaluate(({ clipboard }) => clipboard.clear());
+    await chooseOnGrid(window, await openGridMenu(window, changed), "Copy Selection");
+    await expect.poll(clipboard).toBe(columnCopy);
+
+    // A cell outside the column selected: that cell alone.
+    await chooseOnGrid(window, await openGridMenu(window, changed), "Show Full Value");
+    await expect(sides).toHaveText(["Left45", "Right47.5"]);
+    const outside = grid.getByRole("gridcell", { name: "A-1006", exact: true }).first();
+    await chooseOnGrid(window, await openGridMenu(window, outside), "Copy Selection");
+    await expect.poll(clipboard).toBe("A-1006\r\n");
+
+    // A row's number: its row selected, from both panes side by side, and Copy Selection and Copy Row.
+    menu = await openGridMenu(window, grid.getByRole("rowheader").first());
+    expect(await menuItems(menu, 2)).toEqual(["Copy Selection", "Copy Row"]);
+    await chooseOnGrid(window, menu, "Copy Selection");
+    await expect.poll(clipboard).toMatch(/\tprice\t.*\tprice\t/);
+
+    // A collapsed run's marker keeps the menu from opening, VS Code's and the webview's own.
+    const run = runs(grid).getByRole("button", { name: "2 unchanged rows", exact: true }).first();
+    const opened = await run.evaluate((marker) =>
+      marker.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })),
+    );
+    expect(opened).toBe(false);
+  });
+
+  /**
+   * Copy Row copies the row right-clicked as Cmd+C copies that row selected, as a
+   * viewer's does (parity): both panes side by side, and on an orphan row the
+   * side that has it, the other blank. It copies that one row while other rows
+   * are selected, and keeps them selected.
+   * One code draws it on both sides, so only this side checks it (ADR-0117).
+   * The viewer's copy of one row is in `viewer-keyboard.spec.ts`.
+   */
+  await test.step("Copy Row copies the row right-clicked from both panes, as a selected row copies", async () => {
+    const changed = grid.getByRole("gridcell", { name: "47.5", exact: true });
+    // A-1005's price, on the left only.
+    const orphan = grid.getByRole("gridcell", { name: "8.75", exact: true });
+
+    /** What Cmd+C copies with the row of `cell` selected, which Copy Row must copy. */
+    const rowCopy = async (cell: Locator): Promise<string> => {
+      await app.evaluate(({ clipboard }) => clipboard.clear());
+      await cell.dblclick();
+      await window.keyboard.press("ControlOrMeta+c");
+      await expect.poll(clipboard).not.toBe("");
+      const copied = await clipboard();
+      await window.keyboard.press("Escape");
+      return copied;
+    };
+    const copyRow = async (cell: Locator): Promise<string> => {
+      await app.evaluate(({ clipboard }) => clipboard.clear());
+      await chooseOnGrid(window, await openGridMenu(window, cell), "Copy Row");
+      await expect.poll(clipboard).not.toBe("");
+      return clipboard();
+    };
+
+    const paired = await rowCopy(changed);
+    expect(paired).toMatch(/^order_id\t.*\tprice\t.*\torder_id\t.*\tprice\b/);
+    expect(paired).toMatch(/\t45\t.*\t47\.5\b/);
+    expect(await copyRow(changed)).toBe(paired);
+
+    // An orphan row: its side filled, the right side blank.
+    const single = await rowCopy(orphan);
+    expect(single).toMatch(/\r\nA-1005\t[^\r]*\tshipped\t{6}\r\n$/);
+    expect(await copyRow(orphan)).toBe(single);
+
+    // From the row's number too: A-1004's, the row of 47.5.
+    const number = grid.getByRole("rowheader", { name: "4, changed", exact: true }).first();
+    expect(await copyRow(number)).toBe(paired);
+
+    // Rows selected from the first to A-1004: Copy Row copies A-1004's alone,
+    // and the rows stay selected.
+    await grid.getByRole("rowheader").first().click();
+    await number.click({ modifiers: ["Shift"] });
+    await app.evaluate(({ clipboard }) => clipboard.clear());
+    await window.keyboard.press("ControlOrMeta+c");
+    await expect.poll(async () => (await clipboard()).split("\r\n").length).toBeGreaterThan(3);
+    const selected = await clipboard();
+    expect(await copyRow(changed)).toBe(paired);
+    await app.evaluate(({ clipboard }) => clipboard.clear());
+    await window.keyboard.press("ControlOrMeta+c");
+    await expect.poll(clipboard).toBe(selected);
+  });
+
+  /**
+   * An arrow moves the selected cell within its pane and steps over a collapsed
+   * run, which is not a row, as Shift with an arrow does growing a block; Shift+Space
+   * then selects the row in both panes (ADR-0039).
+   */
+  await test.step("the arrows move the selected cell within its pane, and Shift grows a block, over a collapsed run", async () => {
+    await differencesOnly(grid);
+    const cell = (name: string, pane: number): Locator =>
+      grid.getByRole("gridcell", { name, exact: true }).nth(pane);
+    const start = cell("Fenwick Supply", 1);
+    const beyond = cell("Unrelated Trading", 0);
+    const across = cell("A-1006", 0);
+    await expect(beyond).toBeVisible();
+    const rest = {
+      start: await marks(start),
+      beyond: await marks(beyond),
+      across: await marks(across),
+    };
+
+    await start.click();
+    // On a row's number, which no pointer shades, so what the cells wear is the
+    // selection: the cell clicked stays under a pointer moved out of the tab.
+    await grid.getByRole("rowheader").first().hover();
+    // Down onto the missing side of A-1007, then over the run to Z-7000.
+    await window.keyboard.press("ArrowDown");
+    await window.keyboard.press("ArrowDown");
+    await expect.poll(() => marks(beyond)).not.toBe(rest.beyond);
+    expect(await marks(start)).toBe(rest.start);
+
+    // Shift back over the run: a block from Z-7000 up to A-1006, in this pane.
+    await window.keyboard.press("Shift+ArrowUp");
+    await window.keyboard.press("Shift+ArrowUp");
+    await expect.poll(() => marks(start)).not.toBe(rest.start);
+    expect(await marks(beyond)).not.toBe(rest.beyond);
+    expect(await marks(across)).toBe(rest.across);
+
+    // From the active cell, Z-7000, where the block began: up to A-1006 alone.
+    await window.keyboard.press("ArrowUp");
+    await window.keyboard.press("ArrowUp");
+    await expect.poll(() => marks(beyond)).toBe(rest.beyond);
+    expect(await marks(start)).not.toBe(rest.start);
+    expect(await marks(across)).toBe(rest.across);
+    await window.keyboard.press("Shift+Space");
+    await expect.poll(() => marks(across)).not.toBe(rest.across);
+  });
 });
 
 /**
@@ -608,204 +783,6 @@ test("a left file with no rows opens with the left grid in the focus and no cell
   const grid = activeWebview(window);
   await expect(grid.getByRole("gridcell", { name: "ann", exact: true })).toBeVisible();
   await expectOpensOnNoCell(grid);
-});
-
-/**
- * Enter on the active cell opens the [[value peek]] as it does in a viewer
- * (parity): a changed row's two values, left above right, and an orphan row's
- * one value, never an empty other side. It follows the arrows, Escape closes it
- * alone, and Cmd+C copies the text selected in it (ADR-0068).
- * Escape gives the focus back to the grid. One code draws it on both sides,
- * so only this side checks it (ADR-0117).
- */
-test("Enter opens the value peek on both sides of a row, or an orphan row's one side", async ({
-  clipboard,
-  app,
-  window,
-}) => {
-  const grid = await compare(window, UNEVEN_BLOCK);
-  await counted(grid, COUNTS);
-  const peek = grid.getByRole("dialog", { name: "Full value of price" });
-  const sides = peek.locator(".peekside");
-  await app.evaluate(({ clipboard }) => clipboard.clear());
-
-  await grid.getByRole("gridcell", { name: "45", exact: true }).click();
-  await window.keyboard.press("Enter");
-  await expect(peek).toBeFocused();
-  await expect(sides).toHaveText(["Left45", "Right47.5"]);
-
-  // Down to A-1005, which the right file does not have.
-  await window.keyboard.press("ArrowDown");
-  await expect(sides).toHaveText(["Left8.75"]);
-  // Nothing selected in it: the copy is the grid selection's, as ever.
-  await window.keyboard.press("ControlOrMeta+c");
-  await expect.poll(clipboard).toBe("8.75\r\n");
-
-  await peek
-    .locator(".peektext")
-    .evaluate((value) =>
-      getSelection()!.setBaseAndExtent(value.firstChild!, 1, value.firstChild!, 4),
-    );
-  await window.keyboard.press("ControlOrMeta+c");
-  await expect.poll(clipboard).toBe(".75");
-
-  await window.keyboard.press("Escape");
-  await expect(peek).toHaveCount(0);
-  await expect(grid.getByRole("grid").nth(0)).toBeFocused();
-  // One Escape closed the value peek and nothing else: the cell is still selected.
-  await app.evaluate(({ clipboard }) => clipboard.clear());
-  await window.keyboard.press("ControlOrMeta+c");
-  await expect.poll(clipboard).toBe("8.75\r\n");
-  await window.keyboard.press("Enter");
-  await expect(sides).toHaveText(["Left8.75"]);
-  await window.keyboard.press("Enter");
-  await expect(peek).toHaveCount(0);
-
-  await window.keyboard.press("Enter");
-  await expect(peek).toBeVisible();
-  await header(grid, "customer").click();
-  await expect(peek).toHaveCount(0);
-});
-
-/**
- * A right-click on the grid opens VS Code's own context menu, with the items a
- * viewer's has (parity, ADR-0068). Show Full Value on the side an orphan row is
- * missing from shows the side that has it. A header gives only Copy Selection,
- * which copies what Cmd+C copies, and a right-click inside the selection keeps
- * it. A collapsed run's marker gives no menu.
- * One code draws it on both sides, so only this side checks it (ADR-0117).
- */
-test("the grid's context menu shows a full value, on a row's missing side too, and copies the selection", async ({
-  clipboard,
-  app,
-  window,
-}) => {
-  const grid = await compare(window, UNEVEN_BLOCK);
-  await counted(grid, COUNTS);
-  await differencesOnly(grid);
-  const peek = grid.getByRole("dialog", { name: "Full value of price" });
-  const sides = peek.locator(".peekside");
-  await app.evaluate(({ clipboard }) => clipboard.clear());
-  const changed = grid.getByRole("gridcell", { name: "47.5", exact: true });
-
-  let menu = await openGridMenu(window, changed);
-  expect(await menuItems(menu, 3)).toEqual(["Show Full Value", "Copy Selection", "Copy Row"]);
-  await chooseOnGrid(window, menu, "Show Full Value");
-  await expect(sides).toHaveText(["Left45", "Right47.5"]);
-  await chooseOnGrid(window, await openGridMenu(window, changed), "Copy Selection");
-  await expect.poll(clipboard).toBe("47.5\r\n");
-
-  // A-1005's price on the right, which the right file does not have: in the
-  // right pane's price column, level with the left value.
-  const left = (await grid.getByRole("gridcell", { name: "8.75", exact: true }).boundingBox())!;
-  const column = (await changed.boundingBox())!;
-  await window.mouse.click(column.x + column.width / 2, left.y + left.height / 2, {
-    button: "right",
-  });
-  menu = window.getByRole("menu");
-  expect(await menuItems(menu, 3)).toEqual(["Show Full Value", "Copy Selection", "Copy Row"]);
-  await chooseOnGrid(window, menu, "Show Full Value");
-  await expect(sides).toHaveText(["Left8.75"]);
-
-  // A header: its column selected, only Copy Selection, and the copy Cmd+C makes.
-  menu = await openGridMenu(window, header(grid, "price"));
-  expect(await menuItems(menu, 1)).toEqual(["Copy Selection"]);
-  await chooseOnGrid(window, menu, "Copy Selection");
-  await expect.poll(clipboard).toMatch(/^price\tprice\r\n/);
-  const columnCopy = await clipboard();
-  await app.evaluate(({ clipboard }) => clipboard.clear());
-  await header(grid, "price").click();
-  await window.keyboard.press("ControlOrMeta+c");
-  await expect.poll(clipboard).toBe(columnCopy);
-
-  // Inside the column selected: kept, so the whole column copies again.
-  await app.evaluate(({ clipboard }) => clipboard.clear());
-  await chooseOnGrid(window, await openGridMenu(window, changed), "Copy Selection");
-  await expect.poll(clipboard).toBe(columnCopy);
-
-  // A cell outside the column selected: that cell alone.
-  await chooseOnGrid(window, await openGridMenu(window, changed), "Show Full Value");
-  await expect(sides).toHaveText(["Left45", "Right47.5"]);
-  const outside = grid.getByRole("gridcell", { name: "A-1006", exact: true }).first();
-  await chooseOnGrid(window, await openGridMenu(window, outside), "Copy Selection");
-  await expect.poll(clipboard).toBe("A-1006\r\n");
-
-  // A row's number: its row selected, from both panes side by side, and Copy Selection and Copy Row.
-  menu = await openGridMenu(window, grid.getByRole("rowheader").first());
-  expect(await menuItems(menu, 2)).toEqual(["Copy Selection", "Copy Row"]);
-  await chooseOnGrid(window, menu, "Copy Selection");
-  await expect.poll(clipboard).toMatch(/\tprice\t.*\tprice\t/);
-
-  // A collapsed run's marker keeps the menu from opening, VS Code's and the webview's own.
-  const run = runs(grid).getByRole("button", { name: "2 unchanged rows", exact: true }).first();
-  const opened = await run.evaluate((marker) =>
-    marker.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })),
-  );
-  expect(opened).toBe(false);
-});
-
-/**
- * Copy Row copies the row right-clicked as Cmd+C copies that row selected, as a
- * viewer's does (parity): both panes side by side, and on an orphan row the
- * side that has it, the other blank. It copies that one row while other rows
- * are selected, and keeps them selected.
- * One code draws it on both sides, so only this side checks it (ADR-0117).
- * The viewer's copy of one row is in `viewer-keyboard.spec.ts`.
- */
-test("Copy Row copies the row right-clicked from both panes, as a selected row copies", async ({
-  clipboard,
-  app,
-  window,
-}) => {
-  const grid = await compare(window, UNEVEN_BLOCK);
-  await counted(grid, COUNTS);
-  const changed = grid.getByRole("gridcell", { name: "47.5", exact: true });
-  // A-1005's price, on the left only.
-  const orphan = grid.getByRole("gridcell", { name: "8.75", exact: true });
-
-  /** What Cmd+C copies with the row of `cell` selected, which Copy Row must copy. */
-  const rowCopy = async (cell: Locator): Promise<string> => {
-    await app.evaluate(({ clipboard }) => clipboard.clear());
-    await cell.dblclick();
-    await window.keyboard.press("ControlOrMeta+c");
-    await expect.poll(clipboard).not.toBe("");
-    const copied = await clipboard();
-    await window.keyboard.press("Escape");
-    return copied;
-  };
-  const copyRow = async (cell: Locator): Promise<string> => {
-    await app.evaluate(({ clipboard }) => clipboard.clear());
-    await chooseOnGrid(window, await openGridMenu(window, cell), "Copy Row");
-    await expect.poll(clipboard).not.toBe("");
-    return clipboard();
-  };
-
-  const paired = await rowCopy(changed);
-  expect(paired).toMatch(/^order_id\t.*\tprice\t.*\torder_id\t.*\tprice\b/);
-  expect(paired).toMatch(/\t45\t.*\t47\.5\b/);
-  expect(await copyRow(changed)).toBe(paired);
-
-  // An orphan row: its side filled, the right side blank.
-  const single = await rowCopy(orphan);
-  expect(single).toMatch(/\r\nA-1005\t[^\r]*\tshipped\t{6}\r\n$/);
-  expect(await copyRow(orphan)).toBe(single);
-
-  // From the row's number too: A-1004's, the row of 47.5.
-  const number = grid.getByRole("rowheader", { name: "4, changed", exact: true }).first();
-  expect(await copyRow(number)).toBe(paired);
-
-  // Rows selected from the first to A-1004: Copy Row copies A-1004's alone,
-  // and the rows stay selected.
-  await grid.getByRole("rowheader").first().click();
-  await number.click({ modifiers: ["Shift"] });
-  await app.evaluate(({ clipboard }) => clipboard.clear());
-  await window.keyboard.press("ControlOrMeta+c");
-  await expect.poll(async () => (await clipboard()).split("\r\n").length).toBeGreaterThan(3);
-  const selected = await clipboard();
-  expect(await copyRow(changed)).toBe(paired);
-  await app.evaluate(({ clipboard }) => clipboard.clear());
-  await window.keyboard.press("ControlOrMeta+c");
-  await expect.poll(clipboard).toBe(selected);
 });
 
 /**

@@ -277,61 +277,64 @@ async function watchGhosts(grid: FrameLocator): Promise<() => Promise<Ghosted[]>
     grid.locator("body").evaluate(() => (window as unknown as { ghosted: Ghosted[] }).ghosted);
 }
 
-/**
- * Another sheet is waited on as the first was: its tab lit at once, the others
- * held, and the first read's ghost over the grid and its header, naming the
- * file and the sheet, and gone once the sheet is on screen.
- */
 test("a workbook's sheet tab stands the ghost until its sheet lands", async ({ window }) => {
   const name = await placeSheets(window, "ghost-sheets.xlsx", SHEETS.slice(0, 3));
   await explorerMenu(window, name, "Open with Captain Grid");
   const grid = activeWebview(window);
   await expect(grid.getByText("on north region", { exact: true })).toBeVisible();
-  const ghosts = await watchGhosts(grid);
 
-  await grid.getByRole("tab", { name: "south region" }).click();
+  /**
+   * Another sheet is waited on as the first was: its tab lit at once, the others
+   * held, and the first read's ghost over the grid and its header, naming the
+   * file and the sheet, and gone once the sheet is on screen.
+   */
+  await test.step("a workbook's sheet tab stands the ghost until its sheet lands", async () => {
+    const ghosts = await watchGhosts(grid);
 
-  await expect(grid.getByText("on south region", { exact: true })).toBeVisible();
-  await expect(grid.getByRole("status", { name: /^Reading/ })).toHaveCount(0);
-  const ghosted = await ghosts();
-  expect(ghosted).toHaveLength(1);
-  const seen = ghosted[0]!;
-  const [heading, step, clock] = seen.card;
-  expect([heading, step]).toEqual([`Reading ${name}`, "Sheet: south region"]);
-  expect(clock).toMatch(/^\d+(\.\d)? (B|KB) · \d\d:\d\d$/);
-  expect(seen.cancel).toBe(false);
-  expect(seen.lit).toEqual(["south region"]);
-  expect(seen.held).toEqual(["north region", "east region"]);
-  expect(seen.overHeader).toBe(true);
-  await expect(grid.getByRole("tab", { name: "north region" })).not.toHaveAttribute(
-    "aria-disabled",
-  );
-});
+    await grid.getByRole("tab", { name: "south region" }).click();
 
-/**
- * A sheet that cannot be read takes its ghost away and leaves the sheet it was
- * pressed from: its rows, its tab lit, and the failure said over them.
- */
-test("a workbook's sheet that fails to read leaves the sheet before it", async ({ window }) => {
-  const name = await placeSheets(window, "failing-sheets.xlsx", SHEETS.slice(0, 3));
-  await explorerMenu(window, name, "Open with Captain Grid");
-  const grid = activeWebview(window);
-  await expect(grid.getByText("on north region", { exact: true })).toBeVisible();
-  // No workbook any more, though the name is the same.
-  writeFileSync(join(WORKSPACE, name), "not a workbook");
+    await expect(grid.getByText("on south region", { exact: true })).toBeVisible();
+    await expect(grid.getByRole("status", { name: /^Reading/ })).toHaveCount(0);
+    const ghosted = await ghosts();
+    expect(ghosted).toHaveLength(1);
+    const seen = ghosted[0]!;
+    const [heading, step, clock] = seen.card;
+    expect([heading, step]).toEqual([`Reading ${name}`, "Sheet: south region"]);
+    expect(clock).toMatch(/^\d+(\.\d)? (B|KB) · \d\d:\d\d$/);
+    expect(seen.cancel).toBe(false);
+    expect(seen.lit).toEqual(["south region"]);
+    expect(seen.held).toEqual(["north region", "east region"]);
+    expect(seen.overHeader).toBe(true);
+    await expect(grid.getByRole("tab", { name: "north region" })).not.toHaveAttribute(
+      "aria-disabled",
+    );
+  });
 
-  await grid.getByRole("tab", { name: "south region" }).click();
+  /**
+   * A sheet that cannot be read takes its ghost away and leaves the sheet it was
+   * pressed from: its rows, its tab lit, and the failure said over them.
+   */
+  await test.step("a workbook's sheet that fails to read leaves the sheet before it", async () => {
+    // The first step left the viewer on the south sheet: back on north, then the file goes.
+    await grid.getByRole("tab", { name: "north region" }).click();
+    await expect(grid.getByText("on north region", { exact: true })).toBeVisible();
+    await expect(grid.getByRole("status", { name: /^Reading/ })).toHaveCount(0);
+    // No workbook any more, though the name is the same.
+    writeFileSync(join(WORKSPACE, name), "not a workbook");
 
-  await expect(grid.getByRole("button", { name: "Show Log" })).toBeVisible();
-  await expect(grid.getByRole("status", { name: /^Reading/ })).toHaveCount(0);
-  await expect(grid.getByText("on north region", { exact: true })).toBeVisible();
-  await expect(grid.getByRole("tab", { name: "north region" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
-  await expect(grid.getByRole("tab", { name: "south region" })).not.toHaveAttribute(
-    "aria-disabled",
-  );
+    await grid.getByRole("tab", { name: "south region" }).click();
+
+    await expect(grid.getByRole("button", { name: "Show Log" })).toBeVisible();
+    await expect(grid.getByRole("status", { name: /^Reading/ })).toHaveCount(0);
+    await expect(grid.getByText("on north region", { exact: true })).toBeVisible();
+    await expect(grid.getByRole("tab", { name: "north region" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await expect(grid.getByRole("tab", { name: "south region" })).not.toHaveAttribute(
+      "aria-disabled",
+    );
+  });
 });
 
 /**

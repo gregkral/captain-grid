@@ -117,21 +117,6 @@ const FILES: Record<string, Opened> = {
   },
 };
 
-/**
- * *Swap Sides* is a comparison's alone: a viewer has one side (ADR-0067), and
- * no divider for the button to stand on (ADR-0070).
- */
-test("a viewer has no Swap Sides", async ({ window }) => {
-  const name = await place(window, SHARED_ROWS_CSV);
-  await explorerMenu(window, name, "Open with Captain Grid");
-  const grid = activeWebview(window);
-  await expect(grid.getByTestId("column-header").first()).toBeVisible();
-  const buttons = window.locator(".editor-group-container.active .editor-actions");
-  await expect(buttons.getByRole("button", { name: "Settings", exact: true })).toBeVisible();
-  await expect(buttons.getByRole("button", { name: "Swap Sides" })).toHaveCount(0);
-  await expect(grid.getByRole("button", { name: "Swap Sides" })).toHaveCount(0);
-});
-
 /** The title bar of the group in front: the buttons VS Code draws for the tab there. */
 const titleBar = (window: Page): Locator =>
   window.locator(".editor-group-container.active .editor-actions");
@@ -140,28 +125,69 @@ const titleBar = (window: Page): Locator =>
 const openAsText = (window: Page): Locator =>
   titleBar(window).getByRole("button", { name: "Open as Text", exact: true });
 
-/**
- * *Open as Text*, just left of Help, opens the viewer's csv in VS Code's text
- * editor as the tab in front (ADR-0076).
- */
-test("Open as Text in the title bar opens a csv viewer's file in the text editor", async ({
-  window,
-}) => {
+test("a viewer has no Swap Sides", async ({ window }) => {
   const name = await place(window, SHARED_ROWS_CSV);
   await explorerMenu(window, name, "Open with Captain Grid");
-  await expect(activeWebview(window).getByTestId("column-header").first()).toBeVisible();
-  await expect(openAsText(window)).toBeVisible();
-  const labels = await titleBar(window)
-    .getByRole("button")
-    .evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-label")));
-  expect(labels.indexOf("Open as Text")).toBe(labels.indexOf("Help") - 1);
+  const grid = activeWebview(window);
 
-  await openAsText(window).click();
-  await readingText(window, name);
-  // VS Code keeps the viewer as a second tab in the same group.
-  await expect(
-    window.locator(".editor-group-container.active").getByRole("tab", { name, exact: true }),
-  ).toHaveCount(2);
+  /**
+   * *Swap Sides* is a comparison's alone: a viewer has one side (ADR-0067), and
+   * no divider for the button to stand on (ADR-0070).
+   */
+  await test.step("a viewer has no Swap Sides", async () => {
+    await expect(grid.getByTestId("column-header").first()).toBeVisible();
+    const buttons = window.locator(".editor-group-container.active .editor-actions");
+    await expect(buttons.getByRole("button", { name: "Settings", exact: true })).toBeVisible();
+    await expect(buttons.getByRole("button", { name: "Swap Sides" })).toHaveCount(0);
+    await expect(grid.getByRole("button", { name: "Swap Sides" })).toHaveCount(0);
+  });
+
+  /**
+   * `captainGrid.rowNumbers` turned off takes the row-number column from a viewer
+   * already open, and its width goes to the columns; a screen reader still
+   * hears each row's number, and the viewer keeps its filter, which Cmd-F still opens. Turned on again, the column comes back.
+   */
+  await test.step("turning the row numbers off and on redraws an open viewer", async () => {
+    const number = grid.getByRole("rowheader", { name: "2", exact: true });
+    const value = grid.getByRole("gridcell", { name: "alice", exact: true });
+    await expect(number).toBeVisible();
+    const numbered = (await value.boundingBox())!.x;
+
+    try {
+      userSettings({ "captainGrid.rowNumbers": false });
+      // A header only a screen reader finds still says the row's number; no digit is drawn.
+      await expect(number).toHaveText("", { timeout: 10_000 * PACE });
+      expect((await value.boundingBox())!.x).toBeLessThan(numbered);
+
+      await value.click();
+      await window.keyboard.press("ControlOrMeta+f");
+      await expect(grid.getByRole("textbox", { name: "Filter" })).toBeFocused();
+    } finally {
+      userSettings();
+    }
+    await expect(number).toHaveText("2", { timeout: 10_000 * PACE });
+    expect((await value.boundingBox())!.x).toBe(numbered);
+  });
+
+  /**
+   * *Open as Text*, just left of Help, opens the viewer's csv in VS Code's text
+   * editor as the tab in front (ADR-0076).
+   */
+  await test.step("Open as Text in the title bar opens a csv viewer's file in the text editor", async () => {
+    await expect(activeWebview(window).getByTestId("column-header").first()).toBeVisible();
+    await expect(openAsText(window)).toBeVisible();
+    const labels = await titleBar(window)
+      .getByRole("button")
+      .evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-label")));
+    expect(labels.indexOf("Open as Text")).toBe(labels.indexOf("Help") - 1);
+
+    await openAsText(window).click();
+    await readingText(window, name);
+    // VS Code keeps the viewer as a second tab in the same group.
+    await expect(
+      window.locator(".editor-group-container.active").getByRole("tab", { name, exact: true }),
+    ).toHaveCount(2);
+  });
 });
 
 /**
@@ -362,40 +388,59 @@ test("the viewer wraps long text up to the row-height limit and caps columns at 
   await expect.poll(async () => (await id.boundingBox())!.width).toBeLessThanOrEqual(narrowerHalf);
 });
 
-/**
- * A viewer is one grid a screen reader can read: named for its file and the
- * file's whole shape, every row headed by the number drawn beside it, and the
- * thousand rows of the parquet counted though a screenful is drawn.
- */
 test("a screen reader reads the viewer as a grid of the whole file", async ({ window }) => {
   const name = await place(window, FRUIT_PARQUET);
   await explorerMenu(window, name, "Open with Captain Grid");
   const grid = activeWebview(window);
-  const table = grid.getByRole("grid", { name: `${name}, 1,000 rows, 1 column` });
-  await expect(table).toHaveAttribute("aria-rowcount", "1001");
-  await expect(table).toHaveAttribute("aria-colcount", "2");
-  await expect(table).toMatchAriaSnapshot(`
-    - grid:
-      - row:
-        - columnheader "Row"
-        - columnheader "FRUIT"
-      - rowgroup:
-        - row:
-          - rowheader "2"
-          - gridcell "apple_banana_mango0"
-  `);
-});
 
-/**
- * A viewer's editor tab shows the Captain Grid mark as its icon. One host
- * function (`tabIcon`) gives it to both kinds of tab, so only this side
- * checks it (ADR-0117).
- */
-test("a viewer's editor tab shows the Captain Grid mark", async ({ window }) => {
-  const name = await place(window, FRUIT_PARQUET);
-  await explorerMenu(window, name, "Open with Captain Grid");
-  const tab = window.getByRole("tab", { name: new RegExp(`^${literal(name)}`), selected: true });
-  await expect.poll(() => tabIconOf(tab)).toMatch(/media\/tab\.svg/);
+  /**
+   * A viewer is one grid a screen reader can read: named for its file and the
+   * file's whole shape, every row headed by the number drawn beside it, and the
+   * thousand rows of the parquet counted though a screenful is drawn.
+   */
+  await test.step("a screen reader reads the viewer as a grid of the whole file", async () => {
+    const table = grid.getByRole("grid", { name: `${name}, 1,000 rows, 1 column` });
+    await expect(table).toHaveAttribute("aria-rowcount", "1001");
+    await expect(table).toHaveAttribute("aria-colcount", "2");
+    await expect(table).toMatchAriaSnapshot(`
+      - grid:
+        - row:
+          - columnheader "Row"
+          - columnheader "FRUIT"
+        - rowgroup:
+          - row:
+            - rowheader "2"
+            - gridcell "apple_banana_mango0"
+    `);
+  });
+
+  /**
+   * A viewer's editor tab shows the Captain Grid mark as its icon. One host
+   * function (`tabIcon`) gives it to both kinds of tab, so only this side
+   * checks it (ADR-0117).
+   */
+  await test.step("a viewer's editor tab shows the Captain Grid mark", async () => {
+    const tab = window.getByRole("tab", { name: new RegExp(`^${literal(name)}`), selected: true });
+    await expect.poll(() => tabIconOf(tab)).toMatch(/media\/tab\.svg/);
+  });
+
+  /**
+   * With `captainGrid.showEngineMemory` off, the engine memory is not in the
+   * status bar. On again, it comes back for the tab in front without a reload
+   * (ADR-0098). Before the setting goes off, the item shows the viewer's
+   * [[engine memory]] while the viewer is in front.
+   */
+  await test.step("the setting hides a viewer's engine memory, and shows it again", async () => {
+    await expect(activeWebview(window).getByTestId("column-header").first()).toBeVisible();
+    await expect(engineMemoryItem(window)).toHaveText(ENGINE_MEMORY);
+    try {
+      userSettings({ "captainGrid.showEngineMemory": false });
+      await expect(engineMemoryItem(window)).toHaveCount(0, { timeout: 10_000 * PACE });
+    } finally {
+      userSettings();
+    }
+    await expect(engineMemoryItem(window)).toHaveText(ENGINE_MEMORY, { timeout: 10_000 * PACE });
+  });
 });
 
 /**
@@ -656,36 +701,6 @@ test("the first row's number set to -1 or 0 counts an open viewer's rows from it
   } finally {
     rmSync(join(WORKSPACE, name), { force: true });
   }
-});
-
-/**
- * `captainGrid.rowNumbers` turned off takes the row-number column from a viewer
- * already open, and its width goes to the columns; a screen reader still
- * hears each row's number, and the viewer keeps its filter, which Cmd-F still opens. Turned on again, the column comes back.
- */
-test("turning the row numbers off and on redraws an open viewer", async ({ window }) => {
-  const name = await place(window, SHARED_ROWS_CSV);
-  await explorerMenu(window, name, "Open with Captain Grid");
-  const grid = activeWebview(window);
-  const number = grid.getByRole("rowheader", { name: "2", exact: true });
-  const value = grid.getByRole("gridcell", { name: "alice", exact: true });
-  await expect(number).toBeVisible();
-  const numbered = (await value.boundingBox())!.x;
-
-  try {
-    userSettings({ "captainGrid.rowNumbers": false });
-    // A header only a screen reader finds still says the row's number; no digit is drawn.
-    await expect(number).toHaveText("", { timeout: 10_000 * PACE });
-    expect((await value.boundingBox())!.x).toBeLessThan(numbered);
-
-    await value.click();
-    await window.keyboard.press("ControlOrMeta+f");
-    await expect(grid.getByRole("textbox", { name: "Filter" })).toBeFocused();
-  } finally {
-    userSettings();
-  }
-  await expect(number).toHaveText("2", { timeout: 10_000 * PACE });
-  expect((await value.boundingBox())!.x).toBe(numbered);
 });
 
 /**
@@ -950,26 +965,6 @@ test("a jump far down a long file shows the values of the rows it lands on", asy
   ).toBeVisible();
   await expect(grid.getByRole("gridcell", { name: "v1", exact: true })).toHaveCount(0);
   await expect(table).toHaveAttribute("aria-rowcount", "50001");
-});
-
-/**
- * With `captainGrid.showEngineMemory` off, the engine memory is not in the
- * status bar. On again, it comes back for the tab in front without a reload
- * (ADR-0098). Before the setting goes off, the item shows the viewer's
- * [[engine memory]] while the viewer is in front.
- */
-test("the setting hides a viewer's engine memory, and shows it again", async ({ window }) => {
-  const name = await place(window, FRUIT_PARQUET);
-  await explorerMenu(window, name, "Open with Captain Grid");
-  await expect(activeWebview(window).getByTestId("column-header").first()).toBeVisible();
-  await expect(engineMemoryItem(window)).toHaveText(ENGINE_MEMORY);
-  try {
-    userSettings({ "captainGrid.showEngineMemory": false });
-    await expect(engineMemoryItem(window)).toHaveCount(0, { timeout: 10_000 * PACE });
-  } finally {
-    userSettings();
-  }
-  await expect(engineMemoryItem(window)).toHaveText(ENGINE_MEMORY, { timeout: 10_000 * PACE });
 });
 
 /** Rows in the file a read is waited on: its read took 3.4 s in the container, more than the 2 s. */

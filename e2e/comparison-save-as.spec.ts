@@ -48,29 +48,26 @@ import {
   header,
 } from "./comparison-shared.ts";
 
-/**
- * The Save as icon is drawn at the bar's right end, with its card, and opens
- * its panel under it (spec *save as*, user stories 1–7). One code draws it on
- * both sides, so only this side checks it (ADR-0117).
- */
-test("the comparison's Save as icon has its card and opens its panel under it", async ({
-  window,
-}) => {
+test("the comparison's Save as icon has its card and opens its panel under it", async ({ window }) => {
   const grid = await compare(window, UNEVEN_BLOCK);
   await counted(grid, COUNTS);
-  await expectSaveAsIcon(grid);
-});
 
-/**
- * The comparison's Save as panel works by keys, and closes as a popover does.
- * One code draws it on both sides, so only this side checks it (ADR-0117).
- */
-test("the comparison's Save as panel works by keys, and Escape or a click outside closes it", async ({
-  window,
-}) => {
-  const grid = await compare(window, UNEVEN_BLOCK);
-  await counted(grid, COUNTS);
-  await expectSaveAsKeys(window, grid);
+  /**
+   * The Save as icon is drawn at the bar's right end, with its card, and opens
+   * its panel under it (spec *save as*, user stories 1–7). One code draws it on
+   * both sides, so only this side checks it (ADR-0117).
+   */
+  await test.step("the comparison's Save as icon has its card and opens its panel under it", async () => {
+    await expectSaveAsIcon(grid);
+  });
+
+  /**
+   * The comparison's Save as panel works by keys, and closes as a popover does.
+   * One code draws it on both sides, so only this side checks it (ADR-0117).
+   */
+  await test.step("the comparison's Save as panel works by keys, and Escape or a click outside closes it", async () => {
+    await expectSaveAsKeys(window, grid);
+  });
 });
 
 /**
@@ -93,70 +90,6 @@ test("the palette and Ctrl+S open the comparison's Save as panel, Ctrl+S writes 
     compareSaved,
     "save-right.csv only",
   );
-});
-
-/**
- * Save as in a comparison writes one file's shown rows, with that file's own
- * columns and no `_` columns (spec *save as*, user stories 8–13, 26). With
- * *Differences* lit, the unchanged rows stay out, and the panel says so.
- * `viewer-save-as.spec.ts` saves a viewer's rows: each side asks its engine by
- * its own question (ADR-0117).
- */
-test("Save as in a comparison writes the right file's shown rows as CSV", async ({ window }) => {
-  const { left, right } = await placeSavePair(window);
-  const grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
-  await differencesOnly(grid);
-  await saveAsIcon(grid).click();
-  const panel = savePanel(grid);
-  await panel.getByRole("radio", { name: "save-left.csv only" }).check();
-  await expect(panel).toContainText("2 rows of save-left.csv · 1 changed, 1 removed");
-  await panel.getByRole("radio", { name: "save-right.csv only" }).check();
-  await expect(panel).toContainText("2 rows of save-right.csv · 1 changed, 1 added");
-  await expect(panel).toContainText("2 unchanged rows stay out: the switch is off");
-  await expect(panel).toContainText(`save-right.shown.csv · in ${WORKSPACE}`);
-  const path = join(WORKSPACE, "save-right-saved.csv");
-  rmSync(path, { force: true });
-  try {
-    await saveTo(window, grid, path, "Saved 2 rows to save-right-saved.csv.");
-    expect(readFileSync(path, "utf8")).toBe("id,name,price\n2,bobby,2.5\n5,eve,5.5\n");
-  } finally {
-    rmSync(path, { force: true });
-  }
-});
-
-/**
- * Save as writes one file of a comparison as Excel: the sheet is `data` for a
- * file with no sheets, the first row is frozen, the column filters are on
- * (spec *save as*, user stories 11–12, 38–39). `viewer-save-as.spec.ts` saves
- * a viewer's rows as Excel: each side asks its engine by its own question
- * (ADR-0117). The Saved notice is drawn by one code on both sides, so only the
- * viewer's test waits for it to go.
- */
-test("Save as in a comparison writes the right file's shown rows as Excel", async ({ window }) => {
-  const { left, right } = await placeSavePair(window);
-  const grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
-  await differencesOnly(grid);
-  await saveAsIcon(grid).click();
-  const panel = savePanel(grid);
-  await panel.getByRole("radio", { name: "save-right.csv only" }).check();
-  await panel.getByRole("radio", { name: "Excel" }).check();
-  await expect(panel).toContainText(`save-right.shown.xlsx · in ${WORKSPACE}`);
-  const path = join(WORKSPACE, "save-right-saved.xlsx");
-  rmSync(path, { force: true });
-  try {
-    await saveTo(window, grid, path, "Saved 2 rows to save-right-saved.xlsx.");
-    const book = readWorkbook(path);
-    expect(book.sheets).toEqual(["data"]);
-    expect(book.frozen).toBe("A2");
-    expect(book.filters).toBe(true);
-    expect(book.rows).toEqual([
-      ["id", "name", "price"],
-      [2, "bobby", 2.5],
-      [5, "eve", 5.5],
-    ]);
-  } finally {
-    rmSync(path, { force: true });
-  }
 });
 
 /**
@@ -191,92 +124,180 @@ test("the comparison's Save as panel strikes Excel through for more rows than a 
   await expect(panel.getByRole("radio", { name: "Excel" })).toBeEnabled();
 });
 
-/**
- * The comparison's first choice is the difference file: each changed pair on
- * two lines, the left file's row over the right's, an added or removed row on
- * one, and `_change`, `_file` and `_columns` first (spec *save as*, user
- * stories 16, 27–32, 43). *Differences* is lit, so the unchanged rows stay out,
- * and the panel says so.
- */
-test("Save as in a comparison writes the difference file as CSV, first of the choices", async ({
-  window,
-}) => {
+test("Save as in a comparison writes the difference file as CSV, first of the choices", async ({ window }) => {
   const { left, right } = await placeSavePair(window);
   const grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
   await differencesOnly(grid);
-  await saveAsIcon(grid).click();
-  const panel = savePanel(grid);
-  const choice = panel.getByRole("radio", { name: "Both tables, as one difference file" });
-  await expect(choice).toBeChecked();
-  await expect(panel.locator(".saveoption").first()).toContainText(
-    "Both tables, as one difference file4 rows",
-  );
-  await expect(panel).toContainText("3 row pairs, a pair on two lines, the left file's row first");
-  await expect(panel).toContainText("· 1 changed, 1 added, 1 removed");
-  await expect(panel).toContainText("2 unchanged rows stay out: the switch is off");
-  await expect(panel).toContainText("6 columns, with _change, _file and _columns first");
-  await expect(panel).toContainText(`save-left-vs-save-right.csv · in ${WORKSPACE}`);
-  const path = join(WORKSPACE, "save-difference.csv");
-  rmSync(path, { force: true });
-  try {
-    await saveTo(window, grid, path, "Saved 4 rows to save-difference.csv.");
-    expect(readFileSync(path, "utf8")).toBe(
-      "_change,_file,_columns,id,name,price\n" +
-        "changed,save-left.csv,name,2,bob,2.5\n" +
-        "changed,save-right.csv,name,2,bobby,2.5\n" +
-        "removed,save-left.csv,,4,dee,4.5\n" +
-        "added,save-right.csv,,5,eve,5.5\n",
-    );
-  } finally {
-    rmSync(path, { force: true });
-  }
-});
 
-/**
- * The difference file as Excel keeps the tab's colours by conditional formats:
- * a changed cell gold, an unimportant difference underlined, a removed row
- * red, an added row green. Its sheet is `difference`, its first row frozen and
- * its filters on. The unimportant columns of each line are in one more column,
- * hidden (spec *save as*, user stories 37–39). A viewer has no difference file.
- */
-test("Save as in a comparison writes the difference file as Excel, with the tab's colours", async ({
-  window,
-}) => {
-  const { left, right } = await placeSavePair(window);
-  const grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
-  await differencesOnly(grid);
-  await saveAsIcon(grid).click();
-  const panel = savePanel(grid);
-  await expect(
-    panel.getByRole("radio", { name: "Both tables, as one difference file" }),
-  ).toBeChecked();
-  await panel.getByRole("radio", { name: "Excel" }).check();
-  await expect(panel).toContainText(`save-left-vs-save-right.xlsx · in ${WORKSPACE}`);
-  const path = join(WORKSPACE, "save-difference.xlsx");
-  rmSync(path, { force: true });
-  try {
-    await saveTo(window, grid, path, "Saved 4 rows to save-difference.xlsx.");
-    const book = readWorkbook(path);
-    expect(book.sheets).toEqual(["difference"]);
-    expect(book.frozen).toBe("A2");
-    expect(book.filters).toBe(true);
-    expect(book.rows).toEqual([
-      ["_change", "_file", "_columns", "id", "name", "price", "_unimportant"],
-      ["changed", "save-left.csv", "name", 2, "bob", 2.5, null],
-      ["changed", "save-right.csv", "name", 2, "bobby", 2.5, null],
-      ["removed", "save-left.csv", null, 4, "dee", 4.5, null],
-      ["added", "save-right.csv", null, 5, "eve", 5.5, null],
-    ]);
-    expect(book.hidden).toEqual(["G"]);
-    expect(book.colours.toSorted()).toEqual([
-      ["A2:F5", "FFE0F2E3"],
-      ["A2:F5", "FFFCE6E3"],
-      ["D2:F5", "FF8F6914"],
-      ["D2:F5", "FFFFE699"],
-    ]);
-  } finally {
+  /**
+   * The comparison's first choice is the difference file: each changed pair on
+   * two lines, the left file's row over the right's, an added or removed row on
+   * one, and `_change`, `_file` and `_columns` first (spec *save as*, user
+   * stories 16, 27–32, 43). *Differences* is lit, so the unchanged rows stay out,
+   * and the panel says so.
+   */
+  await test.step("Save as in a comparison writes the difference file as CSV, first of the choices", async () => {
+    await saveAsIcon(grid).click();
+    const panel = savePanel(grid);
+    const choice = panel.getByRole("radio", { name: "Both tables, as one difference file" });
+    await expect(choice).toBeChecked();
+    await expect(panel.locator(".saveoption").first()).toContainText(
+      "Both tables, as one difference file4 rows",
+    );
+    await expect(panel).toContainText("3 row pairs, a pair on two lines, the left file's row first");
+    await expect(panel).toContainText("· 1 changed, 1 added, 1 removed");
+    await expect(panel).toContainText("2 unchanged rows stay out: the switch is off");
+    await expect(panel).toContainText("6 columns, with _change, _file and _columns first");
+    await expect(panel).toContainText(`save-left-vs-save-right.csv · in ${WORKSPACE}`);
+    const path = join(WORKSPACE, "save-difference.csv");
     rmSync(path, { force: true });
-  }
+    try {
+      await saveTo(window, grid, path, "Saved 4 rows to save-difference.csv.");
+      expect(readFileSync(path, "utf8")).toBe(
+        "_change,_file,_columns,id,name,price\n" +
+          "changed,save-left.csv,name,2,bob,2.5\n" +
+          "changed,save-right.csv,name,2,bobby,2.5\n" +
+          "removed,save-left.csv,,4,dee,4.5\n" +
+          "added,save-right.csv,,5,eve,5.5\n",
+      );
+    } finally {
+      rmSync(path, { force: true });
+    }
+  });
+
+  /**
+   * The difference file as Excel keeps the tab's colours by conditional formats:
+   * a changed cell gold, an unimportant difference underlined, a removed row
+   * red, an added row green. Its sheet is `difference`, its first row frozen and
+   * its filters on. The unimportant columns of each line are in one more column,
+   * hidden (spec *save as*, user stories 37–39). A viewer has no difference file.
+   */
+  await test.step("Save as in a comparison writes the difference file as Excel, with the tab's colours", async () => {
+    await saveAsIcon(grid).click();
+    const panel = savePanel(grid);
+    await expect(
+      panel.getByRole("radio", { name: "Both tables, as one difference file" }),
+    ).toBeChecked();
+    await panel.getByRole("radio", { name: "Excel" }).check();
+    await expect(panel).toContainText(`save-left-vs-save-right.xlsx · in ${WORKSPACE}`);
+    const path = join(WORKSPACE, "save-difference.xlsx");
+    rmSync(path, { force: true });
+    try {
+      await saveTo(window, grid, path, "Saved 4 rows to save-difference.xlsx.");
+      const book = readWorkbook(path);
+      expect(book.sheets).toEqual(["difference"]);
+      expect(book.frozen).toBe("A2");
+      expect(book.filters).toBe(true);
+      expect(book.rows).toEqual([
+        ["_change", "_file", "_columns", "id", "name", "price", "_unimportant"],
+        ["changed", "save-left.csv", "name", 2, "bob", 2.5, null],
+        ["changed", "save-right.csv", "name", 2, "bobby", 2.5, null],
+        ["removed", "save-left.csv", null, 4, "dee", 4.5, null],
+        ["added", "save-right.csv", null, 5, "eve", 5.5, null],
+      ]);
+      expect(book.hidden).toEqual(["G"]);
+      expect(book.colours.toSorted()).toEqual([
+        ["A2:F5", "FFE0F2E3"],
+        ["A2:F5", "FFFCE6E3"],
+        ["D2:F5", "FF8F6914"],
+        ["D2:F5", "FFFFE699"],
+      ]);
+    } finally {
+      rmSync(path, { force: true });
+    }
+  });
+
+  /**
+   * Save as in a comparison writes one file's shown rows, with that file's own
+   * columns and no `_` columns (spec *save as*, user stories 8–13, 26). With
+   * *Differences* lit, the unchanged rows stay out, and the panel says so.
+   * `viewer-save-as.spec.ts` saves a viewer's rows: each side asks its engine by
+   * its own question (ADR-0117).
+   */
+  await test.step("Save as in a comparison writes the right file's shown rows as CSV", async () => {
+    await saveAsIcon(grid).click();
+    const panel = savePanel(grid);
+    // The Excel the step before chose is remembered: CSV is chosen again.
+    await panel.getByRole("radio", { name: "CSV", exact: true }).check();
+    await panel.getByRole("radio", { name: "save-left.csv only" }).check();
+    await expect(panel).toContainText("2 rows of save-left.csv · 1 changed, 1 removed");
+    await panel.getByRole("radio", { name: "save-right.csv only" }).check();
+    await expect(panel).toContainText("2 rows of save-right.csv · 1 changed, 1 added");
+    await expect(panel).toContainText("2 unchanged rows stay out: the switch is off");
+    await expect(panel).toContainText(`save-right.shown.csv · in ${WORKSPACE}`);
+    const path = join(WORKSPACE, "save-right-saved.csv");
+    rmSync(path, { force: true });
+    try {
+      await saveTo(window, grid, path, "Saved 2 rows to save-right-saved.csv.");
+      expect(readFileSync(path, "utf8")).toBe("id,name,price\n2,bobby,2.5\n5,eve,5.5\n");
+    } finally {
+      rmSync(path, { force: true });
+    }
+  });
+
+  /**
+   * Save as writes one file of a comparison as Excel: the sheet is `data` for a
+   * file with no sheets, the first row is frozen, the column filters are on
+   * (spec *save as*, user stories 11–12, 38–39). `viewer-save-as.spec.ts` saves
+   * a viewer's rows as Excel: each side asks its engine by its own question
+   * (ADR-0117). The Saved notice is drawn by one code on both sides, so only the
+   * viewer's test waits for it to go.
+   */
+  await test.step("Save as in a comparison writes the right file's shown rows as Excel", async () => {
+    await saveAsIcon(grid).click();
+    const panel = savePanel(grid);
+    await panel.getByRole("radio", { name: "save-right.csv only" }).check();
+    await panel.getByRole("radio", { name: "Excel" }).check();
+    await expect(panel).toContainText(`save-right.shown.xlsx · in ${WORKSPACE}`);
+    const path = join(WORKSPACE, "save-right-saved.xlsx");
+    rmSync(path, { force: true });
+    try {
+      await saveTo(window, grid, path, "Saved 2 rows to save-right-saved.xlsx.");
+      const book = readWorkbook(path);
+      expect(book.sheets).toEqual(["data"]);
+      expect(book.frozen).toBe("A2");
+      expect(book.filters).toBe(true);
+      expect(book.rows).toEqual([
+        ["id", "name", "price"],
+        [2, "bobby", 2.5],
+        [5, "eve", 5.5],
+      ]);
+    } finally {
+      rmSync(path, { force: true });
+    }
+  });
+
+  /**
+   * A run of unchanged rows opened in place goes in, in the order on screen,
+   * and the panel says so (spec *save as*, user stories 15, 20). A viewer has
+   * no runs.
+   */
+  await test.step("Save as in a comparison writes the rows of a run opened in place, and the panel says so", async () => {
+    await runs(grid).getByRole("button", { name: "1 unchanged row", exact: true }).first().click();
+    await saveAsIcon(grid).click();
+    const panel = savePanel(grid);
+    await panel.getByRole("radio", { name: "CSV", exact: true }).check();
+    await panel.getByRole("radio", { name: "save-left.csv only" }).check();
+    await expect(panel).toContainText("The rows of the 1 run opened in place");
+    await expect(panel).toContainText("3 rows of save-left.csv");
+    const path = join(WORKSPACE, "save-left-opened.csv");
+    rmSync(path, { force: true });
+    try {
+      await saveTo(window, grid, path, "Saved 3 rows to save-left-opened.csv.");
+      expect(readFileSync(path, "utf8")).toBe("id,name,price\n1,ann,1.5\n2,bob,2.5\n4,dee,4.5\n");
+    } finally {
+      rmSync(path, { force: true });
+    }
+  });
+
+  /**
+   * Save as never writes over a file the tab shows, and says why (spec *save
+   * as*, user story 46). `viewer-save-as.spec.ts` checks the viewer's: each side
+   * gives its own list of the files it shows (ADR-0117).
+   */
+  await test.step("the comparison's Save as refuses to write over the left file, and says why", async () => {
+    await expectOwnFileRefused(window, grid, join(WORKSPACE, left), "CSV");
+  });
 });
 
 /**
@@ -313,20 +334,6 @@ test("the difference file writes a column of two types as text, and a pressed co
   } finally {
     rmSync(path, { force: true });
   }
-});
-
-/**
- * Save as never writes over a file the tab shows, and says why (spec *save
- * as*, user story 46). `viewer-save-as.spec.ts` checks the viewer's: each side
- * gives its own list of the files it shows (ADR-0117).
- */
-test("the comparison's Save as refuses to write over the left file, and says why", async ({
-  window,
-}) => {
-  const { left, right } = await placeSavePair(window);
-  const grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
-  await differencesOnly(grid);
-  await expectOwnFileRefused(window, grid, join(WORKSPACE, left), "CSV");
 });
 
 /**
@@ -473,33 +480,6 @@ test("a comparison whose rows Excel cannot hold opens its panel on Parquet, wher
   await expectRememberedExcelFalls(big);
   await saveAsIcon(big).click();
   await expect(savePanel(big).getByRole("radio", { name: "big-left.parquet only" })).toBeChecked();
-});
-
-/**
- * A run of unchanged rows opened in place goes in, in the order on screen,
- * and the panel says so (spec *save as*, user stories 15, 20). A viewer has
- * no runs.
- */
-test("Save as in a comparison writes the rows of a run opened in place, and the panel says so", async ({
-  window,
-}) => {
-  const { left, right } = await placeSavePair(window);
-  const grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
-  await differencesOnly(grid);
-  await runs(grid).getByRole("button", { name: "1 unchanged row", exact: true }).first().click();
-  await saveAsIcon(grid).click();
-  const panel = savePanel(grid);
-  await panel.getByRole("radio", { name: "save-left.csv only" }).check();
-  await expect(panel).toContainText("The rows of the 1 run opened in place");
-  await expect(panel).toContainText("3 rows of save-left.csv");
-  const path = join(WORKSPACE, "save-left-opened.csv");
-  rmSync(path, { force: true });
-  try {
-    await saveTo(window, grid, path, "Saved 3 rows to save-left-opened.csv.");
-    expect(readFileSync(path, "utf8")).toBe("id,name,price\n1,ann,1.5\n2,bob,2.5\n4,dee,4.5\n");
-  } finally {
-    rmSync(path, { force: true });
-  }
 });
 
 /**
