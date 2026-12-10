@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { AGENTS_LINE, OLD_AGENTS_LINE } from "../src/agents-line.ts";
+import { AGENTS_LINE } from "../src/agents-line.ts";
 import { installTarget } from "../src/install.ts";
 import type { Page } from "@playwright/test";
 import { WORKSPACE, answerDialog, expect, runCommand, test } from "./vscode.ts";
@@ -60,32 +60,6 @@ test("Add Agent Instructions adds the line to AGENTS.md once, and shows it", asy
     await expect(toasts).toContainText("first. Then Captain Grid can add the line");
     expect(readFileSync(file, "utf8")).toBe(`${AGENTS_LINE}\n`);
     await runCommand(window, "File: Revert File");
-  } finally {
-    rmSync(file, { force: true });
-  }
-});
-
-/**
- * *Add Agent Instructions* replaces the exact old line (before `--no-tab`) in
- * its place, and says so. A line that the user changed stays.
- */
-test("Add Agent Instructions replaces the old line in its place, and keeps a changed line", async ({
-  window,
-}) => {
-  const file = join(WORKSPACE, "AGENTS.md");
-  try {
-    const toasts = window.locator(".notifications-toasts");
-    writeFileSync(file, `# Agents\n\n${OLD_AGENTS_LINE}\n\nAfter\n`);
-    await runCommand(window, "Captain Grid: Add Agent Instructions");
-    await expect(toasts).toContainText("replaced the old line about the captain-grid command");
-    expect(readFileSync(file, "utf8")).toBe(`# Agents\n\n${AGENTS_LINE}\n\nAfter\n`);
-    await runCommand(window, "View: Close Editor");
-
-    const own = `${OLD_AGENTS_LINE} Mine.`;
-    writeFileSync(file, `${own}\n`);
-    await runCommand(window, "Captain Grid: Add Agent Instructions");
-    await expect(toasts).toContainText("already has a line about the captain-grid command");
-    expect(readFileSync(file, "utf8")).toBe(`${own}\n`);
   } finally {
     rmSync(file, { force: true });
   }

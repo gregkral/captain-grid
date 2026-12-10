@@ -24,3 +24,4 @@ The engine is held by pytest, the corpus (ADR-0003) and the specimens. The exten
 - `make test-e2e REUSE=1` keeps the last run's profile, to iterate on one test without rebuilding the environment. A run without it is always from scratch.
 - The suite runs in parallel workers, each with its own copy of the profile, and each test still in a new window: see ADR-0077.
 - `make test-e2e` now runs the suite in Linux VS Code in a container, off the developer's screen, and the run on the installed VS Code is `make test-e2e-mac`: see ADR-0079.
+- The suite does not check all that the tab does. A UI test is only for what needs a real window, and a behaviour that one shared function draws is tested on one side: see ADR-0117.

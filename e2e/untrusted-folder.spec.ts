@@ -123,8 +123,12 @@ async function trustFolder(window: Page, grid: FrameLocator): Promise<() => Prom
 test("when the folder is trusted, each tab with the notice loads, in the same window", async ({
   window,
 }) => {
+  await expect(restricted(window)).toBeVisible();
   const file = await place(window, FRUIT_PARQUET);
   await openFromExplorer(window, file);
+  // Selected: the custom editor opens before trust, and its own tab stands
+  // behind it until it closes.
+  await expect(window.getByRole("tab", { name: file, selected: true })).toBeVisible();
   await expectNotice(activeWebview(window));
 
   const { left, right } = writePair("loads");
@@ -193,46 +197,38 @@ test("a second view of a tab that still loads after trust replies with the file"
   rmSync(path);
 });
 
-/** Each kind of tab, opened in front with its notice: the viewer and the comparison read the same. */
-const KINDS = {
-  viewer: async (window: Page) => {
-    await openFromExplorer(window, await place(window, FRUIT_PARQUET));
-  },
-  comparison: async (window: Page) => {
-    await openLink(window, "compare", writePair("kind"));
-    await expect(window.getByRole("tab", { name: /kind-old\.csv/, selected: true })).toBeVisible();
-  },
-};
+/**
+ * The trust page from the notice. The viewer and the comparison draw the
+ * notice with one function (`unopened.ts`), and the host runs its button with
+ * one function (`remedy`), so these tests open a viewer only (ADR-0117).
+ */
+test("a user who closes the trust page without trusting keeps the notice: viewer", async ({
+  window,
+}) => {
+  await openFromExplorer(window, await place(window, FRUIT_PARQUET));
+  const grid = activeWebview(window);
+  await expectNotice(grid);
+  await openTrustPage(window, grid);
+  await closeTrustPage(window);
+  await expect(restricted(window)).toBeVisible();
+  await expectNotice(activeWebview(window));
+});
 
-for (const [kind, open] of Object.entries(KINDS)) {
-  test(`a user who closes the trust page without trusting keeps the notice: ${kind}`, async ({
-    window,
-  }) => {
-    await open(window);
-    const grid = activeWebview(window);
-    await expectNotice(grid);
-    await openTrustPage(window, grid);
-    await closeTrustPage(window);
-    await expect(restricted(window)).toBeVisible();
-    await expectNotice(activeWebview(window));
-  });
+test("Trust Folder… is reached by keyboard and opens VS Code's own trust page: viewer", async ({
+  window,
+}) => {
+  await openFromExplorer(window, await place(window, FRUIT_PARQUET));
+  const grid = activeWebview(window);
+  await expectNotice(grid);
 
-  test(`Trust Folder… is reached by keyboard and opens VS Code's own trust page: ${kind}`, async ({
-    window,
-  }) => {
-    await open(window);
-    const grid = activeWebview(window);
-    await expectNotice(grid);
-
-    // Into the page, at the card's headline: the next stop is the card's first button.
-    await grid.getByText(UNTRUSTED_HEADLINE).click();
-    await window.keyboard.press("Tab");
-    const trust = grid.getByRole("button", { name: TRUST_FOLDER, exact: true });
-    await expect(trust).toBeFocused();
-    await window.keyboard.press("Enter");
-    await expect(trustPage(window)).toBeVisible();
-  });
-}
+  // Into the page, at the card's headline: the next stop is the card's first button.
+  await grid.getByText(UNTRUSTED_HEADLINE).click();
+  await window.keyboard.press("Tab");
+  const trust = grid.getByRole("button", { name: TRUST_FOLDER, exact: true });
+  await expect(trust).toBeFocused();
+  await window.keyboard.press("Enter");
+  await expect(trustPage(window)).toBeVisible();
+});
 
 /** A repository of its own in a folder of the workspace: `orders.csv` committed, then changed on disk. */
 function changedInGit(): string {
@@ -307,23 +303,6 @@ test("a comparison at a git ref with git turned off closes after trust, and says
   window,
 }) => {
   await expectNothingInGitAfterTrust(window, "HEAD");
-});
-
-test("a viewer and a comparison each show the notice, so the custom editor opens before trust", async ({
-  window,
-}) => {
-  await expect(restricted(window)).toBeVisible();
-
-  const file = await place(window, FRUIT_PARQUET);
-  await openFromExplorer(window, file);
-  // Selected: the custom editor's own tab stands behind it until it closes.
-  await expect(window.getByRole("tab", { name: file, selected: true })).toBeVisible();
-  await expectNotice(activeWebview(window));
-
-  const { left, right } = writePair("untrusted");
-  await openLink(window, "compare", { left, right });
-  await expect(window.getByRole("tab", { name: /untrusted-old\.csv/ })).toBeVisible();
-  await expectNotice(activeWebview(window));
 });
 
 test("an agent's call fails at once with untrusted_folder, and its tab stays", async ({

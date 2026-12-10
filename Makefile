@@ -245,6 +245,9 @@ install: package ## Build the .vsix and install it into the VS Code on this mach
 #   The likeliest first failures are the tests that type a path into VS Code's
 #   own open dialog, and any that match a tab title or path holding a `/`.
 #
+# Each run ends with its wall time and its 10 slowest tests
+# (e2e/timing-reporter.ts), which cannot fail it. A look prints neither.
+#
 # Everything it writes is under tmp/e2e/, less Playwright's ffmpeg for the
 # videos, fetched once into its own cache, and in a worktree the profile, which
 # goes to a short folder in the temp folder so VS Code's socket path fits. Run by hand; make check does not run it.
