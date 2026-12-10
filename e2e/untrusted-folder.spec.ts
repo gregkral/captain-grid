@@ -3,11 +3,7 @@ import { randomUUID } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { FrameLocator, Page } from "@playwright/test";
-import {
-  TRUST_FOLDER,
-  UNTRUSTED_ADVICE,
-  UNTRUSTED_HEADLINE,
-} from "../src/view/messages.ts";
+import { TRUST_FOLDER, UNTRUSTED_ADVICE, UNTRUSTED_HEADLINE } from "../src/view/messages.ts";
 import { FRUIT_PARQUET, place } from "./files.ts";
 import {
   activeWebview,
@@ -203,7 +199,9 @@ test("a second view of a tab that still loads after trust replies with the file"
   rmSync(path);
 });
 
-test("a user who closes the trust page without trusting keeps the notice: viewer", async ({ window }) => {
+test("a user who closes the trust page without trusting keeps the notice: viewer", async ({
+  window,
+}) => {
   await openFromExplorer(window, await place(window, FRUIT_PARQUET));
   const grid = activeWebview(window);
   await expectNotice(grid);
@@ -219,7 +217,6 @@ test("a user who closes the trust page without trusting keeps the notice: viewer
     await expectNotice(activeWebview(window));
   });
   await test.step("Trust Folder… is reached by keyboard and opens VS Code's own trust page: viewer", async () => {
-
     // Into the page, at the card's headline: the next stop is the card's first button.
     await grid.getByText(UNTRUSTED_HEADLINE).click();
     await window.keyboard.press("Tab");
@@ -298,7 +295,9 @@ test.describe(() => {
   });
 });
 
-test("an agent's call fails at once with untrusted_folder, and its tab stays", async ({ window }) => {
+test("an agent's call fails at once with untrusted_folder, and its tab stays", async ({
+  window,
+}) => {
   /**
    * A [[check]] (`tab=false`) in a folder that is not trusted: the reply is
    * `untrusted_folder` at once, as a tab call's is, and no tab opens.

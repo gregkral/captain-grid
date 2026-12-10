@@ -20,12 +20,7 @@ import {
 } from "./vscode.ts";
 import { barReached } from "../src/view/room.ts";
 import type { BarStep } from "../src/view/room.ts";
-import {
-  FILTER,
-  COUNT,
-  openOrders,
-  runFilter,
-} from "./viewer-shared.ts";
+import { FILTER, COUNT, openOrders, runFilter } from "./viewer-shared.ts";
 
 /**
  * A click on a column's header gives the [[selection figures]] of every row
@@ -50,7 +45,12 @@ test("a header click in a viewer shows the figures of the whole column", async (
   );
 });
 
-test("the viewer's bar drops its words one group at a time, as a comparison's does, and gets them back", async ({ app, clipboard, front, window }) => {
+test("the viewer's bar drops its words one group at a time, as a comparison's does, and gets them back", async ({
+  app,
+  clipboard,
+  front,
+  window,
+}) => {
   await resize(app, window, ROOMY_BAR);
   const { grid, filterBox } = await openOrders(window);
   /**
@@ -139,7 +139,9 @@ test("the viewer's bar drops its words one group at a time, as a comparison's do
         { label: "Show 1 hidden column", short: "1 hidden", count: "1" },
         `at ${width}px`,
       );
-      expect(barReached(says.stage, stage), `${says.stage} after ${stage}, at ${width}px`).toBe(true);
+      expect(barReached(says.stage, stage), `${says.stage} after ${stage}, at ${width}px`).toBe(
+        true,
+      );
       expect(await offTheBarsLine(grid), `at ${width}px`).toBeLessThan(4);
       if (says.stage !== stage) {
         seen.push(says.stage);

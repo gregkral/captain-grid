@@ -3,15 +3,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { FrameLocator, Locator } from "@playwright/test";
 import { placeWidePair, UNEVEN_BLOCK } from "./files.ts";
-import {
-  counted,
-  expect,
-  resize,
-  tokenInk,
-  test,
-  userSettings,
-  WORKSPACE,
-} from "./vscode.ts";
+import { counted, expect, resize, tokenInk, test, userSettings, WORKSPACE } from "./vscode.ts";
 import {
   COUNTS,
   RED,
@@ -122,9 +114,11 @@ test("in Light Modern, a changed cell is red on the left and green on the right"
 });
 
 /**
- * One wide pair: each old test is a step. A step that takes the panes sideways is followed by a scroll back.
+ * One wide pair: its checks are steps. A step that takes the panes sideways is followed by a scroll back.
  */
-test("a column pointer lights its row in both panes while the mouse is on it", async ({ window }) => {
+test("a column pointer lights its row in both panes while the mouse is on it", async ({
+  window,
+}) => {
   const { left, right } = await placeWidePair(window);
   const grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
   /** The panes back at their left edge, where the column pointer shows again. */
@@ -432,7 +426,7 @@ test("a column pointer never names a pinned column", async ({ app, window }) => 
 });
 
 /**
- * One spread pair: each old test is a step. The step that sets a theme comes last.
+ * One spread pair: its checks are steps. The step that sets a theme comes last.
  */
 test("a row with changes off both sides shows both arrows", async ({ app, window }) => {
   await resize(app, window, ROOMY);
@@ -461,7 +455,7 @@ test("a row with changes off both sides shows both arrows", async ({ app, window
    * a high-contrast theme the hovered lane has no fill and the theme's contrast
    * border (ADR-0100).
    */
-  await test.step("in a narrow pane, the column pointers are the same chevrons", async () => {
+  await test.step("in a narrow pane, the column pointers are the same chevrons, in the editor's ink at rest, and with the contrast border on hover in a high-contrast theme", async () => {
     await resize(app, window, NARROW_PANES);
     await expect(pointerAt(grid, "right")).toHaveText("›");
     // Each click goes to the nearest change past the right edge, until one is past the left too.

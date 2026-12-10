@@ -1,12 +1,7 @@
 /** The comparison's UI tests: Read as, the sheet tabs and the encodings. */
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type {
-  ElectronApplication,
-  FrameLocator,
-  Locator,
-  Page,
-} from "@playwright/test";
+import type { ElectronApplication, FrameLocator, Locator, Page } from "@playwright/test";
 import { placeSheets, UNEVEN_BLOCK } from "./files.ts";
 import {
   differencesOnly,
@@ -103,7 +98,10 @@ function pathSheet(grid: FrameLocator, side: "left" | "right"): Locator {
     .locator(".pathsheet");
 }
 
-test("a comparison's sheet tab stands a ghost over its pane until its sheet lands", async ({ app, window }) => {
+test("a comparison's sheet tab stands a ghost over its pane until its sheet lands", async ({
+  app,
+  window,
+}) => {
   await resize(app, window, ROOMY);
   const left = await placeSheets(window, "paired-left.xlsx", TABLES);
   const right = await placeSheets(window, "paired-right.xlsx", TABLES);

@@ -8,7 +8,7 @@ import {
   placeWideSharedNames,
   placeUnnamedPair,
   placeWidePair,
-    REPEATED_KEY,
+  REPEATED_KEY,
   UNEVEN_BLOCK,
 } from "./files.ts";
 import {
@@ -357,7 +357,10 @@ test("an apply's ghost cancels it, and stands again in a view rebuilt mid-apply"
  * One comparison of the uneven block pair: the keys of the tab, Go to column and the column
  * menu, each a step. The last step sorts a column.
  */
-test("Ctrl+Alt+P switches the comparison's page, Ctrl+1 does not, and each page's card names the key", async ({ front, window }) => {
+test("Ctrl+Alt+P switches the comparison's page, Ctrl+1 does not, and each page's card names the key", async ({
+  front,
+  window,
+}) => {
   const { left, right } = await placePair(window, UNEVEN_BLOCK);
   const grid = await compareFiles(window, left, right);
   await counted(grid, COUNTS);
@@ -368,7 +371,9 @@ test("Ctrl+Alt+P switches the comparison's page, Ctrl+1 does not, and each page'
    * menu. One code draws it on both sides, so only this side checks it (ADR-0117).
    */
   await test.step("the comparison shows a selected cell's column ⋮ with no hover", async () => {
-    await expect.poll(async () => (await columnMenuTarget(header(grid, "price"))).shown).toBe(false);
+    await expect
+      .poll(async () => (await columnMenuTarget(header(grid, "price"))).shown)
+      .toBe(false);
 
     await grid.getByRole("gridcell", { name: "45", exact: true }).click();
 
@@ -701,7 +706,9 @@ test("a column with no name is listed by its place", async ({ window }) => {
  * One comparison of the pair with shared column names, each check a step. The last step
  * filters the grid.
  */
-test("columns that share a name have their number in both lists and in the bar", async ({ window }) => {
+test("columns that share a name have their number in both lists and in the bar", async ({
+  window,
+}) => {
   const { left, right } = await placeSharedNames(window);
   const grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
   await expect(grid.getByRole("gridcell", { name: "big", exact: true })).toBeVisible();
@@ -722,7 +729,9 @@ test("columns that share a name have their number in both lists and in the bar",
    */
   await test.step("the filter's [ list marks a column only one file has, as Go to column does", async () => {
     const third = (list: Locator): Locator =>
-      list.getByRole("option", { name: /^category number 3,.*Only the right file has this column/ });
+      list.getByRole("option", {
+        name: /^category number 3,.*Only the right file has this column/,
+      });
 
     await grid.getByRole("button", { name: "Go to column" }).click();
     const panel = grid.getByRole("dialog", { name: "Go to column" });
@@ -754,7 +763,9 @@ test("columns that share a name have their number in both lists and in the bar",
     await grid.getByRole("button", { name: "Go to column" }).click();
     const panel = grid.getByRole("dialog", { name: "Go to column" });
     await expect(
-      panel.getByRole("option", { name: /^category number 3,.*Only the right file has this column/ }),
+      panel.getByRole("option", {
+        name: /^category number 3,.*Only the right file has this column/,
+      }),
     ).toBeVisible();
     await panel.getByRole("textbox", { name: "Column name" }).press("Escape");
     await sharedNamesListed(grid, 3);
@@ -793,7 +804,10 @@ async function compareMarked(window: Page): Promise<FrameLocator> {
  * One comparison of `compareMarked`'s pair, read-only:
  * Go to column and the filter's `[` list, each check a step.
  */
-test("Go to column shows each column's change marks, as its header does", async ({ front, window }) => {
+test("Go to column shows each column's change marks, as its header does", async ({
+  front,
+  window,
+}) => {
   const grid = await compareMarked(window);
   await expect(header(grid, "price")).toContainText("≠ 2");
 

@@ -25,7 +25,9 @@ import { openOrders } from "./viewer-shared.ts";
  * One viewer of the orders workbook: the type words and the keys that switch its page and
  * open Go to column, each a step.
  */
-test("Ctrl+Alt+P switches the viewer's page, Ctrl+1 does not, and each page's card names the key", async ({ window }) => {
+test("Ctrl+Alt+P switches the viewer's page, Ctrl+1 does not, and each page's card names the key", async ({
+  window,
+}) => {
   const { grid } = await openOrders(window);
 
   /**
@@ -113,7 +115,11 @@ test("Ctrl+E, Ctrl+R and Ctrl+S work the viewer's Read as, Refresh and Save as, 
  * One viewer of the three-row CSV: Go to column, each check a step. The narrow tab is
  * last: it resizes the window and sorts a column.
  */
-test("Go to column's names are walked with Down and Up, and Enter takes one", async ({ front, app, window }) => {
+test("Go to column's names are walked with Down and Up, and Enter takes one", async ({
+  front,
+  app,
+  window,
+}) => {
   const name = await place(window, SHARED_ROWS_CSV);
   await explorerMenu(window, name, "Open with Captain Grid");
   const grid = activeWebview(window);
@@ -150,7 +156,8 @@ test("Go to column's names are walked with Down and Up, and Enter takes one", as
    * draws Go to column on both sides, so only this side checks it (ADR-0117).
    */
   await test.step("Go to column's Enter takes the name under the pointer", async () => {
-    const cell = (value: string): Locator => grid.getByRole("gridcell", { name: value, exact: true });
+    const cell = (value: string): Locator =>
+      grid.getByRole("gridcell", { name: value, exact: true });
     await expect(cell("carol")).toBeVisible();
     const before = await marks(cell("alice"));
     const other = await marks(cell("20"));
@@ -178,7 +185,8 @@ test("Go to column's names are walked with Down and Up, and Enter takes one", as
    * side checks it (ADR-0117).
    */
   await test.step("Go to column's names are walked with Down and Up, and Enter takes one", async () => {
-    const cell = (value: string): Locator => grid.getByRole("gridcell", { name: value, exact: true });
+    const cell = (value: string): Locator =>
+      grid.getByRole("gridcell", { name: value, exact: true });
     await expect(cell("carol")).toBeVisible();
     const before = await marks(cell("20"));
 
@@ -244,4 +252,3 @@ function columnHeader(grid: FrameLocator, column: string): Locator {
     .filter({ has: grid.getByText(column, { exact: true }) })
     .first();
 }
-

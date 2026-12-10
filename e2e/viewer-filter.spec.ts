@@ -32,6 +32,7 @@ import {
   expectLongFilterCut,
   pickPage,
   expectCurrentMatch,
+  clearClipboard,
 } from "./vscode.ts";
 import {
   FILTER,
@@ -89,7 +90,7 @@ test("the viewer steps through the filter's matches with the chevrons, F3 and En
 });
 
 /**
- * The viewer's filter bar over one open workbook, each old test a step. A step
+ * The viewer's filter bar over one open workbook, its checks as steps. A step
  * leaves the bar at rest (`atRest`): no filter, every row, the focus off the box.
  * The one bar draws it on both sides, so only this side checks it (ADR-0117);
  * `comparison-filter.spec.ts` checks what differs (parity).
@@ -211,7 +212,7 @@ test("the viewer's filter box is in the bar, with no filter row, the copy icon i
   await test.step("the copy icon puts the file, and the filter on screen, on the clipboard as Python", async () => {
     await atRest(grid, filterBox);
     const copy = grid.getByRole("button", { name: /as Python$/ });
-    await app.evaluate(({ clipboard }) => clipboard.clear());
+    await clearClipboard(app);
 
     // It shows only while the box has the focus (ADR-0092).
     await expect(copy).toBeHidden();

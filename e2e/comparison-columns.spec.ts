@@ -1,16 +1,8 @@
 /** The comparison's UI tests: the page switch and the Columns page, its stats, histograms and column details. */
 import { copyFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import type {
-  ElectronApplication,
-  FrameLocator,
-  Locator,
-  Page,
-} from "@playwright/test";
-import {
-  placePair,
-  UNEVEN_BLOCK,
-} from "./files.ts";
+import type { ElectronApplication, FrameLocator, Locator, Page } from "@playwright/test";
+import { placePair, UNEVEN_BLOCK } from "./files.ts";
 import {
   differencesOnly,
   counted,
@@ -65,6 +57,8 @@ import {
   expectNoValuesSaidFirst,
   expectValuesFirst,
   marks,
+  clearClipboard,
+  writeClipboard,
 } from "./vscode.ts";
 import {
   COUNTS,
@@ -83,9 +77,12 @@ import {
 } from "./comparison-shared.ts";
 
 /**
- * One comparison of the uneven block: each old test is a step. The steps that change the pair or the window size come last.
+ * One comparison of the uneven block: its checks are steps. The steps that change the pair or the window size come last.
  */
-test("a comparison opens on Rows, and its page switch shows the Columns page with only the stats tables", async ({ app, window }) => {
+test("a comparison opens on Rows, and its page switch shows the Columns page with only the stats tables", async ({
+  app,
+  window,
+}) => {
   const { left, right } = await placePair(window, UNEVEN_BLOCK);
   const grid = await compareFiles(window, left, right);
   await counted(grid, COUNTS);
@@ -123,7 +120,7 @@ test("a comparison opens on Rows, and its page switch shows the Columns page wit
    * The Rows page has no stats popover.
    */
   await test.step("a comparison's type click and Show in Columns open the Columns page at that column, from each pane", async () => {
-  await pickPage(window, grid, "Rows");
+    await pickPage(window, grid, "Rows");
     const tables = [
       statsTable(grid, "Left file's column stats"),
       statsTable(grid, "Right file's column stats"),
@@ -154,7 +151,7 @@ test("a comparison opens on Rows, and its page switch shows the Columns page wit
    * only this side checks it (ADR-0117).
    */
   await test.step("nothing in the comparison's bar moves on the Columns page, where Go to column is dim", async () => {
-  await pickPage(window, grid, "Rows");
+    await pickPage(window, grid, "Rows");
     const rows = grid.getByTestId("grid-scroll").getByText("Acme Metals", { exact: true }).first();
     const next = grid.getByRole("button", { name: "Next difference", exact: true });
     await expect(next).toBeEnabled();
@@ -189,7 +186,7 @@ test("a comparison opens on Rows, and its page switch shows the Columns page wit
    * front, each way.
    */
   await test.step("a comparison's page holds through a Refresh, goes back to Rows with another file, and the palette's Switch Page shows either page", async () => {
-  await pickPage(window, grid, "Rows");
+    await pickPage(window, grid, "Rows");
     const rows = grid.getByTestId("grid-scroll").getByText("Acme Metals", { exact: true }).first();
     await runCommand(window, "Captain Grid: Switch Page");
     await expectOnPage(grid, "Columns", rows);
@@ -457,9 +454,14 @@ test("a comparison's two stats tables fit the tab, at a common width and a narro
 });
 
 /**
- * One comparison of a changed price and qty: each old test is a step. The first step reads the opening state.
+ * One comparison of a changed price and qty: its checks are steps. The first step reads the opening state.
  */
-test("a comparison's Columns page opens on the cursor cell's column, and a click on a cell shows its column details", async ({ clipboard, front, app, window }) => {
+test("a comparison's Columns page opens on the cursor cell's column, and a click on a cell shows its column details", async ({
+  clipboard,
+  front,
+  app,
+  window,
+}) => {
   const left = join(WORKSPACE, "select-stats-left.csv");
   const right = join(WORKSPACE, "select-stats-right.csv");
   writeFileSync(left, "id,price,qty,note\n1,5,2,a\n2,7,3,b\n3,9,4,c\n");
@@ -553,7 +555,7 @@ test("a comparison's Columns page opens on the cursor cell's column, and a click
       statsTable(grid, "Right file's column stats"),
     ];
     const copied = async (): Promise<void> => {
-      await app.evaluate(({ clipboard }) => clipboard.writeText("before"));
+      await writeClipboard(app, "before");
       await window.keyboard.press("ControlOrMeta+c");
     };
 
@@ -679,14 +681,16 @@ test("a comparison's histogram bar or common value opens the Rows page filtered"
 });
 
 /**
- * One comparison of the notes file and a changed copy: each old test is a step.
+ * One comparison of the notes file and a changed copy: its checks are steps.
  */
-test("a comparison's column details name each note by its file, or say it once", async ({ window }) => {
+test("a comparison's column details name each note by its file, or say it once", async ({
+  window,
+}) => {
   const left = join(WORKSPACE, "far-links-left.csv");
   const right = join(WORKSPACE, "far-links-right.csv");
   writeFileSync(left, NOTES_CSV);
   // The right file has no far value and no `n/a`.
-  writeFileSync(right, NOTES_CSV.replace('20,1000,n/a,EU,', '20,20,"20,5",EU,'));
+  writeFileSync(right, NOTES_CSV.replace("20,1000,n/a,EU,", '20,20,"20,5",EU,'));
   const grid = await compareFiles(window, left, right);
 
   /**
@@ -719,7 +723,9 @@ test("a comparison's column details name each note by its file, or say it once",
     // A column with no values in either file says so once, in its first group, and has no note.
     await (await statsCell(grid, table, "legacy", "Column")).click();
     await expectNoValuesSaidFirst(columnDetails(grid, "legacy"));
-    await expect(columnDetails(grid, "legacy").locator(".detailshead")).not.toContainText(/\d notes?\b/);
+    await expect(columnDetails(grid, "legacy").locator(".detailshead")).not.toContainText(
+      /\d notes?\b/,
+    );
   });
 
   /**
@@ -872,7 +878,7 @@ test("Cmd+C on a comparison's Columns page copies the active cell of its table",
   ];
   /** Cmd+C on a clipboard emptied first, so each copy is seen. */
   const copied = async (): Promise<void> => {
-    await app.evaluate(({ clipboard }) => clipboard.writeText("before"));
+    await writeClipboard(app, "before");
     await window.keyboard.press("ControlOrMeta+c");
   };
 
@@ -902,9 +908,12 @@ test("Cmd+C on a comparison's Columns page copies the active cell of its table",
 });
 
 /**
- * One comparison of a wide and a narrow stats table: each old test is a step. The steps that move the divider, the window or the sides come last.
+ * One comparison of a wide and a narrow stats table: its checks are steps. The steps that move the divider, the window or the sides come last.
  */
-test("a comparison's two stats tables scroll sideways together, each to its own end", async ({ app, window }) => {
+test("a comparison's two stats tables scroll sideways together, each to its own end", async ({
+  app,
+  window,
+}) => {
   const grid = await wideAndNarrowStats(app, window, "shared-sideways");
 
   /**
@@ -982,7 +991,8 @@ test("a comparison's two stats tables scroll sideways together, each to its own 
   await test.step("a comparison's Columns page and Rows page each keep their own sideways offset", async () => {
     await pickPage(window, grid, "Rows");
     const rails = grid.locator(".rail");
-    const railsAt = () => rails.evaluateAll((all) => all.map((rail) => Math.round(rail.scrollLeft)));
+    const railsAt = () =>
+      rails.evaluateAll((all) => all.map((rail) => Math.round(rail.scrollLeft)));
     await rails.first().evaluate((rail) => {
       rail.scrollLeft = 200;
     });
@@ -1137,7 +1147,7 @@ test("a comparison's Columns page keeps a marked stat's mark when selected, and 
     async (grid) => {
       await pickPage(window, grid, "Columns");
       await expectStatsCounted(grid, 4);
-      await app.evaluate(({ clipboard }) => clipboard.clear());
+      await clearClipboard(app);
       const missing = await statsCell(
         grid,
         statsTable(grid, "Left file's column stats"),

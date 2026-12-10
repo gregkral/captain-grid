@@ -17,10 +17,7 @@ import {
   resize,
   WORKSPACE,
 } from "./vscode.ts";
-import {
-  runFilter,
-  SHEETS,
-} from "./viewer-shared.ts";
+import { runFilter, SHEETS } from "./viewer-shared.ts";
 
 /**
  * A workbook's sheets as tabs in the viewer's foot: a press reads that sheet at

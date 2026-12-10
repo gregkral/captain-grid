@@ -45,7 +45,10 @@ import {
   box,
 } from "./comparison-shared.ts";
 
-test("a tab of the status switch shows its state by its border, fill and ink, and its card says what it shows", async ({ front, window }) => {
+test("a tab of the status switch shows its state by its border, fill and ink, and its card says what it shows", async ({
+  front,
+  window,
+}) => {
   const grid = await compare(window, UNEVEN_BLOCK);
   await counted(grid, { ...COUNTS, unchanged: UNCHANGED.length });
   /**
@@ -54,12 +57,13 @@ test("a tab of the status switch shows its state by its border, fill and ink, an
    * row 1 rather than at the first difference.
    */
   await test.step("a comparison opens on every row, with All lit, at row 1", async () => {
-
     await viewLit(grid, "All");
     for (const value of UNCHANGED) {
       await expect(grid.getByText(value, { exact: true }).first()).toBeVisible();
     }
-    await expect(grid.getByRole("button", { name: /rows?(:.*)?$/, expanded: false })).toHaveCount(0);
+    await expect(grid.getByRole("button", { name: /rows?(:.*)?$/, expanded: false })).toHaveCount(
+      0,
+    );
     // Row 1 of the file, A-1001, is at the top, and the cursor is on no difference.
     await expect(grid.getByTestId("grid-scroll")).toHaveJSProperty("scrollTop", 0);
     await numbersAre(grid, "A-1001", ["2", "2"]);
@@ -133,7 +137,9 @@ test("a tab of the status switch shows its state by its border, fill and ink, an
     for (const value of UNCHANGED) {
       await expect(grid.getByText(value, { exact: true }).first()).toBeVisible();
     }
-    await expect(grid.getByRole("button", { name: /rows?(:.*)?$/, expanded: false })).toHaveCount(0);
+    await expect(grid.getByRole("button", { name: /rows?(:.*)?$/, expanded: false })).toHaveCount(
+      0,
+    );
 
     await statusTab(grid, "Differences").click();
     await viewLit(grid, "Differences");
@@ -143,7 +149,9 @@ test("a tab of the status switch shows its state by its border, fill and ink, an
   });
 });
 
-test("the ▾ opens the kinds menu under Differences, which stays open after a tick and closes with Escape or a click outside", async ({ window }) => {
+test("the ▾ opens the kinds menu under Differences, which stays open after a tick and closes with Escape or a click outside", async ({
+  window,
+}) => {
   const grid = await compare(window, UNEVEN_BLOCK);
   await counted(grid, { ...COUNTS, unchanged: UNCHANGED.length });
   /**
@@ -177,7 +185,10 @@ test("the ▾ opens the kinds menu under Differences, which stays open after a t
     await differencesOnly(grid);
     await count.click();
     await expect(orphans).toHaveCount(0);
-    await expect(grid.locator(".differing.changed").first()).toHaveAttribute("aria-pressed", "true");
+    await expect(grid.locator(".differing.changed").first()).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     await count.click();
     await expect(orphans).not.toHaveCount(0);
     await viewLit(grid, "Differences");
@@ -457,7 +468,11 @@ test("two identical files open on every row, and the status switch says No diffe
   await viewLit(grid, "All");
 });
 
-test("a comparison's bar has 24px arrows beside its counts that walk the differences, side by side", async ({ app, front, window }) => {
+test("a comparison's bar has 24px arrows beside its counts that walk the differences, side by side", async ({
+  app,
+  front,
+  window,
+}) => {
   await resize(app, window, ROOMY_BAR);
   const grid = await compare(window, UNEVEN_BLOCK);
   await counted(grid, COUNTS);
@@ -513,7 +528,9 @@ test("a comparison's bar has 24px arrows beside its counts that walk the differe
     await next.hover();
     await expect(card.getByText("Next difference", { exact: true })).toBeVisible();
     await expect(card.getByText("Go to the next difference.", { exact: true })).toBeVisible();
-    await expect(card.getByText(mac ? "Keys: ⌥F5." : "Keys: Alt+F5.", { exact: true })).toBeVisible();
+    await expect(
+      card.getByText(mac ? "Keys: ⌥F5." : "Keys: Alt+F5.", { exact: true }),
+    ).toBeVisible();
     await previous.hover();
     await expect(card.getByText("Previous difference", { exact: true })).toBeVisible();
     await expect(
@@ -596,7 +613,8 @@ test("a comparison's bar has 24px arrows beside its counts that walk the differe
     const next = grid.getByRole("button", { name: "Next difference", exact: true });
     const number = statusTab(grid, "Differences").locator(".n");
     const of = statusTab(grid, "Differences").locator(".of");
-    const underlined = (): Promise<void> => expect(number).toHaveCSS("text-decoration-line", "underline");
+    const underlined = (): Promise<void> =>
+      expect(number).toHaveCSS("text-decoration-line", "underline");
     const plain = (): Promise<void> => expect(number).toHaveCSS("text-decoration-line", "none");
 
     await plain();

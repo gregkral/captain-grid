@@ -33,13 +33,9 @@ import {
   expectOpensOnNoCell,
   openLink,
   WORKSPACE,
+  clearClipboard,
 } from "./vscode.ts";
-import {
-  FILTER,
-  openOrders,
-  runFilter,
-  expectFiltered,
-} from "./viewer-shared.ts";
+import { FILTER, openOrders, runFilter, expectFiltered } from "./viewer-shared.ts";
 
 /**
  * Enter on a file in the explorer opens the viewer with the grid in the
@@ -79,7 +75,12 @@ test("a file with no rows opens with the grid in the focus and no cell selected"
  * One viewer of the three-row CSV, read-only but for the last step (a setting): the
  * keyboard, the selection, copy, the edge marks and the value peek, each a step.
  */
-test("the arrows move the selected cell, Shift grows a block, Shift+Space selects its rows and Ctrl+Space its column", async ({ front, clipboard, app, window }) => {
+test("the arrows move the selected cell, Shift grows a block, Shift+Space selects its rows and Ctrl+Space its column", async ({
+  front,
+  clipboard,
+  app,
+  window,
+}) => {
   const name = await place(window, SHARED_ROWS_CSV);
   await explorerMenu(window, name, "Open with Captain Grid");
   const grid = activeWebview(window);
@@ -106,7 +107,8 @@ test("the arrows move the selected cell, Shift grows a block, Shift+Space select
    * (ADR-0039).
    */
   await test.step("the arrows move the selected cell, Shift grows a block, Shift+Space selects its rows and Ctrl+Space its column", async () => {
-    const cell = (value: string): Locator => grid.getByRole("gridcell", { name: value, exact: true });
+    const cell = (value: string): Locator =>
+      grid.getByRole("gridcell", { name: value, exact: true });
     const all = ["1", "alice", "10", "2", "bob", "20", "3", "carol", "30"];
     await expect(cell("carol")).toBeVisible();
     await cell("alice").click();
@@ -154,8 +156,9 @@ test("the arrows move the selected cell, Shift grows a block, Shift+Space select
    * and columns under their names and a block of cells without.
    */
   await test.step("Cmd+C copies the cells selected, as a spreadsheet pastes them", async () => {
-    const cell = (value: string): Locator => grid.getByRole("gridcell", { name: value, exact: true });
-    await app.evaluate(({ clipboard }) => clipboard.clear());
+    const cell = (value: string): Locator =>
+      grid.getByRole("gridcell", { name: value, exact: true });
+    await clearClipboard(app);
     await expect(cell("carol")).toBeVisible();
 
     await cell("alice").click();
@@ -178,7 +181,8 @@ test("the arrows move the selected cell, Shift grows a block, Shift+Space select
    * (ADR-0039).
    */
   await test.step("Shift+Left and Shift+Right grow and shrink the columns selected", async () => {
-    const cell = (value: string): Locator => grid.getByRole("gridcell", { name: value, exact: true });
+    const cell = (value: string): Locator =>
+      grid.getByRole("gridcell", { name: value, exact: true });
     const all = ["1", "alice", "10", "2", "bob", "20", "3", "carol", "30"];
     await expect(cell("carol")).toBeVisible();
     await cell("alice").click();
@@ -232,7 +236,8 @@ test("the arrows move the selected cell, Shift grows a block, Shift+Space select
    * white shapes.
    */
   await test.step("a viewer marks the active cell's row number and header", async () => {
-    const cell = (value: string): Locator => grid.getByRole("gridcell", { name: value, exact: true });
+    const cell = (value: string): Locator =>
+      grid.getByRole("gridcell", { name: value, exact: true });
     await expect(cell("carol")).toBeVisible();
 
     await cell("alice").click();
@@ -287,7 +292,7 @@ test("the arrows move the selected cell, Shift grows a block, Shift+Space select
     await expect(peek.locator(".peekkeys")).toHaveText("Esc closes");
     await peek.getByRole("button", { name: "Close full value" }).click();
     await expect(peek).toHaveCount(0);
-    await app.evaluate(({ clipboard }) => clipboard.clear());
+    await clearClipboard(app);
     await window.keyboard.press("ControlOrMeta+c");
     await expect.poll(clipboard).toBe("bob\r\n");
   });
@@ -414,4 +419,3 @@ test("Tab and Shift+Tab around the grid stop where they should", async ({ window
       .toBe(selected);
   });
 });
-

@@ -31,6 +31,7 @@ import {
   listenToStatus,
   expectCurrentMatch,
   expectStepBelowWrappedBox,
+  inMain,
 } from "./vscode.ts";
 import {
   COUNTS,
@@ -143,7 +144,7 @@ test("a comparison steps to a match under a wrapped filter box", async ({ window
 });
 
 /**
- * The filter over the one grouped pair, each old test a step. The text typed
+ * The filter over the one grouped pair, its checks as steps. The text typed
  * in a step is replaced in the next: `filterBox.selectText()` first.
  * One code marks the matches on both sides, so only this side checks it (ADR-0117).
  */
@@ -256,7 +257,7 @@ async function atRest(grid: FrameLocator, filterBox: Locator): Promise<void> {
 }
 
 /**
- * One comparison of `compareFiltered`'s pair, each old test a step. Each step
+ * One comparison of `compareFiltered`'s pair, its checks as steps. Each step
  * leaves the bar at rest (`atRest`); the exchange of the sides, last, is put
  * back at its end.
  */
@@ -360,8 +361,8 @@ test("a comparison's filter shows the rows either file lets through, each with i
    */
   await test.step("out of room, a comparison's bar lets its groups go for the focused filter box, and Alt+F5 still works", async () => {
     await atRest(grid, filterBox);
-    const wide = await app.evaluate(
-      ({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.getSize()[0]!,
+    const wide = await inMain(() =>
+      app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.getSize()[0]!),
     );
     await expectGroupsLeaveForBox(
       app,
@@ -635,7 +636,7 @@ test("a comparison's bar counts the rows a filter shows, of all the aligned rows
 });
 
 /**
- * The files `id,name,region` and `id,name,channel`, each old test a step: a
+ * The files `id,name,region` and `id,name,channel`, its checks as steps: a
  * filter part of which was not asked of a file, and a long hint at a narrow
  * tab. The window is narrowed in the last step.
  */

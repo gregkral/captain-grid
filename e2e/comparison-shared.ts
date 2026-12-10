@@ -3,12 +3,7 @@
  * their fixtures, constants and helpers.
  */
 import { execFileSync } from "node:child_process";
-import {
-  copyFileSync,
-  mkdirSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { FrameLocator, Locator, Page } from "@playwright/test";
 import { placePair, UNEVEN_BLOCK } from "./files.ts";
@@ -91,7 +86,9 @@ export function swapSides(grid: FrameLocator): Locator {
  * scan: `orders.xlsx` committed as the pair's left workbook, then overwritten
  * on disk by its right one. Git is still off; the test turns it on.
  */
-export async function changedInGit(window: Page): Promise<{ repo: string; file: string; right: string }> {
+export async function changedInGit(
+  window: Page,
+): Promise<{ repo: string; file: string; right: string }> {
   const { left, right } = await placePair(window, UNEVEN_BLOCK);
   const repo = join(WORKSPACE, "repo");
   rmSync(repo, { recursive: true, force: true });
@@ -206,7 +203,11 @@ export async function expectNotBold(text: Locator, what?: string): Promise<void>
 }
 
 /** A changed character as ADR-0110 draws it: in its side's `ink` and bold, with no fill. */
-export async function expectMarkedCharacter(edit: Locator, ink: string, what?: string): Promise<void> {
+export async function expectMarkedCharacter(
+  edit: Locator,
+  ink: string,
+  what?: string,
+): Promise<void> {
   await expect(edit, what).toHaveCSS("color", ink);
   await expectBold(edit, what);
   await expect(edit, what).toHaveCSS("background-color", UNLIT);
@@ -278,7 +279,11 @@ export function sheetTabs(grid: FrameLocator, side: "Left" | "Right"): Locator {
 }
 
 /** Whether a side's tab of `sheet` is the lit one. */
-export async function lit(grid: FrameLocator, side: "Left" | "Right", sheet: string): Promise<void> {
+export async function lit(
+  grid: FrameLocator,
+  side: "Left" | "Right",
+  sheet: string,
+): Promise<void> {
   await expect(sheetTabs(grid, side).getByRole("tab", { name: sheet })).toHaveAttribute(
     "aria-selected",
     "true",
@@ -367,7 +372,11 @@ export function runs(grid: FrameLocator): Locator {
  * pointer leaves the editor's tab: its VS Code hover covers the status
  * switches, which stand in one row under it.
  */
-export async function compareFiles(window: Page, left: string, right: string): Promise<FrameLocator> {
+export async function compareFiles(
+  window: Page,
+  left: string,
+  right: string,
+): Promise<FrameLocator> {
   await runCommand(window, "Captain Grid: New Comparison");
   const grid = activeWebview(window);
   await pointSide(grid, "Left", left);
@@ -500,7 +509,11 @@ export async function numbersBeside(grid: FrameLocator, at: Locator): Promise<st
 }
 
 /** The row holding `value` is numbered `numbers` in the left pane and the right. */
-export async function numbersAre(grid: FrameLocator, value: string, numbers: string[]): Promise<void> {
+export async function numbersAre(
+  grid: FrameLocator,
+  value: string,
+  numbers: string[],
+): Promise<void> {
   await expect(
     async () => {
       const cell = grid.getByText(value, { exact: true }).first();

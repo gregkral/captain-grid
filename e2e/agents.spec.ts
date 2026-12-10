@@ -37,9 +37,7 @@ test("Install 'captain-grid' Command in PATH asks first, and on Cancel writes no
  * and says so. A second run does not add it again, and it does not write under
  * changes in the editor that are not saved.
  */
-test("Add Agent Instructions adds the line to AGENTS.md once, and shows it", async ({
-  window,
-}) => {
+test("Add Agent Instructions adds the line to AGENTS.md once, and shows it", async ({ window }) => {
   const file = join(WORKSPACE, "AGENTS.md");
   rmSync(file, { force: true });
   try {

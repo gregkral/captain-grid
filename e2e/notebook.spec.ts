@@ -23,6 +23,7 @@ import {
   expectInTheBar,
   SELECT_FOR_COMPARE,
   COMPARE_WITH_SELECTED,
+  clearClipboard,
 } from "./vscode.ts";
 import { FRAME_COLUMNS } from "./files.ts";
 import { frameHeight } from "../src/renderer/height.ts";
@@ -689,7 +690,7 @@ test("a notebook's DataFrame is drawn in its cell's output by the viewer", async
     await expect(grid.getByText("Oslo", { exact: true })).toBeVisible();
 
     // Cmd+C copies the cell selected, from the output's own frame as from a tab's.
-    await app.evaluate(({ clipboard }) => clipboard.clear());
+    await clearClipboard(app);
     await grid.getByRole("gridcell", { name: "Oslo", exact: true }).click();
     await window.keyboard.press("ControlOrMeta+c");
     await expect.poll(clipboard).toBe("Oslo\r\n");

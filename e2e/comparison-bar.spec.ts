@@ -1,9 +1,5 @@
 /** The comparison's UI tests: the bar, the foot, the help panel, the hover cards and the layout. */
-import {
-  copyFileSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
+import { copyFileSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import type { FrameLocator, Locator } from "@playwright/test";
 import { placePair, UNEVEN_BLOCK } from "./files.ts";
@@ -46,6 +42,7 @@ import {
   expectFigures,
   statusWidth,
   listenToStatus,
+  clearClipboard,
 } from "./vscode.ts";
 import { barReached } from "../src/view/room.ts";
 import { SIGN_STROKES } from "../src/view/switches.ts";
@@ -73,7 +70,11 @@ import {
   box,
 } from "./comparison-shared.ts";
 
-test("a comparison's bar drops its words one group at a time, and never wraps", async ({ app, front, window }) => {
+test("a comparison's bar drops its words one group at a time, and never wraps", async ({
+  app,
+  front,
+  window,
+}) => {
   await resize(app, window, ROOMY_BAR);
   const { grid, filterBox, right } = await compareFiltered(window);
   await test.step("a comparison's bar drops its words one group at a time, and never wraps", async () => {
@@ -306,7 +307,11 @@ test("a comparison's bar drops its words one group at a time, and never wraps", 
   });
 });
 
-test("a comparison's switch, arrow and quiet cards open after a wait on hover, and at once on the next", async ({ app, front, window }) => {
+test("a comparison's switch, arrow and quiet cards open after a wait on hover, and at once on the next", async ({
+  app,
+  front,
+  window,
+}) => {
   const grid = await onePriceChanged(window, "quiet-open");
   /**
    * The columns button keeps its noun one step longer than the other tools
@@ -377,16 +382,18 @@ test("a comparison's switch, arrow and quiet cards open after a wait on hover, a
     const other = join(WORKSPACE, "quiet-open-other.csv");
     copyFileSync(join(WORKSPACE, "quiet-open-right.csv"), other);
     await pointSide(grid, "Left", other);
-    await expect(grid.getByRole("combobox", { name: "Left file path", exact: true })).toHaveAttribute(
-      "title",
-      new RegExp(`${basename(other)}$`),
-    );
+    await expect(
+      grid.getByRole("combobox", { name: "Left file path", exact: true }),
+    ).toHaveAttribute("title", new RegExp(`${basename(other)}$`));
     await expect(columns.getByRole("button", { name: "Hide 3 quiet columns" })).toBeVisible();
     await showing(true);
   });
 });
 
-test("Help in the title bar opens the comparison's help panel, which Esc closes", async ({ app, window }) => {
+test("Help in the title bar opens the comparison's help panel, which Esc closes", async ({
+  app,
+  window,
+}) => {
   await resize(app, window, ROOMY_BAR);
   const grid = await compare(window, UNEVEN_BLOCK);
   await counted(grid, COUNTS);
@@ -549,7 +556,9 @@ test("the comparison's help panel width is dragged and remembered in the next ta
   });
 });
 
-test("a block in one pane shows its selection figures in that pane's foot only", async ({ window }) => {
+test("a block in one pane shows its selection figures in that pane's foot only", async ({
+  window,
+}) => {
   const left = join(WORKSPACE, "figures-left.csv");
   const right = join(WORKSPACE, "figures-right.csv");
   writeFileSync(left, "id,price,qty\n1,19.99,12\n2,5,4800\n3,1000,3\n");
@@ -586,7 +595,8 @@ test("a block in one pane shows its selection figures in that pane's foot only",
    * (ADR-0117).
    */
   await test.step("a selection does not move the shape in either pane's foot", async () => {
-    const cell = (name: string): Locator => grid.getByRole("gridcell", { name, exact: true }).first();
+    const cell = (name: string): Locator =>
+      grid.getByRole("gridcell", { name, exact: true }).first();
     await expect(cell("19.99")).toBeVisible();
     await expectShapeAtRightEnd(feet.nth(0));
     await expectShapeAtRightEnd(feet.nth(1));
@@ -657,7 +667,7 @@ test("a click on the right Sum copies it, and its hover card gives the differenc
   await expect(feet.nth(0).locator(".footfigures")).toHaveText("Count3Sum1,024.99Average341.66");
   const sum = feet.nth(1).getByRole("button", { name: "Sum 1,025.25" });
   await expect(sum).toBeVisible();
-  await app.evaluate(({ clipboard }) => clipboard.clear());
+  await clearClipboard(app);
 
   await sum.click();
   await expect.poll(clipboard).toBe("1025.25");
@@ -672,7 +682,11 @@ function editorInk(grid: FrameLocator): Promise<string> {
   return grid.locator("body").evaluate((body) => getComputedStyle(body).color);
 }
 
-test("the pane divider drags from the foot and not from the path row", async ({ app, front, window }) => {
+test("the pane divider drags from the foot and not from the path row", async ({
+  app,
+  front,
+  window,
+}) => {
   const placed = await placePair(window, UNEVEN_BLOCK);
   const grid = await compareFiles(window, placed.left, placed.right);
   await counted(grid, COUNTS);

@@ -19,7 +19,7 @@ function decodePng(png: Buffer): Pixels {
     throw new Error(`a PNG of depth ${depth} and colour type ${colour} is not read here`);
   }
   const chunks: Buffer[] = [];
-  for (let at = 8; at < png.length; ) {
+  for (let at = 8; at < png.length;) {
     const length = png.readUInt32BE(at);
     const type = png.toString("ascii", at + 4, at + 8);
     if (type === "IDAT") {
@@ -95,7 +95,9 @@ export async function inkOnScreen(page: Page, at: Locator, css: string): Promise
   }, css);
   try {
     const box = (await probe.asElement()!.boundingBox())!;
-    const shot = decodePng(await page.screenshot({ clip: { x: box.x + 2, y: box.y + 2, width: 1, height: 1 } }));
+    const shot = decodePng(
+      await page.screenshot({ clip: { x: box.x + 2, y: box.y + 2, width: 1, height: 1 } }),
+    );
     return [shot.rgba[0]!, shot.rgba[1]!, shot.rgba[2]!];
   } finally {
     await probe.evaluate((element) => (element as HTMLElement).remove());
@@ -121,7 +123,11 @@ const TOLERANCE = 24;
 async function edgeOf(
   cell: Locator,
   side: Side,
-): Promise<{ at: { x: number; y: number; width: number; height: number }; across: boolean; edge: number }> {
+): Promise<{
+  at: { x: number; y: number; width: number; height: number };
+  across: boolean;
+  edge: number;
+}> {
   const at = await cell.boundingBox();
   if (!at) {
     throw new Error(`${cell} is not on screen`);
@@ -153,8 +159,18 @@ function isInk(shot: Pixels, index: number, ink: Rgb): boolean {
 export async function inkAcross(page: Page, cell: Locator, side: Side, ink: Rgb): Promise<number> {
   const { at, across, edge } = await edgeOf(cell, side);
   const clip = across
-    ? { x: Math.round(edge) - REACH, y: Math.round(at.y + at.height / 2), width: 2 * REACH + 1, height: 1 }
-    : { x: Math.round(at.x) + IN_PADDING, y: Math.round(edge) - REACH, width: 1, height: 2 * REACH + 1 };
+    ? {
+        x: Math.round(edge) - REACH,
+        y: Math.round(at.y + at.height / 2),
+        width: 2 * REACH + 1,
+        height: 1,
+      }
+    : {
+        x: Math.round(at.x) + IN_PADDING,
+        y: Math.round(edge) - REACH,
+        width: 1,
+        height: 2 * REACH + 1,
+      };
   const shot = decodePng(await page.screenshot({ clip }));
   // A Retina screen draws each CSS pixel as two: the strip is as many device
   // pixels wide as its scale, and its length counts each CSS pixel that often.
@@ -235,14 +251,25 @@ export async function expectWave(
  * order from the top, so a test can say that one mark is under another. Each is
  * -1 when `ink` is not there.
  */
-export async function inkRows(page: Page, box: Locator, ink: Rgb): Promise<{ first: number; last: number }> {
+export async function inkRows(
+  page: Page,
+  box: Locator,
+  ink: Rgb,
+): Promise<{ first: number; last: number }> {
   const at = (await box.boundingBox())!;
   const x = Math.floor(at.x);
   const y = Math.floor(at.y);
-  const clip = { x, y, width: Math.ceil(at.x + at.width) - x, height: Math.ceil(at.y + at.height) - y };
+  const clip = {
+    x,
+    y,
+    width: Math.ceil(at.x + at.width) - x,
+    height: Math.ceil(at.y + at.height) - y,
+  };
   const shot = decodePng(await page.screenshot({ clip }));
   const inked = Array.from({ length: shot.height }, (_, y) =>
-    Array.from({ length: shot.width }, (_, x) => isInk(shot, y * shot.width + x, ink)).some(Boolean),
+    Array.from({ length: shot.width }, (_, x) => isInk(shot, y * shot.width + x, ink)).some(
+      Boolean,
+    ),
   );
   return { first: inked.indexOf(true), last: inked.lastIndexOf(true) };
 }

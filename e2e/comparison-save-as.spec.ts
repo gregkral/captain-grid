@@ -1,11 +1,7 @@
 /** The comparison's UI tests: Save as, orphaned tabs and Reopen. */
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import {
-  readWorkbook,
-  placeSavePair,
-  UNEVEN_BLOCK,
-} from "./files.ts";
+import { readWorkbook, placeSavePair, UNEVEN_BLOCK } from "./files.ts";
 import {
   activeWebview,
   differencesOnly,
@@ -28,15 +24,11 @@ import {
   savePanel,
   saveTo,
 } from "./vscode.ts";
-import {
-  COUNTS,
-  compare,
-  runs,
-  compareFiles,
-  header,
-} from "./comparison-shared.ts";
+import { COUNTS, compare, runs, compareFiles, header } from "./comparison-shared.ts";
 
-test("the comparison's Save as icon has its card and opens its panel under it", async ({ window }) => {
+test("the comparison's Save as icon has its card and opens its panel under it", async ({
+  window,
+}) => {
   const grid = await compare(window, UNEVEN_BLOCK);
   await counted(grid, COUNTS);
 
@@ -58,7 +50,9 @@ test("the comparison's Save as icon has its card and opens its panel under it", 
   });
 });
 
-test("Save as in a comparison writes the difference file as CSV, first of the choices", async ({ window }) => {
+test("Save as in a comparison writes the difference file as CSV, first of the choices", async ({
+  window,
+}) => {
   const { left, right } = await placeSavePair(window);
   const grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
   await differencesOnly(grid);
@@ -78,7 +72,9 @@ test("Save as in a comparison writes the difference file as CSV, first of the ch
     await expect(panel.locator(".saveoption").first()).toContainText(
       "Both tables, as one difference file4 rows",
     );
-    await expect(panel).toContainText("3 row pairs, a pair on two lines, the left file's row first");
+    await expect(panel).toContainText(
+      "3 row pairs, a pair on two lines, the left file's row first",
+    );
     await expect(panel).toContainText("· 1 changed, 1 added, 1 removed");
     await expect(panel).toContainText("2 unchanged rows stay out: the switch is off");
     await expect(panel).toContainText("6 columns, with _change, _file and _columns first");

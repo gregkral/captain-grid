@@ -149,8 +149,7 @@ export async function placeSavePair(window: Page): Promise<{ left: string; right
 export async function placeGroupedPair(window: Page): Promise<{ left: string; right: string }> {
   const left = "grouped-left.csv";
   const right = "grouped-right.csv";
-  const csv = (last: string): string =>
-    `id,count,price\n1,897987987,5.6\n2,${last},1234567\n`;
+  const csv = (last: string): string => `id,count,price\n1,897987987,5.6\n2,${last},1234567\n`;
   writeFileSync(join(WORKSPACE, left), csv("12"));
   writeFileSync(join(WORKSPACE, right), csv("13"));
   await runCommand(window, "Refresh Explorer");

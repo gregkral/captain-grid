@@ -2,7 +2,7 @@ import type { FullResult, Reporter, TestCase, TestResult } from "@playwright/tes
 
 const SLOWEST = 10;
 /**
- * The wall time a full run must stay under (`.scratch/ui-suite-budget/`): the
+ * The wall time a full run must stay under (`CLAUDE.md`, *UI suite*): the
  * line shows it, and no run fails on it, as a slow machine must not fail a
  * correct change.
  */

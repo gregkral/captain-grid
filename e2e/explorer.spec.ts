@@ -1,12 +1,6 @@
 import type { Page } from "@playwright/test";
 import { basename } from "node:path";
-import {
-  FRUIT_PARQUET,
-  place,
-  placePair,
-  SHARED_ROWS_CSV,
-  UNEVEN_BLOCK,
-} from "./files.ts";
+import { FRUIT_PARQUET, place, placePair, SHARED_ROWS_CSV, UNEVEN_BLOCK } from "./files.ts";
 import {
   activeWebview,
   expect,

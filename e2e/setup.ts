@@ -185,9 +185,7 @@ test("setup starts with no click and opens the setup tab, and a file opened duri
     await reopenSetupTab(window, setupTab);
     await explorerMenu(window, "setup-old.csv", "Open with Captain Grid");
     // Its viewer, not the comparison of setup-old.csv and setup-new.csv.
-    await expect(
-      window.getByRole("tab", { name: /^setup-old\.csv(?!.*setup-new)/ }),
-    ).toBeVisible();
+    await expect(window.getByRole("tab", { name: /^setup-old\.csv(?!.*setup-new)/ })).toBeVisible();
     await expect(setupTab).toHaveCount(0);
   } finally {
     // The other workers copy this profile: leave it with no keybindings.

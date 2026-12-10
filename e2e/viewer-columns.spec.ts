@@ -24,9 +24,12 @@ import { FILTER, openOrders, runFilter } from "./viewer-shared.ts";
  */
 
 /**
- * The viewer's Columns page on one open file: each old test is a step.
+ * The viewer's Columns page on one open file: its checks are steps.
  */
-test("a viewer's Columns page shows one row of stats for each column", async ({ front, window }) => {
+test("a viewer's Columns page shows one row of stats for each column", async ({
+  front,
+  window,
+}) => {
   const { grid, filterBox } = await openOrders(window);
 
   /**
@@ -150,7 +153,7 @@ test("a viewer's Columns page shows one row of stats for each column", async ({ 
    * details, as a click does, and the page stays (ADR-0114).
    */
   await test.step("a viewer's Columns page lists a hidden column, and a double-click on its row shows its details", async () => {
-  await pageTab(grid, "Rows").click();
+    await pageTab(grid, "Rows").click();
     const city = grid.getByTestId("column-header").filter({ hasText: "city" });
     await city.getByRole("button", { name: "⋮" }).click();
     await grid.getByRole("menuitem", { name: "Hide", exact: true }).click();

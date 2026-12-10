@@ -859,7 +859,7 @@ export const test = base.extend<
  * Playwright says that its promise was garbage collected, which it says under
  * a heavy load (seen in two different tests). Any other failure goes on.
  */
-async function inMain<T>(call: () => Promise<T>): Promise<T> {
+export async function inMain<T>(call: () => Promise<T>): Promise<T> {
   try {
     return await call();
   } catch (failure) {
@@ -868,6 +868,16 @@ async function inMain<T>(call: () => Promise<T>): Promise<T> {
     }
     return call();
   }
+}
+
+/** Empty the clipboard of the app's main process (`inMain`). */
+export async function clearClipboard(app: ElectronApplication): Promise<void> {
+  await inMain(() => app.evaluate(({ clipboard }) => clipboard.clear()));
+}
+
+/** Put `text` on the clipboard of the app's main process (`inMain`). */
+export async function writeClipboard(app: ElectronApplication, text: string): Promise<void> {
+  await inMain(() => app.evaluate(({ clipboard }, text) => clipboard.writeText(text), text));
 }
 
 /**
@@ -1090,9 +1100,7 @@ export async function expectCurrentMatch(
   other: Locator,
   current: boolean,
 ): Promise<void> {
-  await expect
-    .poll(async () => (await matchDraw(mark)) !== (await matchDraw(other)))
-    .toBe(current);
+  await expect.poll(async () => (await matchDraw(mark)) !== (await matchDraw(other))).toBe(current);
 }
 
 /**
@@ -1141,7 +1149,10 @@ export async function expectStepBelowWrappedBox(
   const height = (await stop.boundingBox())!.height;
   const under = rowsTop + height;
   const by = (await stop.boundingBox())!.y - under;
-  await grid.locator(".scroll").first().evaluate((scroll, down) => scroll.scrollBy(0, down), by);
+  await grid
+    .locator(".scroll")
+    .first()
+    .evaluate((scroll, down) => scroll.scrollBy(0, down), by);
   await expect.poll(async () => Math.abs((await stop.boundingBox())!.y - under)).toBeLessThan(1.5);
   expect(under + height).toBeLessThan(await fieldBottom());
   const stopMark = stop.locator("mark.matched");
@@ -2308,9 +2319,7 @@ export async function clickPlace(window: Page, grid: FrameLocator): Promise<Plac
 
 /** How far sideways each pane's rail is, left first, rounded to the pixel. */
 export function railsAt(grid: FrameLocator): Promise<number[]> {
-  return grid
-    .locator(".rail")
-    .evaluateAll((all) => all.map((rail) => Math.round(rail.scrollLeft)));
+  return grid.locator(".rail").evaluateAll((all) => all.map((rail) => Math.round(rail.scrollLeft)));
 }
 
 /**
@@ -3233,9 +3242,7 @@ export async function expectInTheBar(grid: FrameLocator, width?: number): Promis
     const [bar, box] = [at(".bar"), at(".filterfield")];
     return {
       onTheLine: box.top >= bar.top && box.bottom <= bar.bottom,
-      afterSeen: shown(".bar > .pageswitch, .bar .stepper").every(
-        (seen) => seen.right <= box.left,
-      ),
+      afterSeen: shown(".bar > .pageswitch, .bar .stepper").every((seen) => seen.right <= box.left),
       // A comparison's count out of the bar is 1px wide, read and not seen (`room.ts`).
       countAfter: shown(".filtercount").every(
         (count) => count.width <= 1 || count.left >= box.right,
@@ -3846,8 +3853,7 @@ type EveryFrame = (read: () => void) => { stop: () => void };
 /**
  * Put `everyFrame` in the page of `foot`: it calls `read` in each painted
  * frame (`requestAnimationFrame`) from now on, until `stop`. So a test sees a
- * jump that is gone by its next look at the page. `watchBox` and
- * `watchFigures` both record with it.
+ * jump that is gone by its next look at the page. `watchBox` records with it.
  */
 async function withEveryFrame(foot: Locator): Promise<void> {
   await foot.evaluate(() => {
@@ -3970,128 +3976,6 @@ export async function expectFigures(foot: Locator, shown: string): Promise<void>
       }),
     )
     .toBe(shown);
-}
-
-/** What `watchFigures` saw in a foot, and in the live region that says the figures. */
-export type FiguresWatched = {
-  /** Whether the foot has the same figure elements as when the watch began. */
-  same: boolean;
-  /** The figure whose number was written, once for each write. */
-  written: string[];
-  /** The figure elements added to or removed from the foot. */
-  rebuilt: string[];
-  /** How many changes the foot had. */
-  changes: number;
-  /** The item (`data-fit`) whose `hidden` was set or taken off, once for each. */
-  flipped: string[];
-  /** The items of the foot shown in each painted frame. */
-  frames: string[][];
-  /** The box, text and colour of each item of the foot, in each painted frame. */
-  boxes: FootFrame[];
-  /** Each text the live region took. */
-  said: string[];
-};
-
-/** An item of the foot as `watchFigures` saw it in one frame. */
-type FootSeen = Edges & { text: string; color: string };
-
-/**
- * The items of the foot shown in one painted frame, by name (`data-fit`, and
- * `strip` for the strip of [[sheet tabs]]), and when the frame was, in ms
- * after the watch began.
- */
-export type FootFrame = { at: number; items: Record<string, FootSeen> };
-
-/**
- * Watch the foot `foot` from now on: its figure elements (the buttons, their
- * words and numbers, and `Σ`), each change to it (`MutationObserver`), the
- * items shown in each painted frame (`requestAnimationFrame`), with the box,
- * text and colour of each (each figure, `Σ`, the shape, the size and the
- * strip of [[sheet tabs]]), and the live
- * region that says the figures. `stop` ends the watch. The viewer and the
- * comparison both use it (parity).
- */
-export async function watchFigures(
-  foot: Locator,
-): Promise<{ stop: () => Promise<FiguresWatched> }> {
-  await withEveryFrame(foot);
-  await foot.evaluate((box) => {
-    const kept = ".footfigures, .footfigure, .footsigma, .figurelabel, .figurevalue";
-    const elements = Array.from(box.querySelectorAll(kept));
-    const nameOf = (part: Element): string =>
-      part.closest(".footfigure")?.querySelector(".figurelabel")?.textContent ?? part.className;
-    const watched = {
-      written: [] as string[],
-      rebuilt: [] as string[],
-      changes: 0,
-      flipped: [] as string[],
-      frames: [] as string[][],
-      said: [] as string[],
-    };
-    const changed = new MutationObserver((records) => {
-      for (const record of records) {
-        watched.changes += 1;
-        const target =
-          record.target instanceof Element ? record.target : record.target.parentElement;
-        if (target?.closest(".figurevalue")) {
-          watched.written.push(nameOf(target));
-        }
-        if (record.attributeName === "hidden" && target instanceof HTMLElement) {
-          watched.flipped.push(
-            target.closest(".footfigure") ? nameOf(target) : (target.dataset.fit ?? target.className),
-          );
-        }
-        for (const node of [...record.addedNodes, ...record.removedNodes]) {
-          if (node instanceof Element && (node.matches(kept) || node.querySelector(kept))) {
-            watched.rebuilt.push(node.className);
-          }
-        }
-      }
-    });
-    changed.observe(box, { subtree: true, childList: true, characterData: true, attributes: true });
-    const region = document.querySelector('[data-testid="figures-said"]')!;
-    const heard = new MutationObserver(() => watched.said.push(region.textContent ?? ""));
-    heard.observe(region, { subtree: true, childList: true, characterData: true });
-    const { everyFrame } = window as unknown as { everyFrame: EveryFrame };
-    const began = performance.now();
-    const boxes: FootFrame[] = [];
-    const frames = everyFrame(() => {
-      const shown = Array.from(box.querySelectorAll<HTMLElement>("[data-fit], .sheetstrip")).filter(
-        (part) => part.getClientRects().length > 0,
-      );
-      watched.frames.push(shown.flatMap((part) => (part.dataset.fit ? [part.dataset.fit] : [])));
-      const items: Record<string, FootSeen> = {};
-      for (const part of shown) {
-        const { left, right } = part.getBoundingClientRect();
-        // The number's own colour, where the item is a figure.
-        const inked = part.querySelector(".figurevalue") ?? part;
-        items[part.dataset.fit ?? "strip"] = {
-          left,
-          right,
-          text: part.dataset.fit === "shape" ? "" : (part.textContent ?? ""),
-          color: getComputedStyle(inked).color,
-        };
-      }
-      boxes.push({ at: performance.now() - began, items });
-    });
-    Object.assign(box, {
-      stopFigures: () => {
-        frames.stop();
-        changed.disconnect();
-        heard.disconnect();
-        const now = Array.from(box.querySelectorAll(kept));
-        const same =
-          now.length === elements.length && now.every((each, at) => each === elements[at]);
-        return { same, ...watched, boxes };
-      },
-    });
-  });
-  return {
-    stop: () =>
-      foot.evaluate((box) =>
-        (box as unknown as { stopFigures: () => FiguresWatched }).stopFigures(),
-      ),
-  };
 }
 
 /**
@@ -4676,7 +4560,9 @@ export async function expectPairedHeaders(
   for (const header of await paired.all()) {
     const shadow = await header.evaluate((at) => getComputedStyle(at).boxShadow);
     expect(shadow, "the paired line").toContain(`${ring} 0px -1px 0px 0px inset`);
-    const fills = [...shadow.matchAll(new RegExp(`${SHADOW_COLOUR} 0px 0px 0px \\d{3,}px inset`, "g"))];
+    const fills = [
+      ...shadow.matchAll(new RegExp(`${SHADOW_COLOUR} 0px 0px 0px \\d{3,}px inset`, "g")),
+    ];
     expect(
       fills.every(([, colour]) => /^rgba\(0, 0, 0, 0\)$|\/ 0\)$/.test(colour!)),
       `no tint on the paired header in ${shadow}`,
@@ -5435,15 +5321,12 @@ export async function statsCell(
  * stat's heading (`Column` for the name cell). A row of a column that this
  * table's file does not have is said `row N`, by its place.
  */
-export function statsSelected(
-  table: Locator,
-): Promise<{ cells: string[]; ringed: string | null }> {
+export function statsSelected(table: Locator): Promise<{ cells: string[]; ringed: string | null }> {
   return table.evaluate((element) => {
     const headings = [...element.querySelectorAll("thead th")].map((th) => th.textContent ?? "");
     const said = (cell: Element): string => {
       const row = cell.parentElement as HTMLElement;
-      const name =
-        row.querySelector(".statsnamed")?.textContent ?? `row ${row.dataset.at ?? ""}`;
+      const name = row.querySelector(".statsnamed")?.textContent ?? `row ${row.dataset.at ?? ""}`;
       return `${name}/${headings[[...row.children].indexOf(cell)] ?? ""}`;
     };
     const ringed = element.querySelector("tbody td.ringed");
@@ -5683,7 +5566,8 @@ export async function expectFarAndBarLinks(
 /** The histogram of the column details on the side whose file is `file`, or the only one. */
 export function detailsHistogram(grid: FrameLocator, file?: string): Locator {
   return columnDetails(grid).getByRole("group", {
-    name: file === undefined ? /^Histogram of / : new RegExp(`^Histogram of .* in ${literal(file)}$`),
+    name:
+      file === undefined ? /^Histogram of / : new RegExp(`^Histogram of .* in ${literal(file)}$`),
   });
 }
 
@@ -5728,7 +5612,11 @@ async function statsPointedAt(grid: FrameLocator, table: Locator): Promise<strin
  * See the selected row of a stats `table`, by its name, in view and not under
  * the fixed heading: below the header row and above the part's bottom edge.
  */
-async function expectClearOfHeading(grid: FrameLocator, table: Locator, column: string): Promise<void> {
+async function expectClearOfHeading(
+  grid: FrameLocator,
+  table: Locator,
+  column: string,
+): Promise<void> {
   const cell = await statsCell(grid, table, column, "Column");
   await expect
     .poll(() =>
@@ -6149,7 +6037,11 @@ async function fixedHeadingIn(window: Page, grid: FrameLocator): Promise<void> {
     // Each cell's rule is read in its own colour: the header row is on the
     // grid's frame rules, and the name cells keep the panel's border.
     const inkOf = async (cell: Locator, edge: "borderBottomColor" | "borderRightColor") =>
-      inkOnScreen(window, cell, await cell.evaluate((one, prop) => getComputedStyle(one)[prop], edge));
+      inkOnScreen(
+        window,
+        cell,
+        await cell.evaluate((one, prop) => getComputedStyle(one)[prop], edge),
+      );
     const heading = part.locator("thead th").nth(stuck.heading);
     expect(
       await inkAcross(window, heading, "bottom", await inkOf(heading, "borderBottomColor")),

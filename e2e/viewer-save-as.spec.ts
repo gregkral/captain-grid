@@ -64,7 +64,9 @@ test("an orphaned viewer says so when a filter waits, and keeps its rows", async
     await pressReopen(window, grid);
 
     const reopened = activeWebview(window);
-    await expect(reopened.getByText(COUNT, { exact: true })).toBeVisible({ timeout: 20_000 * PACE });
+    await expect(reopened.getByText(COUNT, { exact: true })).toBeVisible({
+      timeout: 20_000 * PACE,
+    });
     await expectRows(reopened, LET_THROUGH, HELD_BACK);
     await expect(reopened.getByRole("textbox", { name: "Filter" })).toHaveValue(FILTER);
     await expect.poll(() => editorTabs(window)).toEqual(before);

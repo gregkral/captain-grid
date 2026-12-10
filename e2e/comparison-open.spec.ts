@@ -61,7 +61,9 @@ function inOrder(tree: string, lines: string[]): void {
   }
 }
 
-test("comparison wraps long text to the same bounded row height in both panes", async ({ window }) => {
+test("comparison wraps long text to the same bounded row height in both panes", async ({
+  window,
+}) => {
   const { left, right } = await placeWrappedTextPair(window);
   const grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
 
@@ -405,9 +407,12 @@ test("a screen reader reads each pane as a grid of the whole file", async ({ win
 
     try {
       userSettings({ "captainGrid.rowNumbers": false });
-      await expect(grid.getByRole("rowheader", { name: "5, changed", exact: true })).toHaveCount(0, {
-        timeout: 10_000 * PACE,
-      });
+      await expect(grid.getByRole("rowheader", { name: "5, changed", exact: true })).toHaveCount(
+        0,
+        {
+          timeout: 10_000 * PACE,
+        },
+      );
       expect((await box(value)).x).toBeLessThan(numbered);
       await expect(
         grid.getByRole("rowheader", { name: "changed", exact: true }).first(),
@@ -434,7 +439,9 @@ test("a screen reader reads each pane as a grid of the whole file", async ({ win
   await test.step("a screen reader reads each pane as a grid of the whole file", async () => {
     await differencesOnly(grid);
     const left = grid.getByRole("grid", { name: /^Left: .*-left\.xlsx, \d+ rows, \d+ columns$/ });
-    const right = grid.getByRole("grid", { name: /^Right: .*-right\.xlsx, \d+ rows, \d+ columns$/ });
+    const right = grid.getByRole("grid", {
+      name: /^Right: .*-right\.xlsx, \d+ rows, \d+ columns$/,
+    });
     await expect(left).toHaveAttribute("aria-rowcount", "9");
     await expect(right).toHaveAttribute("aria-rowcount", "9");
 

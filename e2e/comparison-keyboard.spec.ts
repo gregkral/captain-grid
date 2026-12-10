@@ -34,6 +34,7 @@ import {
   test,
   WORKSPACE,
   marks,
+  clearClipboard,
 } from "./vscode.ts";
 import {
   COUNTS,
@@ -133,7 +134,12 @@ test("the other pane marks the paired column of the active cell", async ({ windo
  * value peek, copy and the context menu, each a step. The last two steps turn the view to
  * *Differences*.
  */
-test("next and previous differences start from a clicked cell", async ({ front, clipboard, app, window }) => {
+test("next and previous differences start from a clicked cell", async ({
+  front,
+  clipboard,
+  app,
+  window,
+}) => {
   const grid = await compare(window, UNEVEN_BLOCK);
   await counted(grid, COUNTS);
 
@@ -231,7 +237,7 @@ test("next and previous differences start from a clicked cell", async ({ front, 
   await test.step("Enter opens the value peek on both sides of a row, or an orphan row's one side", async () => {
     const peek = grid.getByRole("dialog", { name: "Full value of price" });
     const sides = peek.locator(".peekside");
-    await app.evaluate(({ clipboard }) => clipboard.clear());
+    await clearClipboard(app);
 
     await grid.getByRole("gridcell", { name: "45", exact: true }).click();
     await window.keyboard.press("Enter");
@@ -257,7 +263,7 @@ test("next and previous differences start from a clicked cell", async ({ front, 
     await expect(peek).toHaveCount(0);
     await expect(grid.getByRole("grid").nth(0)).toBeFocused();
     // One Escape closed the value peek and nothing else: the cell is still selected.
-    await app.evaluate(({ clipboard }) => clipboard.clear());
+    await clearClipboard(app);
     await window.keyboard.press("ControlOrMeta+c");
     await expect.poll(clipboard).toBe("8.75\r\n");
     await window.keyboard.press("Enter");
@@ -283,7 +289,7 @@ test("next and previous differences start from a clicked cell", async ({ front, 
     await differencesOnly(grid);
     const peek = grid.getByRole("dialog", { name: "Full value of price" });
     const sides = peek.locator(".peekside");
-    await app.evaluate(({ clipboard }) => clipboard.clear());
+    await clearClipboard(app);
     const changed = grid.getByRole("gridcell", { name: "47.5", exact: true });
 
     let menu = await openGridMenu(window, changed);
@@ -311,13 +317,13 @@ test("next and previous differences start from a clicked cell", async ({ front, 
     await chooseOnGrid(window, menu, "Copy Selection");
     await expect.poll(clipboard).toMatch(/^price\tprice\r\n/);
     const columnCopy = await clipboard();
-    await app.evaluate(({ clipboard }) => clipboard.clear());
+    await clearClipboard(app);
     await header(grid, "price").click();
     await window.keyboard.press("ControlOrMeta+c");
     await expect.poll(clipboard).toBe(columnCopy);
 
     // Inside the column selected: kept, so the whole column copies again.
-    await app.evaluate(({ clipboard }) => clipboard.clear());
+    await clearClipboard(app);
     await chooseOnGrid(window, await openGridMenu(window, changed), "Copy Selection");
     await expect.poll(clipboard).toBe(columnCopy);
 
@@ -357,7 +363,7 @@ test("next and previous differences start from a clicked cell", async ({ front, 
 
     /** What Cmd+C copies with the row of `cell` selected, which Copy Row must copy. */
     const rowCopy = async (cell: Locator): Promise<string> => {
-      await app.evaluate(({ clipboard }) => clipboard.clear());
+      await clearClipboard(app);
       await cell.dblclick();
       await window.keyboard.press("ControlOrMeta+c");
       await expect.poll(clipboard).not.toBe("");
@@ -366,7 +372,7 @@ test("next and previous differences start from a clicked cell", async ({ front, 
       return copied;
     };
     const copyRow = async (cell: Locator): Promise<string> => {
-      await app.evaluate(({ clipboard }) => clipboard.clear());
+      await clearClipboard(app);
       await chooseOnGrid(window, await openGridMenu(window, cell), "Copy Row");
       await expect.poll(clipboard).not.toBe("");
       return clipboard();
@@ -390,12 +396,12 @@ test("next and previous differences start from a clicked cell", async ({ front, 
     // and the rows stay selected.
     await grid.getByRole("rowheader").first().click();
     await number.click({ modifiers: ["Shift"] });
-    await app.evaluate(({ clipboard }) => clipboard.clear());
+    await clearClipboard(app);
     await window.keyboard.press("ControlOrMeta+c");
     await expect.poll(async () => (await clipboard()).split("\r\n").length).toBeGreaterThan(3);
     const selected = await clipboard();
     expect(await copyRow(changed)).toBe(paired);
-    await app.evaluate(({ clipboard }) => clipboard.clear());
+    await clearClipboard(app);
     await window.keyboard.press("ControlOrMeta+c");
     await expect.poll(clipboard).toBe(selected);
   });
@@ -470,7 +476,7 @@ test("Cmd+C copies the cells selected, a row from both panes side by side", asyn
   writeFileSync(right, "id,name\n1,ann\n2,bobby\n3,cy\n");
   const grid = await compareFiles(window, left, right);
   await differencesOnly(grid);
-  await app.evaluate(({ clipboard }) => clipboard.clear());
+  await clearClipboard(app);
   const bobby = grid.getByRole("gridcell", { name: "bobby", exact: true });
   await expect(bobby).toBeVisible();
 
