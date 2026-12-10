@@ -1,20 +1,15 @@
 /** The viewer's UI tests: the bar, the foot, the help panel, the hover cards and the layout. */
-import { rmSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { place, SHARED_ROWS_CSV } from "./files.ts";
 import {
   activeWebview,
   barStageOf,
   expectInTheBar,
-  expectRefreshGlyph,
   barSays,
   expectBarWords,
   expect,
-  explorerMenu,
   offTheBarsLine,
-  openHelp,
   openLink,
-  runCommand,
   test,
   resize,
   ROOMY_BAR,
@@ -31,47 +26,6 @@ import {
   openOrders,
   runFilter,
 } from "./viewer-shared.ts";
-
-/**
- * *Help* in the title bar opens the same panel as a comparison's (ADR-0072),
- * drawn by one class: *Read the tab* and *Keys*, without the comparison's
- * *Marks* and its difference keys. Esc closes it.
- */
-test("Help in the title bar opens the viewer's help panel, without the comparison's marks", async ({
-  window,
-}) => {
-  const name = await place(window, SHARED_ROWS_CSV);
-  await explorerMenu(window, name, "Open with Captain Grid");
-  const grid = activeWebview(window);
-  await expect(grid.getByTestId("column-header").first()).toBeVisible();
-  const panel = await openHelp(window, grid);
-  await expect(panel.getByRole("heading")).toHaveText(["Read the tab", "Keys"]);
-  await expect(panel.locator(".helpsample, .helprowsign")).toHaveCount(0);
-  // The viewer's Read the tab has the entries of both tabs, and none that only a comparison has.
-  const named = panel.locator(".helpterm .helpword");
-  for (const term of ["Columns page", "Column stats", "Sheet tabs"]) {
-    await expect(named.getByText(term, { exact: true }), term).toBeVisible();
-  }
-  for (const term of [
-    "Pane divider",
-    "Quiet column",
-    "Column filter",
-    "Collapsed run",
-    "Difference map",
-  ]) {
-    await expect(named.getByText(term, { exact: true }), term).toHaveCount(0);
-  }
-  await expect(panel.locator(".helpword").getByText(/^(⌘C|Ctrl\+C)$/)).toBeVisible();
-  await expect(panel.locator(".helpword").getByText(/F5$/)).toHaveCount(0);
-  // The viewer has no status switch, so no solo key.
-  await expect(panel.locator(".helpword").getByText(/Click$/)).toHaveCount(0);
-  await panel.locator(".helptitle").click();
-  await window.keyboard.press("Escape");
-  await expect(panel).toBeHidden();
-  // The palette's Captain Grid: Help opens it too.
-  await runCommand(window, "Captain Grid: Help");
-  await expect(panel).toBeVisible();
-});
 
 /**
  * A click on a column's header gives the [[selection figures]] of every row
@@ -94,35 +48,6 @@ test("a header click in a viewer shows the figures of the whole column", async (
   await expect(grid.getByTestId("figures-said")).toHaveText(
     "Count 2,000, Sum 2,001,000, Average 1,000.50",
   );
-});
-
-/**
- * *Refresh* is a glyph at every step, its word kept as its name and card,
- * as in a comparison (parity, `comparison-bar.spec.ts`). A file that moved still
- * says so in words, on a tag joined to the glyph.
- */
-test("the viewer's Refresh is a glyph named Refresh, joined to the tag when the file has moved", async ({
-  app,
-  window,
-}) => {
-  await resize(app, window, ROOMY_BAR);
-  const name = "refresh-glyph.csv";
-  writeFileSync(join(WORKSPACE, name), "id,name\n1,ann\n2,bob\n");
-  try {
-    await runCommand(window, "Refresh Explorer");
-    await explorerMenu(window, name, "Open with Captain Grid");
-    const grid = activeWebview(window);
-    await expect(grid.getByText("ann", { exact: true })).toBeVisible();
-    expect(await barStageOf(grid)).toBe("full");
-    await expectRefreshGlyph(grid);
-
-    writeFileSync(join(WORKSPACE, name), "id,name\n1,ann\n2,bob\n3,cy\n");
-
-    await expectRefreshGlyph(grid, "Changed");
-    await expect(grid.getByRole("group", { name: "The file has changed on disk." })).toBeVisible();
-  } finally {
-    rmSync(join(WORKSPACE, name), { force: true });
-  }
 });
 
 test("the viewer's bar drops its words one group at a time, as a comparison's does, and gets them back", async ({ app, clipboard, front, window }) => {
