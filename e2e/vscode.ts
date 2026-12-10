@@ -32,7 +32,6 @@ import { HOVER_WAIT } from "../src/view/hover.ts";
 import { BAR_GROUPS, BAR_STEPS, FOCUS_LEAST, barReached } from "../src/view/room.ts";
 import type { BarStep } from "../src/view/room.ts";
 import { ORPHANED, REOPEN } from "../src/view/messages.ts";
-import { QUIET } from "../src/view/late.ts";
 import { shortCount } from "../src/view/numeral.ts";
 import { Locks } from "./locks.ts";
 import { inkAcross, inkOnScreen } from "./pixels.ts";
