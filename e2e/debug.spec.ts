@@ -110,6 +110,11 @@ function placeProgram(): void {
   writeFileSync(join(WORKSPACE, ".vscode", "launch.json"), JSON.stringify(launch, null, 2));
 }
 
+/**
+ * One debug session, and each check a step: `df` at a breakpoint opens in
+ * the viewer; its filter outlasts going back to the code, and a refresh; and
+ * the refresh ends with the session.
+ */
 test("a DataFrame at a breakpoint opens in the viewer, and its refresh ends with the session", async ({
   window,
 }) => {
@@ -125,9 +130,10 @@ test("a DataFrame at a breakpoint opens in the viewer, and its refresh ends with
   await variablesMenu(window, "df", "Open with Captain Grid");
 
   // Titled by the variable and where it was taken.
-  await expect(
-    window.getByRole("tab", { name: new RegExp(`^df · ${literal(SCRIPT)}:${PAUSED_LINE}\\b`) }),
-  ).toBeVisible({ timeout: 60_000 * PACE });
+  const tab = window.getByRole("tab", {
+    name: new RegExp(`^df · ${literal(SCRIPT)}:${PAUSED_LINE}\\b`),
+  });
+  await expect(tab).toBeVisible({ timeout: 60_000 * PACE });
   const grid = activeWebview(window);
   await expect(grid.getByTestId("column-header")).toHaveCount(FRAME_COLUMNS.length);
   for (const [column, type, values] of FRAME_COLUMNS) {
@@ -149,56 +155,42 @@ test("a DataFrame at a breakpoint opens in the viewer, and its refresh ends with
   const refresh = grid.getByRole("button", { name: "Refresh", exact: true });
   await expect(refresh).toBeEnabled();
 
+  /**
+   * A snapshot's viewer is looked at between steps: the user filters it, goes
+   * back to their code, and returns to find the filter still typed and in force
+   * — and a refresh, which takes the snapshot again, runs it over the new one.
+   * Over `visits`, `[visits] > 10` lets Lisbon's 12 and Quito's 31 through.
+   */
+  await test.step("a snapshot's filter outlasts going back to the code, and its refresh", async () => {
+    const filter = "[visits] > 10";
+    const filterBox = grid.getByRole("textbox", { name: "Filter" });
+    await filterBox.fill(filter);
+    await filterBox.press("Enter");
+    await expect(grid.getByText("2 of 3 rows", { exact: true })).toBeVisible();
+
+    // To the script's tab, just before the viewer's, and back, by command rather
+    // than by a click, which the floating debug toolbar can lie over.
+    await runCommand(window, "View: Open Previous Editor");
+    await expect(tab).toHaveAttribute("aria-selected", "false");
+    await runCommand(window, "View: Open Next Editor");
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+
+    await expect(filterBox).toHaveValue(filter);
+    await expect(grid.getByText("2 of 3 rows", { exact: true })).toBeVisible();
+    await expect(grid.getByText("Oslo", { exact: true })).toHaveCount(0);
+
+    await refresh.click();
+
+    await expect(filterBox).toHaveValue(filter);
+    await expect(grid.getByText("2 of 3 rows", { exact: true })).toBeVisible();
+    await expect(grid.getByText("Lisbon", { exact: true })).toBeVisible();
+    await expect(grid.getByText("Oslo", { exact: true })).toHaveCount(0);
+  });
+
   await runCommand(window, "Debug: Stop");
 
   // Off, and saying why; the rows the snapshot holds stay on screen.
   await expect(grid.getByText("Session ended", { exact: true })).toBeVisible();
   await expect(refresh).toBeDisabled();
   await expect(grid.getByText("Lisbon", { exact: true })).toBeVisible();
-});
-
-/**
- * A snapshot's viewer is looked at between steps: the user filters it, goes
- * back to their code, and returns to find the filter still typed and in force
- * — and a refresh, which takes the snapshot again, runs it over the new one.
- * Over `visits`, `[visits] > 10` lets Lisbon's 12 and Quito's 31 through.
- */
-test("a snapshot's filter outlasts going back to the code, and its refresh", async ({
-  window,
-}) => {
-  test.setTimeout(3 * 60_000 * PACE);
-  const filter = "[visits] > 10";
-  await (await explorerItem(window, SCRIPT)).click();
-  await expect(window.getByRole("tab", { name: SCRIPT })).toBeVisible();
-  await window.keyboard.press("F5");
-  await window.getByRole("treeitem", { name: "Locals" }).click();
-  await variablesMenu(window, "df", "Open with Captain Grid");
-  const tab = window.getByRole("tab", { name: /^df · / });
-  await expect(tab).toBeVisible({ timeout: 60_000 * PACE });
-  const grid = activeWebview(window);
-  const filterBox = grid.getByRole("textbox", { name: "Filter" });
-  await expect(grid.getByText("Oslo", { exact: true })).toBeVisible();
-  await filterBox.pressSequentially(filter);
-  await filterBox.press("Enter");
-  await expect(grid.getByText("2 of 3 rows", { exact: true })).toBeVisible();
-
-  // To the script's tab, just before the viewer's, and back, by command rather
-  // than by a click, which the floating debug toolbar can lie over.
-  await runCommand(window, "View: Open Previous Editor");
-  await expect(tab).toHaveAttribute("aria-selected", "false");
-  await runCommand(window, "View: Open Next Editor");
-  await expect(tab).toHaveAttribute("aria-selected", "true");
-
-  const back = activeWebview(window);
-  await expect(back.getByRole("textbox", { name: "Filter" })).toHaveValue(filter);
-  await expect(back.getByText("2 of 3 rows", { exact: true })).toBeVisible();
-  await expect(back.getByText("Oslo", { exact: true })).toHaveCount(0);
-
-  await back.getByRole("button", { name: "Refresh", exact: true }).click();
-
-  await expect(back.getByRole("textbox", { name: "Filter" })).toHaveValue(filter);
-  await expect(back.getByText("2 of 3 rows", { exact: true })).toBeVisible();
-  await expect(back.getByText("Lisbon", { exact: true })).toBeVisible();
-  await expect(back.getByText("Oslo", { exact: true })).toHaveCount(0);
-  await runCommand(window, "Debug: Stop");
 });
