@@ -141,39 +141,6 @@ export async function placeSavePair(window: Page): Promise<{ left: string; right
 }
 
 /**
- * A small pair whose `price` is text on the left (`gg`) and a number on the
- * right, for the difference file: id 2 changed in `price`, id 3 in `qty`, id
- * 1 the same.
- */
-export async function placeMixedSavePair(window: Page): Promise<{ left: string; right: string }> {
-  const left = "mixed-left.csv";
-  const right = "mixed-right.csv";
-  writeFileSync(join(WORKSPACE, left), "id,name,price,qty\n1,ann,1.5,1\n2,bob,gg,2\n3,cy,3.5,3\n");
-  writeFileSync(
-    join(WORKSPACE, right),
-    "id,name,price,qty\n1,ann,1.5,1\n2,bob,2.5,2\n3,cy,3.5,4\n",
-  );
-  await runCommand(window, "Refresh Explorer");
-  return { left, right };
-}
-
-/**
- * Two files with a date column `day`, written at midnight as a workbook writes
- * a date, beside a text column `text` of days written with slashes. The grid
- * draws both as ten characters (ADR-0017). The right file changes one `text`.
- */
-export async function placeMidnightPair(window: Page): Promise<{ left: string; right: string }> {
-  const left = "midnight-left.csv";
-  const right = "midnight-right.csv";
-  const csv = (last: string): string =>
-    `day,text\n2025-08-05 00:00:00,2025/08/05\n2025-08-06 00:00:00,${last}\n`;
-  writeFileSync(join(WORKSPACE, left), csv("2025/08/06"));
-  writeFileSync(join(WORKSPACE, right), csv("2025/08/07"));
-  await runCommand(window, "Refresh Explorer");
-  return { left, right };
-}
-
-/**
  * A pair of csvs with an integer column, `count`, whose first row holds
  * 897987987 on both sides: the grid draws it `897,987,987` (ADR-0106). A float
  * column, `price`, holds `5.6` and `1234567`: the grid draws the whole one
@@ -329,22 +296,6 @@ export async function placeTyped(window: Page, name: string, frame: string): Pro
 }
 
 /**
- * A pair of parquet files of `rows` rows keyed on `id`, equal but for the
- * last row of the right file: more rows than an Excel sheet holds, which Save
- * as strikes Excel through for. Polars writes them in one pass.
- */
-export async function placeBigPair(
-  window: Page,
-  rows: number,
-): Promise<{ left: string; right: string }> {
-  const left = "big-left.parquet";
-  const right = "big-right.parquet";
-  await placeTyped(window, left, `{'id': range(${rows}), 'name': ['a'] * ${rows}}`);
-  await placeTyped(window, right, `{'id': range(${rows}), 'name': ['a'] * ${rows - 1} + ['b']}`);
-  return { left, right };
-}
-
-/**
  * A pair of parquet files taller and wider than any tab: thirty columns, `c01`
  * to `c30`, of two hundred rows. A value says its column and row (`c01 r0`),
  * but the last row's `c30` is `x` on the left and `y` on the right.
@@ -402,13 +353,3 @@ export function longCsv(rows: number, valued: (id: number) => string = (id) => `
   const lines = Array.from({ length: rows }, (_, at) => `${at + 1},${valued(at + 1)}`);
   return `id,value\n${lines.join("\n")}\n`;
 }
-
-/** A frame with one column of each type that has a glyph, for `placeTyped`: `text`, `int`, `float`, `date`, `datetime`, `time`, `bool` and `nested`. */
-export const EACH_TYPE_FRAME =
-  "{'text': ['a'], 'int': [1], 'float': [1.5], " +
-  "'date': [__import__('datetime').date(2024, 1, 2)], " +
-  "'datetime': [__import__('datetime').datetime(2024, 1, 2, 3, 4)], " +
-  "'time': [__import__('datetime').time(3, 4)], 'bool': [True], 'nested': [{'x': 1}]}";
-
-/** The columns of `EACH_TYPE_FRAME`, in order. */
-export const EACH_TYPE_COLUMNS = ["text", "int", "float", "date", "datetime", "time", "bool", "nested"];
