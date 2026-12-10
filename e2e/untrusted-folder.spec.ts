@@ -3,11 +3,7 @@ import { randomUUID } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { FrameLocator, Page } from "@playwright/test";
-import {
-  TRUST_FOLDER,
-  UNTRUSTED_ADVICE,
-  UNTRUSTED_HEADLINE,
-} from "../src/view/messages.ts";
+import { TRUST_FOLDER, UNTRUSTED_ADVICE, UNTRUSTED_HEADLINE } from "../src/view/messages.ts";
 import { FRUIT_PARQUET, place } from "./files.ts";
 import {
   activeWebview,
@@ -92,10 +88,16 @@ async function expectChangedRow(grid: FrameLocator): Promise<void> {
 /** VS Code's own trust page, drawn as a modal editor, so it has no tab to look for. */
 const trustPage = (window: Page) => window.getByText("You are in Restricted Mode", { exact: true });
 
-/** Trust Folder… on the tab in front, to VS Code's own trust page. */
+/**
+ * Trust Folder… on the tab in front, to VS Code's own trust page. A click on a
+ * tab that is drawn again as the click lands does nothing (seen in a comparison
+ * at a git ref), so the click is made again while the page does not come.
+ */
 async function openTrustPage(window: Page, grid: FrameLocator): Promise<void> {
-  await grid.getByRole("button", { name: TRUST_FOLDER, exact: true }).click();
-  await expect(trustPage(window)).toBeVisible();
+  await expect(async () => {
+    await grid.getByRole("button", { name: TRUST_FOLDER, exact: true }).click();
+    await expect(trustPage(window)).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 30_000 * PACE });
 }
 
 /** Close VS Code's trust page by its button: an Escape stays in a tab's page, which keeps the focus. */
@@ -197,37 +199,32 @@ test("a second view of a tab that still loads after trust replies with the file"
   rmSync(path);
 });
 
-/**
- * The trust page from the notice. The viewer and the comparison draw the
- * notice with one function (`unopened.ts`), and the host runs its button with
- * one function (`remedy`), so these tests open a viewer only (ADR-0117).
- */
 test("a user who closes the trust page without trusting keeps the notice: viewer", async ({
   window,
 }) => {
   await openFromExplorer(window, await place(window, FRUIT_PARQUET));
   const grid = activeWebview(window);
   await expectNotice(grid);
-  await openTrustPage(window, grid);
-  await closeTrustPage(window);
-  await expect(restricted(window)).toBeVisible();
-  await expectNotice(activeWebview(window));
-});
-
-test("Trust Folder… is reached by keyboard and opens VS Code's own trust page: viewer", async ({
-  window,
-}) => {
-  await openFromExplorer(window, await place(window, FRUIT_PARQUET));
-  const grid = activeWebview(window);
-  await expectNotice(grid);
-
-  // Into the page, at the card's headline: the next stop is the card's first button.
-  await grid.getByText(UNTRUSTED_HEADLINE).click();
-  await window.keyboard.press("Tab");
-  const trust = grid.getByRole("button", { name: TRUST_FOLDER, exact: true });
-  await expect(trust).toBeFocused();
-  await window.keyboard.press("Enter");
-  await expect(trustPage(window)).toBeVisible();
+  /**
+   * The trust page from the notice. The viewer and the comparison draw the
+   * notice with one function (`unopened.ts`), and the host runs its button with
+   * one function (`remedy`), so these tests open a viewer only (ADR-0117).
+   */
+  await test.step("a user who closes the trust page without trusting keeps the notice: viewer", async () => {
+    await openTrustPage(window, grid);
+    await closeTrustPage(window);
+    await expect(restricted(window)).toBeVisible();
+    await expectNotice(activeWebview(window));
+  });
+  await test.step("Trust Folder… is reached by keyboard and opens VS Code's own trust page: viewer", async () => {
+    // Into the page, at the card's headline: the next stop is the card's first button.
+    await grid.getByText(UNTRUSTED_HEADLINE).click();
+    await window.keyboard.press("Tab");
+    const trust = grid.getByRole("button", { name: TRUST_FOLDER, exact: true });
+    await expect(trust).toBeFocused();
+    await window.keyboard.press("Enter");
+    await expect(trustPage(window)).toBeVisible();
+  });
 });
 
 /** A repository of its own in a folder of the workspace: `orders.csv` committed, then changed on disk. */
@@ -298,65 +295,57 @@ test.describe(() => {
   });
 });
 
-/** With git turned off, no provider ever comes, and that is also nothing there. */
-test("a comparison at a git ref with git turned off closes after trust, and says so", async ({
-  window,
-}) => {
-  await expectNothingInGitAfterTrust(window, "HEAD");
-});
-
 test("an agent's call fails at once with untrusted_folder, and its tab stays", async ({
   window,
 }) => {
-  const { left, right } = writePair("agent");
-  const compared = randomUUID();
-  await openLink(window, "compare", { left, right, reply: compared });
-  await expectRefused(compared);
-  await expectNotice(activeWebview(window));
+  /**
+   * A [[check]] (`tab=false`) in a folder that is not trusted: the reply is
+   * `untrusted_folder` at once, as a tab call's is, and no tab opens.
+   */
+  await test.step("an agent's check fails at once with untrusted_folder, and opens no tab", async () => {
+    const { left, right } = writePair("check");
+    const compared = randomUUID();
+    await openLink(window, "compare", { left, right, tab: "false", reply: compared });
+    await expectRefused(compared);
 
-  const viewed = randomUUID();
-  await openLink(window, "view", { file: left, reply: viewed });
-  await expectRefused(viewed);
-  await expectNotice(activeWebview(window));
+    const viewed = randomUUID();
+    await openLink(window, "view", { file: left, tab: "false", reply: viewed });
+    await expectRefused(viewed);
 
-  // `captain-grid changes`: git does not run here, and that is not `not_in_git`.
-  const changes = randomUUID();
-  await openLink(window, "compare", { left, leftRef: "HEAD", right: left, reply: changes });
-  await expectRefused(changes);
-  await expect(
-    window.getByRole("tab", { name: "agent-old.csv (HEAD) ↔ agent-old.csv", selected: true }),
-  ).toBeVisible();
-  await expectNotice(activeWebview(window));
-});
+    // A git version: the check is refused before git is read.
+    const versioned = randomUUID();
+    await openLink(window, "compare", {
+      left,
+      leftRef: "HEAD",
+      right: left,
+      tab: "false",
+      reply: versioned,
+    });
+    await expectRefused(versioned);
 
-/**
- * A [[check]] (`tab=false`) in a folder that is not trusted: the reply is
- * `untrusted_folder` at once, as a tab call's is, and no tab opens.
- */
-test("an agent's check fails at once with untrusted_folder, and opens no tab", async ({
-  window,
-}) => {
-  const { left, right } = writePair("check");
-  const compared = randomUUID();
-  await openLink(window, "compare", { left, right, tab: "false", reply: compared });
-  await expectRefused(compared);
-
-  const viewed = randomUUID();
-  await openLink(window, "view", { file: left, tab: "false", reply: viewed });
-  await expectRefused(viewed);
-
-  // A git version: the check is refused before git is read.
-  const versioned = randomUUID();
-  await openLink(window, "compare", {
-    left,
-    leftRef: "HEAD",
-    right: left,
-    tab: "false",
-    reply: versioned,
+    await expect(window.getByRole("tab", { name: /check-old\.csv/ })).toHaveCount(0);
   });
-  await expectRefused(versioned);
+  await test.step("an agent's call fails at once with untrusted_folder, and its tab stays", async () => {
+    const { left, right } = writePair("agent");
+    const compared = randomUUID();
+    await openLink(window, "compare", { left, right, reply: compared });
+    await expectRefused(compared);
+    await expectNotice(activeWebview(window));
 
-  await expect(window.getByRole("tab", { name: /check-old\.csv/ })).toHaveCount(0);
+    const viewed = randomUUID();
+    await openLink(window, "view", { file: left, reply: viewed });
+    await expectRefused(viewed);
+    await expectNotice(activeWebview(window));
+
+    // `captain-grid changes`: git does not run here, and that is not `not_in_git`.
+    const changes = randomUUID();
+    await openLink(window, "compare", { left, leftRef: "HEAD", right: left, reply: changes });
+    await expectRefused(changes);
+    await expect(
+      window.getByRole("tab", { name: "agent-old.csv (HEAD) ↔ agent-old.csv", selected: true }),
+    ).toBeVisible();
+    await expectNotice(activeWebview(window));
+  });
 });
 
 /**

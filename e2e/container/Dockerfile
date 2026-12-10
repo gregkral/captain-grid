@@ -45,7 +45,7 @@ RUN npx playwright install ffmpeg
 # variables are for the uv that the tests run themselves (e2e/files.ts);
 # VS Code gets its profile's own uv cache. run.sh is read from the shared
 # repo, so a change to it needs no new image.
-ENV DISPLAY=:99 \
+ENV DISPLAY=:100 \
     UV_CACHE_DIR=/work/uv-cache \
     UV_PYTHON_INSTALL_DIR=/work/uv-python \
     UV_PROJECT_ENVIRONMENT=/work/venv

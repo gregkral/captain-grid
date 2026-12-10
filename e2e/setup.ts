@@ -178,16 +178,21 @@ test("setup starts with no click and opens the setup tab, and a file opened duri
     await expect(setupTab).toHaveCount(0);
     // Close closes it.
     again = await reopenSetupTab(window, setupTab);
-    await again.getByRole("button", { name: "Close", exact: true }).click();
-    await expect(setupTab).toHaveCount(0);
+    // A click just after the tab opens again can land before VS Code has put
+    // the tab's page in place, and then it does nothing (seen in 3 runs):
+    // click again until the tab is gone.
+    await expect(async () => {
+      await again
+        .getByRole("button", { name: "Close", exact: true })
+        .click({ timeout: 2_000 * PACE });
+      await expect(setupTab).toHaveCount(0, { timeout: 2_000 * PACE });
+    }).toPass({ timeout: 15_000 * PACE });
     // A viewer opened from the Explorer closes it too.
     await runCommand(window, "Refresh Explorer");
     await reopenSetupTab(window, setupTab);
     await explorerMenu(window, "setup-old.csv", "Open with Captain Grid");
     // Its viewer, not the comparison of setup-old.csv and setup-new.csv.
-    await expect(
-      window.getByRole("tab", { name: /^setup-old\.csv(?!.*setup-new)/ }),
-    ).toBeVisible();
+    await expect(window.getByRole("tab", { name: /^setup-old\.csv(?!.*setup-new)/ })).toBeVisible();
     await expect(setupTab).toHaveCount(0);
   } finally {
     // The other workers copy this profile: leave it with no keybindings.

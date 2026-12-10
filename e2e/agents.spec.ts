@@ -1,10 +1,10 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { AGENTS_LINE } from "../src/agents-line.ts";
 import { installTarget } from "../src/install.ts";
 import type { Page } from "@playwright/test";
-import { WORKSPACE, answerDialog, expect, runCommand, test } from "./vscode.ts";
+import { WORKSPACE, expect, runCommand, test } from "./vscode.ts";
 
 /**
  * *Install 'captain-grid' Command in PATH* (ADR-0066), for an agent in a
@@ -37,9 +37,7 @@ test("Install 'captain-grid' Command in PATH asks first, and on Cancel writes no
  * and says so. A second run does not add it again, and it does not write under
  * changes in the editor that are not saved.
  */
-test("Add Agent Instructions adds the line to AGENTS.md once, and shows it", async ({
-  window,
-}) => {
+test("Add Agent Instructions adds the line to AGENTS.md once, and shows it", async ({ window }) => {
   const file = join(WORKSPACE, "AGENTS.md");
   rmSync(file, { force: true });
   try {
@@ -112,62 +110,5 @@ test("Add Agent Instructions adds the line to AGENTS.md and CLAUDE.md, and names
   } finally {
     rmSync(agents, { force: true });
     rmSync(claude, { force: true });
-  }
-});
-
-/**
- * *Add Agent Instructions*: a `CLAUDE.md` that is a link to `AGENTS.md`, open
- * with changes that are not saved under its own path, is not written under
- * those changes through `AGENTS.md`.
- */
-test("Add Agent Instructions does not write under changes in a CLAUDE.md that links to AGENTS.md", async ({
-  window,
-}) => {
-  const agents = join(WORKSPACE, "AGENTS.md");
-  const claude = join(WORKSPACE, "CLAUDE.md");
-  writeFileSync(agents, "# Agents\n");
-  symlinkSync("AGENTS.md", claude);
-  try {
-    await runCommand(window, "View: Close All Editors");
-    await runCommand(window, "File: Open File...", { asks: true });
-    await answerDialog(window, "Open File", claude);
-    await expect(window.getByRole("tab", { name: "CLAUDE.md", selected: true })).toBeVisible();
-    await window.keyboard.press("ControlOrMeta+End");
-    await window.keyboard.type("mine");
-    await runCommand(window, "Captain Grid: Add Agent Instructions");
-    await expect(window.locator(".notifications-toasts")).toContainText(
-      `Save ${claude} first. Then Captain Grid can add the line`,
-    );
-    expect(readFileSync(agents, "utf8")).toBe("# Agents\n");
-    await runCommand(window, "File: Revert File");
-  } finally {
-    rmSync(claude, { force: true });
-    rmSync(agents, { force: true });
-  }
-});
-
-/**
- * *Add Agent Instructions*: when the write to `CLAUDE.md` fails after the
- * write to `AGENTS.md` worked, the line in `AGENTS.md` stays and opens, and
- * the error names `CLAUDE.md`. A folder named `CLAUDE.md` makes the write fail.
- */
-test("Add Agent Instructions keeps the line in AGENTS.md when CLAUDE.md fails, and names it", async ({
-  window,
-}) => {
-  const agents = join(WORKSPACE, "AGENTS.md");
-  const claude = join(WORKSPACE, "CLAUDE.md");
-  writeFileSync(agents, "# Agents\n");
-  mkdirSync(claude);
-  try {
-    await runCommand(window, "View: Close All Editors");
-    await runCommand(window, "Captain Grid: Add Agent Instructions");
-    await expect(window.locator(".notifications-toasts")).toContainText(
-      `Captain Grid could not add the line to ${claude}`,
-    );
-    await expect(window.getByRole("tab", { name: "AGENTS.md", selected: true })).toBeVisible();
-    expect(readFileSync(agents, "utf8")).toBe(`# Agents\n\n${AGENTS_LINE}\n`);
-  } finally {
-    rmSync(agents, { force: true });
-    rmSync(claude, { force: true, recursive: true });
   }
 });

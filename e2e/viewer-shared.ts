@@ -4,11 +4,7 @@
  */
 import type { FrameLocator, Locator, Page } from "@playwright/test";
 import { ORDERS_XLSX, place } from "./files.ts";
-import {
-  activeWebview,
-  expect,
-  explorerMenu,
-} from "./vscode.ts";
+import { activeWebview, expect, explorerMenu } from "./vscode.ts";
 
 /**
  * The viewer's [[filter bar]] (ADR-0040), over the workbook of three orders
@@ -55,7 +51,11 @@ export async function runFilter(filterBox: Locator, filter: string): Promise<voi
 }
 
 /** The rows of the customers `drawn` are on screen, and those of the customers `gone` are not. */
-export async function expectRows(grid: FrameLocator, drawn: string[], gone: string[]): Promise<void> {
+export async function expectRows(
+  grid: FrameLocator,
+  drawn: string[],
+  gone: string[],
+): Promise<void> {
   for (const customer of drawn) {
     await expect(grid.getByText(customer, { exact: true })).toBeVisible();
   }

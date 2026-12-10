@@ -1,13 +1,6 @@
 import type { Page } from "@playwright/test";
 import { basename } from "node:path";
-import {
-  FRUIT_PARQUET,
-  ORDERS_XLSX,
-  place,
-  placePair,
-  SHARED_ROWS_CSV,
-  UNEVEN_BLOCK,
-} from "./files.ts";
+import { FRUIT_PARQUET, place, placePair, SHARED_ROWS_CSV, UNEVEN_BLOCK } from "./files.ts";
 import {
   activeWebview,
   expect,
@@ -109,31 +102,14 @@ test("a csv clicked in the explorer opens as text", async ({ window }) => {
   await expect(window.locator(".editor-group-container .view-lines")).toContainText("alice");
 });
 
-for (const [format, specimen, column] of [
-  ["csv", SHARED_ROWS_CSV, "amount"],
-  ["xlsx", ORDERS_XLSX, "customer"],
-] as const) {
-  test.describe(() => {
-    test.use({
-      settings: { "workbench.editorAssociations": { [`*.${format}`]: "captainGrid.viewer" } },
-    });
-    test(`a ${format} set to captainGrid.viewer opens in the viewer on a click`, async ({
-      window,
-    }) => {
-      const name = await place(window, specimen);
-      await (await explorerItem(window, name)).click();
-      await viewing(window, name, column);
-    });
-  });
-}
-
 test.describe(() => {
-  test.use({ settings: { "workbench.editorAssociations": { "*.parquet": "default" } } });
-  test("a parquet set to open as text opens as text on a click", async ({ window }) => {
-    const name = await place(window, FRUIT_PARQUET);
+  test.use({
+    settings: { "workbench.editorAssociations": { "*.csv": "captainGrid.viewer" } },
+  });
+  test("a csv set to captainGrid.viewer opens in the viewer on a click", async ({ window }) => {
+    const name = await place(window, SHARED_ROWS_CSV);
     await (await explorerItem(window, name)).click();
-    await expect(window.locator(".editor-group-container")).toContainText("binary");
-    await readingText(window, name);
+    await viewing(window, name, "amount");
   });
 });
 

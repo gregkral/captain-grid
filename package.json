@@ -814,8 +814,8 @@
     "vscode:prepublish": "npm run build",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint",
-    "format": "oxfmt 'src/**/*.ts' 'src/**/*.mts' 'engine/tests/corpus/*.mjs' esbuild.js",
-    "format:check": "oxfmt --check 'src/**/*.ts' 'src/**/*.mts' 'engine/tests/corpus/*.mjs' esbuild.js",
+    "format": "oxfmt 'src/**/*.ts' 'src/**/*.mts' 'e2e/**/*.ts' 'engine/tests/corpus/*.mjs' esbuild.js",
+    "format:check": "oxfmt --check 'src/**/*.ts' 'src/**/*.mts' 'e2e/**/*.ts' 'engine/tests/corpus/*.mjs' esbuild.js",
     "test": "node --test src/*.test.ts src/engine/*.test.ts src/view/*.test.ts src/renderer/*.test.ts engine/tests/corpus/*.test.mjs e2e/*.test.ts",
     "corpus:export": "node engine/tests/corpus/export.mjs"
   },

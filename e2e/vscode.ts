@@ -28,12 +28,10 @@ import {
   type Page,
   type TestInfo,
 } from "@playwright/test";
-import type { PageChoice } from "../src/view/columns-page.ts";
 import { HOVER_WAIT } from "../src/view/hover.ts";
 import { BAR_GROUPS, BAR_STEPS, FOCUS_LEAST, barReached } from "../src/view/room.ts";
 import type { BarStep } from "../src/view/room.ts";
 import { ORPHANED, REOPEN } from "../src/view/messages.ts";
-import { QUIET } from "../src/view/late.ts";
 import { shortCount } from "../src/view/numeral.ts";
 import { Locks } from "./locks.ts";
 import { inkAcross, inkOnScreen } from "./pixels.ts";
@@ -53,9 +51,17 @@ import { inkAcross, inkOnScreen } from "./pixels.ts";
 
 export const ROOT = resolve(__dirname, "..");
 export const E2E = join(ROOT, "tmp", "e2e");
-/** The locks a test takes for what the machine shares (`clipboard`, `front`). */
+/**
+ * How many virtual displays the container started, one for each worker
+ * (`E2E_DISPLAYS`, from `e2e/container/run.sh`), at `:100` and up. Without
+ * it, all workers share one real screen (ADR-0118).
+ */
+const OWN_DISPLAYS = Number(process.env.E2E_DISPLAYS) || 0;
+/** The first of the container's per-worker displays. */
+const FIRST_DISPLAY = 100;
+/** The locks a test takes for what a shared screen shares (`clipboard`, `front`). */
 const LOCKS_FOLDER = join(E2E, "locks");
-const LOCKS = new Locks(LOCKS_FOLDER);
+const LOCKS = new Locks(LOCKS_FOLDER, OWN_DISPLAYS === 0);
 /**
  * The longest path macOS lets a Unix socket have. VS Code puts its main socket
  * in the user data folder, as `<version>-main.sock`, and does not start when
@@ -783,9 +789,25 @@ export const test = base.extend<
     clipboard: () => Promise<string>;
     front: void;
   },
-  { ownProfile: boolean; folders: void }
+  { ownProfile: boolean; folders: void; display: void }
 >({
   ownProfile: [true, { scope: "worker", option: true }],
+  // In the container, each worker opens its windows on its own display, so no
+  // other worker's window takes its focus, pointer or clipboard (ADR-0118).
+  display: [
+    async ({}, use, workerInfo) => {
+      if (OWN_DISPLAYS > 0) {
+        if (workerInfo.parallelIndex >= OWN_DISPLAYS) {
+          throw new Error(
+            `Worker ${workerInfo.parallelIndex} has no display: the container started ${OWN_DISPLAYS}.`,
+          );
+        }
+        process.env.DISPLAY = `:${FIRST_DISPLAY + workerInfo.parallelIndex}`;
+      }
+      await use();
+    },
+    { scope: "worker", auto: true },
+  ],
   folders: [
     async ({ ownProfile }, use, workerInfo) => {
       if (ownProfile) {
@@ -816,7 +838,7 @@ export const test = base.extend<
   clipboard: async ({ app }, use) => {
     const free = await LOCKS.hold("clipboard");
     try {
-      await use(() => app.evaluate(({ clipboard }) => clipboard.readText()));
+      await use(() => inMain(() => app.evaluate(({ clipboard }) => clipboard.readText())));
     } finally {
       free();
     }
@@ -833,20 +855,48 @@ export const test = base.extend<
 });
 
 /**
+ * A call into Electron's main process (`app.evaluate`), made once more when
+ * Playwright says that its promise was garbage collected, which it says under
+ * a heavy load (seen in two different tests). Any other failure goes on.
+ */
+export async function inMain<T>(call: () => Promise<T>): Promise<T> {
+  try {
+    return await call();
+  } catch (failure) {
+    if (!String(failure).includes("Resulting promise was garbage collected")) {
+      throw failure;
+    }
+    return call();
+  }
+}
+
+/** Empty the clipboard of the app's main process (`inMain`). */
+export async function clearClipboard(app: ElectronApplication): Promise<void> {
+  await inMain(() => app.evaluate(({ clipboard }) => clipboard.clear()));
+}
+
+/** Put `text` on the clipboard of the app's main process (`inMain`). */
+export async function writeClipboard(app: ElectronApplication, text: string): Promise<void> {
+  await inMain(() => app.evaluate(({ clipboard }, text) => clipboard.writeText(text), text));
+}
+
+/**
  * Bring the test's window in front of every other window, and wait until
  * macOS has made it the focused one.
  */
 async function toFront(app: ElectronApplication): Promise<void> {
   await expect
     .poll(() =>
-      app.evaluate(({ app: electron, BrowserWindow }) => {
-        const [only] = BrowserWindow.getAllWindows();
-        if (!only.isFocused()) {
-          electron.focus({ steal: true });
-          only.focus();
-        }
-        return only.isFocused();
-      }),
+      inMain(() =>
+        app.evaluate(({ app: electron, BrowserWindow }) => {
+          const [only] = BrowserWindow.getAllWindows();
+          if (!only.isFocused()) {
+            electron.focus({ steal: true });
+            only.focus();
+          }
+          return only.isFocused();
+        }),
+      ),
     )
     .toBe(true);
 }
@@ -911,13 +961,15 @@ async function launchedWith(
  * closed at, which after a test that `resize`s it is a narrow one.
  */
 async function fillScreen(app: ElectronApplication, window: Page): Promise<void> {
-  const width = await app.evaluate(({ BrowserWindow, screen }) => {
-    const [only] = BrowserWindow.getAllWindows();
-    const { workArea } = screen.getDisplayMatching(only.getBounds());
-    only.unmaximize();
-    only.setBounds(workArea);
-    return only.getContentBounds().width;
-  });
+  const width = await inMain(() =>
+    app.evaluate(({ BrowserWindow, screen }) => {
+      const [only] = BrowserWindow.getAllWindows();
+      const { workArea } = screen.getDisplayMatching(only.getBounds());
+      only.unmaximize();
+      only.setBounds(workArea);
+      return only.getContentBounds().width;
+    }),
+  );
   await expect.poll(() => window.evaluate(() => innerWidth)).toBe(width);
 }
 
@@ -935,15 +987,17 @@ export async function resize(
   // quarters: at 125%, 593 pixels came back 594 and the wait below never ended.
   width = Math.ceil(width / 4) * 4;
   const innerBefore = await window.evaluate(() => innerHeight);
-  const outerBefore = await app.evaluate(
-    ({ BrowserWindow }, [wide, high]) => {
-      const [only] = BrowserWindow.getAllWindows();
-      const outer = only.getSize()[1];
-      only.unmaximize();
-      only.setSize(wide, high ?? outer);
-      return outer;
-    },
-    [width, height] as const,
+  const outerBefore = await inMain(() =>
+    app.evaluate(
+      ({ BrowserWindow }, [wide, high]) => {
+        const [only] = BrowserWindow.getAllWindows();
+        const outer = only.getSize()[1];
+        only.unmaximize();
+        only.setSize(wide, high ?? outer);
+        return outer;
+      },
+      [width, height] as const,
+    ),
   );
   await expect.poll(() => window.evaluate(() => innerWidth)).toBe(width);
   if (height !== undefined) {
@@ -1018,8 +1072,10 @@ export async function runCommand(
       }
       await expect(palette).toBeVisible({ timeout: 2_000 * PACE });
     }).toPass({ timeout: 15_000 * PACE });
-    // Into the box the palette focuses, after the `>` it opens with.
-    await window.keyboard.type(title);
+    // Into the box the palette focuses, after the `>` it opens with. All at
+    // once, as a paste does: the palette filters on the box's text and not
+    // on its keys, and a key at a time cost 0.66 s for each command.
+    await window.keyboard.insertText(title);
     await palette.getByRole("option", { name: named }).click({ timeout: 5_000 * PACE });
   }).toPass({ timeout: 30_000 * PACE });
   if (!asks) {
@@ -1044,9 +1100,7 @@ export async function expectCurrentMatch(
   other: Locator,
   current: boolean,
 ): Promise<void> {
-  await expect
-    .poll(async () => (await matchDraw(mark)) !== (await matchDraw(other)))
-    .toBe(current);
+  await expect.poll(async () => (await matchDraw(mark)) !== (await matchDraw(other))).toBe(current);
 }
 
 /**
@@ -1095,7 +1149,10 @@ export async function expectStepBelowWrappedBox(
   const height = (await stop.boundingBox())!.height;
   const under = rowsTop + height;
   const by = (await stop.boundingBox())!.y - under;
-  await grid.locator(".scroll").first().evaluate((scroll, down) => scroll.scrollBy(0, down), by);
+  await grid
+    .locator(".scroll")
+    .first()
+    .evaluate((scroll, down) => scroll.scrollBy(0, down), by);
   await expect.poll(async () => Math.abs((await stop.boundingBox())!.y - under)).toBeLessThan(1.5);
   expect(under + height).toBeLessThan(await fieldBottom());
   const stopMark = stop.locator("mark.matched");
@@ -1125,7 +1182,8 @@ export function literal(text: string): string {
  * The dialog reads what is typed some time after the box shows it: it lists
  * the path's folder, then puts the file's row in focus. An Enter before that
  * accepts the folder it was at, with "Please select a file.", and the dialog
- * stays open. So Enter waits for the file's row.
+ * stays open. So Enter waits for the file's row. Under load the dialog can also
+ * miss the typed path, so the last character is typed again until the row comes.
  */
 export async function answerDialog(window: Page, title: string, path: string): Promise<void> {
   const dialog = window.locator(".quick-input-widget");
@@ -1134,10 +1192,22 @@ export async function answerDialog(window: Page, title: string, path: string): P
   await window.keyboard.press("ControlOrMeta+A");
   await window.keyboard.type(path);
   await expect(dialog.getByRole("textbox")).toHaveValue(path);
-  await expect(dialog.locator(".monaco-list-row.focused")).toHaveAttribute(
-    "aria-label",
-    basename(path),
-  );
+  // Under load the dialog can miss the typed path and keep the folder's row in
+  // focus. Then the last character is typed again, which makes it read the path.
+  await expect(async () => {
+    try {
+      await expect(dialog.locator(".monaco-list-row.focused")).toHaveAttribute(
+        "aria-label",
+        basename(path),
+        { timeout: 3_000 * PACE },
+      );
+    } catch (error) {
+      await window.keyboard.press("Backspace");
+      await window.keyboard.type(path.slice(-1));
+      await expect(dialog.getByRole("textbox")).toHaveValue(path);
+      throw error;
+    }
+  }).toPass({ timeout: 30_000 * PACE });
   await window.keyboard.press("Enter");
   // Gone, or a second dialog in the same box: its title, either way.
   await expect(dialog.getByText(title, { exact: true })).toBeHidden();
@@ -1158,61 +1228,6 @@ export async function pointSide(
   });
   await field.fill(path);
   await field.press("Enter");
-}
-
-/**
- * A [[recent path]] whose folder is too long for its list (ADR-0083), as the
- * viewer and each comparison side draw it: the name is whole, and the folder
- * gives way from its start, so its last `/` stays beside the name. The mouse
- * on the entry shows the hover's fill and does not highlight it, so Enter
- * still reads what `field` holds.
- */
-export async function expectRecentCutAndHovered(
-  entry: Locator,
-  field: Locator,
-  name: string,
-  folder: string,
-): Promise<void> {
-  const named = entry.getByText(name, { exact: true });
-  const folded = entry.getByText(new RegExp(`${literal(folder)}[\\\\/]\u200e?$`));
-  await expect(named).toBeVisible();
-  const drawn = (await entry.boundingBox())!;
-  const whole = (await named.boundingBox())!;
-  expect(whole.x).toBeGreaterThanOrEqual(drawn.x);
-  expect(whole.x + whole.width).toBeLessThanOrEqual(drawn.x + drawn.width + 1);
-  // The folder's first character is cut off, and its last is in view. The
-  // folder is text and the typed text's marks, between two direction marks.
-  const ends = await folded.evaluate((span) => {
-    const walk = document.createTreeWalker(span, NodeFilter.SHOW_TEXT);
-    const texts: Text[] = [];
-    while (walk.nextNode()) {
-      if (walk.currentNode.textContent!.replaceAll("‎", "") !== "") {
-        texts.push(walk.currentNode as Text);
-      }
-    }
-    const at = (text: Text, from: number) => {
-      const range = document.createRange();
-      range.setStart(text, from);
-      range.setEnd(text, from + 1);
-      return range.getBoundingClientRect();
-    };
-    const [first, last] = [texts[0], texts.at(-1)!];
-    const box = span.getBoundingClientRect();
-    return {
-      first: at(first, 0).left - box.left,
-      last: box.right - at(last, last.textContent!.length - 1).right,
-    };
-  });
-  expect(ends.first).toBeLessThan(0);
-  expect(ends.last).toBeGreaterThanOrEqual(-1);
-
-  const fill = () => entry.evaluate((option) => getComputedStyle(option).backgroundColor);
-  const resting = await fill();
-  await entry.hover();
-  await expect.poll(fill).not.toBe(resting);
-  await expect(entry).toHaveAttribute("aria-selected", "false");
-  await expect(field).not.toHaveAttribute("aria-activedescendant");
-  await expect(field).toBeFocused();
 }
 
 /**
@@ -2262,88 +2277,6 @@ export async function sharedNamesHeaded(
 }
 
 /**
- * On `placeTallWidePair`, the vertical scroller and the rail under each of the
- * `panes` have something to scroll to, and each uses the tab's own scroll bar
- * style: its computed `scrollbar-color` is `auto`. VS Code sets
- * `scrollbar-color` on the webview's root, and Chromium then draws the
- * system's scroll bar in place of the `::-webkit-scrollbar` style. On a Mac
- * with a trackpad, that bar shows only while the user scrolls. This suite
- * runs on Linux, where the bar shows at rest either way, so it checks the cause.
- */
-export async function scrollBarsAtRest(grid: FrameLocator, panes: number): Promise<void> {
-  const scroller = grid.locator(".scroll");
-  const rails = grid.locator(".rail");
-  await expect(rails).toHaveCount(panes);
-  const bars = async (): Promise<{ overflows: boolean; color: string }[]> => [
-    await scroller.evaluate((element) => ({
-      overflows: element.scrollHeight > element.clientHeight,
-      color: getComputedStyle(element).scrollbarColor,
-    })),
-    ...(await rails.evaluateAll((all) =>
-      all.map((element) => ({
-        overflows: element.scrollWidth > element.clientWidth,
-        color: getComputedStyle(element).scrollbarColor,
-      })),
-    )),
-  ];
-  expect(await bars()).toEqual(Array(panes + 1).fill({ overflows: true, color: "auto" }));
-}
-
-/**
- * On `placeTallWidePair`, the rule below the header and the rule beside the row
- * numbers are firmer while cells are hidden behind them (ADR-0112): the
- * header's after a scroll down, the gutter's after a scroll right, in each of
- * the `panes` at once, since the panes share one scroll. A scroll back takes
- * each away.
- */
-export async function edgesFirmWhileHidden(grid: FrameLocator, panes: number): Promise<void> {
-  const scroller = grid.getByTestId("grid-scroll");
-  const rails = grid.locator(".rail");
-  await expect(rails).toHaveCount(panes);
-  const edges = async (): Promise<{ head: string[]; gutter: string[] }> => ({
-    head: await grid
-      .locator(".head .clip .headers")
-      .evaluateAll((all) =>
-        // Not the active cell's column, whose rule is in the mark colour.
-        all.map(
-          (headers) =>
-            getComputedStyle(headers.querySelector(".cell:not(.placemark)")!).borderBottomColor,
-        ),
-      ),
-    gutter: await grid
-      .locator(".body .numbers")
-      .evaluateAll((all) => all.map((numbers) => getComputedStyle(numbers).borderRightColor)),
-  });
-  const rest = await edges();
-  expect(rest.head).toHaveLength(panes);
-  expect(rest.gutter).toHaveLength(panes);
-  // Firm in each pane: one colour, not the one at rest.
-  const firm = (now: string[], before: string[]): boolean =>
-    new Set(now).size === 1 && now.every((colour, at) => colour !== before[at]);
-
-  await scroller.evaluate((scroll) => {
-    scroll.scrollTop = 200;
-  });
-  await expect.poll(async () => firm((await edges()).head, rest.head)).toBe(true);
-  expect((await edges()).gutter).toEqual(rest.gutter);
-
-  await rails.first().evaluate((rail) => {
-    rail.scrollLeft = 200;
-  });
-  await expect.poll(async () => firm((await edges()).gutter, rest.gutter)).toBe(true);
-  const both = await edges();
-  expect(both.gutter).toEqual(both.head);
-
-  await scroller.evaluate((scroll) => {
-    scroll.scrollTop = 0;
-  });
-  await rails.first().evaluate((rail) => {
-    rail.scrollLeft = 0;
-  });
-  await expect.poll(edges).toEqual(rest);
-}
-
-/**
  * Where a user left the rows of a sheet: the row in the middle of the grid,
  * named by its `id` cell (`sheets.py`), which they clicked; the marks that
  * cell wears for it; and how far sideways each pane was.
@@ -2386,9 +2319,7 @@ export async function clickPlace(window: Page, grid: FrameLocator): Promise<Plac
 
 /** How far sideways each pane's rail is, left first, rounded to the pixel. */
 export function railsAt(grid: FrameLocator): Promise<number[]> {
-  return grid
-    .locator(".rail")
-    .evaluateAll((all) => all.map((rail) => Math.round(rail.scrollLeft)));
+  return grid.locator(".rail").evaluateAll((all) => all.map((rail) => Math.round(rail.scrollLeft)));
 }
 
 /**
@@ -2708,123 +2639,6 @@ async function giveKeyboardFocus(tab: Locator): Promise<void> {
 }
 
 /**
- * What the tabs of the status switch and the page tabs look like in the
- * high-contrast theme `theme` (ADR-0097, ADR-0108). A lit one has a 1px solid
- * inset outline in the contrast active border and no fill. An off one has no
- * outline, a dashed inset one in the same colour while the pointer is on it,
- * and VS Code's focus ring when it has the keyboard focus, with the pointer on
- * it or not. An inert one (a tab that stands aside) has no outline, with the
- * pointer on it or not. None has the lit look of ADR-0101: no inset border and
- * the 1.3 stroke, the full ink when lit and else the muted ink, and a bold
- * count. `lit` holds one or more. Sets the theme, and puts it back.
- */
-export async function expectHighContrastTabs(
-  grid: FrameLocator,
-  theme: "Default High Contrast" | "Default High Contrast Light",
-  { lit, off = [], inert = [] }: { lit: Locator[]; off?: Locator[]; inert?: Locator[] },
-): Promise<void> {
-  const light = theme.endsWith("Light");
-  userSettings({ "workbench.colorTheme": theme });
-  try {
-    // A light high-contrast theme has both classes, so the page waits for
-    // both to match: a dark one after a light one is not read too early.
-    await expect
-      .poll(() =>
-        grid
-          .locator("body")
-          .evaluate((b) => [
-            b.classList.contains("vscode-high-contrast"),
-            b.classList.contains("vscode-high-contrast-light"),
-          ]),
-      )
-      .toEqual([true, light]);
-    const border = await tokenInk(grid.locator("body"), "--vscode-contrastActiveBorder");
-    const focus = await tokenInk(grid.locator("body"), "--vscode-focusBorder");
-    const full = await tokenInk(grid.locator("body"), "--vscode-foreground");
-    const muted = await tokenInk(grid.locator("body"), "--ink-muted");
-    // What ADR-0101 leaves as it was here. A page tab has no count.
-    const expectNoLitLook = async (tab: Locator, ink: string): Promise<void> => {
-      const stroke = await strokeOf(tab, "1.3px");
-      await expect.poll(() => barLook(tab)).toMatchObject({ border: "none", ink, stroke });
-      // A tab of the status switch has its count in bold, lit or not.
-      const count = tab.locator(".n");
-      if ((await count.count()) === 0) return;
-      await expect(count).toHaveCSS("font-weight", "600");
-    };
-    // The outline and the fill, read at one time, with whether the pointer and
-    // the keyboard focus are on the tab.
-    const look = (tab: Locator) =>
-      tab.evaluate((at) => {
-        const style = getComputedStyle(at);
-        return {
-          hover: at.matches(":hover"),
-          focus: at.matches(":focus-visible"),
-          outline: [
-            style.outlineStyle,
-            style.outlineWidth,
-            style.outlineOffset,
-            style.outlineColor,
-          ],
-          fill: style.backgroundColor,
-        };
-      });
-    const outline = (style: string, colour: string) => [style, "1px", "-1px", colour];
-    const none = "rgba(0, 0, 0, 0)";
-    // The bar can be built again when the theme changes, which takes the
-    // pointer and the focus off the old tab: each step is done again until it holds.
-    for (const tab of lit) {
-      await expect
-        .poll(() => look(tab))
-        .toMatchObject({ outline: outline("solid", border), fill: none });
-      await expectNoLitLook(tab, full);
-    }
-    // The pointer rests on a lit tab, so it has left the others inside the frame.
-    const away = (): Promise<void> => lit[0]!.hover();
-    for (const tab of off) {
-      await away();
-      await expect(tab).toHaveCSS("outline-style", "none");
-      await expectNoLitLook(tab, muted);
-      await expect(async () => {
-        await tab.hover();
-        expect(await look(tab)).toEqual({
-          hover: true,
-          focus: false,
-          outline: outline("dashed", border),
-          fill: none,
-        });
-      }).toPass();
-      // The keyboard focus, with the pointer still on it: the focus ring wins.
-      await expect(async () => {
-        await tab.hover();
-        await giveKeyboardFocus(tab);
-        expect(await look(tab)).toEqual({
-          hover: true,
-          focus: true,
-          outline: outline("solid", focus),
-          fill: none,
-        });
-      }).toPass();
-      await tab.blur();
-    }
-    for (const tab of inert) {
-      await away();
-      await expect(tab).toHaveCSS("outline-style", "none");
-      await expectNoLitLook(tab, muted);
-      await expect(async () => {
-        await tab.hover();
-        const {
-          hover,
-          outline: [style],
-        } = await look(tab);
-        expect({ hover, style }).toEqual({ hover: true, style: "none" });
-      }).toPass();
-    }
-  } finally {
-    userSettings();
-  }
-}
-
-/**
  * Press *Differences*, for the view of the differences: the unchanged rows
  * collapse into runs. A comparison opens on *All* (ADR-0074).
  */
@@ -2904,45 +2718,6 @@ export async function openHelp(window: Page, grid: FrameLocator, wide = 360): Pr
     expect(placed.tallest).toBeLessThanOrEqual(2);
   }
   return panel;
-}
-
-/**
- * The help panel, docked (ADR-0102), leaves the grid to the user: a click on
- * `cell` in the grid of the pane `nth` selects it and leaves the panel open.
- * Esc in the grid does not close the panel. The panel stays open on the Columns
- * page and back on the Rows page. Esc with the focus in the panel closes it,
- * and the grid has the focus. The same in a viewer and in a comparison (parity).
- */
-export async function expectHelpLeavesTheGrid(
-  window: Page,
-  grid: FrameLocator,
-  cell: Locator,
-  nth = 0,
-): Promise<void> {
-  const table = grid.getByRole("grid").nth(nth);
-  const panel = await openHelp(window, grid);
-  const said = await cell.textContent();
-  await cell.click();
-  await expect(panel).toBeVisible();
-  await expect.poll(() => pointedAt(grid, nth)).toBe(said);
-  await expect(table).toBeFocused();
-
-  await window.keyboard.press("Escape");
-  await expect(panel).toBeVisible();
-
-  await pageTab(grid, "Columns").click();
-  await expect(columnsPage(grid)).toBeVisible();
-  await expect(panel).toBeVisible();
-  await pageTab(grid, "Rows").click();
-  await expect(panel).toBeVisible();
-
-  await cell.click();
-  await expect(table).toBeFocused();
-  await panel.locator(".helptitle").click();
-  await expect.poll(() => panel.evaluate((box) => box.contains(document.activeElement))).toBe(true);
-  await window.keyboard.press("Escape");
-  await expect(panel).toBeHidden();
-  await expect(table).toBeFocused();
 }
 
 /**
@@ -3057,24 +2832,6 @@ export async function expectRefusedInPlace(
   await expect(note).toBeInViewport({ ratio: 1 });
   await expect(filterBox).toHaveAccessibleErrorMessage(error);
   expect(await barLayout(grid)).toEqual(before);
-}
-
-/**
- * See that the date column `day` of `placeMidnightPair` opens as wide as the
- * column `text`, whose days are as long as the day the grid draws: not as wide
- * as the midnight the file wrote, nine characters more (ADR-0029, ADR-0017).
- * In a comparison, it looks at the left pane's columns. A midnight adds about
- * 60 px, so a difference under 12 px is the same width.
- */
-export async function expectDayFitted(grid: FrameLocator): Promise<void> {
-  const header = (name: string): Locator =>
-    grid
-      .getByTestId("column-header")
-      .filter({ has: grid.getByText(name, { exact: true }) })
-      .first();
-  await expect(grid.getByText("2025-08-05", { exact: true }).first()).toBeVisible();
-  const [day, text] = [(await header("day").boundingBox())!, (await header("text").boundingBox())!];
-  expect(Math.abs(day.width - text.width)).toBeLessThan(12);
 }
 
 /**
@@ -3485,9 +3242,7 @@ export async function expectInTheBar(grid: FrameLocator, width?: number): Promis
     const [bar, box] = [at(".bar"), at(".filterfield")];
     return {
       onTheLine: box.top >= bar.top && box.bottom <= bar.bottom,
-      afterSeen: shown(".bar > .pageswitch, .bar .stepper").every(
-        (seen) => seen.right <= box.left,
-      ),
+      afterSeen: shown(".bar > .pageswitch, .bar .stepper").every((seen) => seen.right <= box.left),
       // A comparison's count out of the bar is 1px wide, read and not seen (`room.ts`).
       countAfter: shown(".filtercount").every(
         (count) => count.width <= 1 || count.left >= box.right,
@@ -4092,56 +3847,13 @@ export function expectBarWords(says: BarSays, columns: ColumnsWords | undefined,
   }
 }
 
-/**
- * Narrow the window from `from` 20 px at a time until the foot `foot` has no
- * room for Average, the first of its [[selection figures]] to give way, and
- * check what it keeps then: Count and Sum, the shape and the size (`footFit`).
- * The viewer and the comparison both use it (parity).
- */
-export async function expectFootDropsAverageFirst(
-  app: ElectronApplication,
-  window: Page,
-  foot: Locator,
-  from: number,
-): Promise<void> {
-  const item = (fit: string): Locator => foot.locator(`[data-fit="${fit}"]`);
-  await expect(item("Average")).toBeVisible();
-  let width = from;
-  while (await item("Average").isVisible()) {
-    width -= 20;
-    expect(width, "the foot drops Average").toBeGreaterThan(300);
-    await resize(app, window, width);
-  }
-  for (const kept of ["shape", "size", "Count", "Sum"]) {
-    await expect(item(kept), `${kept} at ${width}px`).toBeVisible();
-  }
-  await expect(foot.locator(".footsigma")).toBeHidden();
-}
-
-/** A workbook of 12 sheets, the first with two columns and two rows, so a block has figures. */
-export const MONTHS = [
-  "January=id,name",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
-
 /** A function the page calls in each painted frame, which `stop` ends (`everyFrame`). */
 type EveryFrame = (read: () => void) => { stop: () => void };
 
 /**
  * Put `everyFrame` in the page of `foot`: it calls `read` in each painted
  * frame (`requestAnimationFrame`) from now on, until `stop`. So a test sees a
- * jump that is gone by its next look at the page. `watchBox` and
- * `watchFigures` both record with it.
+ * jump that is gone by its next look at the page. `watchBox` records with it.
  */
 async function withEveryFrame(foot: Locator): Promise<void> {
   await foot.evaluate(() => {
@@ -4174,15 +3886,6 @@ type Edges = { left: number; right: number };
  */
 export function watchShape(foot: Locator): Promise<{ stop: () => Promise<Edges[]> }> {
   return watchBox(foot, ".footsize");
-}
-
-/**
- * The box of the strip of [[sheet tabs]] in the foot `foot` (`.sheetstrip`),
- * recorded in each painted frame from now on (`watchBox`). The viewer and the
- * comparison both use it (parity).
- */
-export function watchStrip(foot: Locator): Promise<{ stop: () => Promise<Edges[]> }> {
-  return watchBox(foot, ".sheetstrip");
 }
 
 /**
@@ -4223,71 +3926,6 @@ async function watchBox(
 }
 
 /**
- * The arrows of a strip of [[sheet tabs]] scroll it to its last tab and back,
- * and each tab shows on the way.
- */
-export async function expectEachSheetReached(
-  tabs: Locator,
-  before: Locator,
-  after: Locator,
-): Promise<void> {
-  const names = await tabs.getByRole("tab", { includeHidden: true }).allTextContents();
-  const seen = new Set<string>();
-  const look = async (): Promise<void> => {
-    for (const tab of await tabs.getByRole("tab").all()) {
-      if (await tab.isVisible()) {
-        seen.add((await tab.textContent()) ?? "");
-      }
-    }
-  };
-  await expect(after).toBeEnabled();
-  await look();
-  while (await after.isEnabled()) {
-    await after.click();
-    await look();
-  }
-  expect([...seen].sort(), "each sheet reached").toEqual([...names].sort());
-  while (await before.isEnabled()) {
-    await before.click();
-  }
-  await expect(tabs.getByRole("tab").first()).toBeVisible();
-}
-
-/**
- * Narrow the window from `from` 40 px at a time, with figures in the foot
- * `foot`: at each width the strip shows a tab and both its arrows, and the
- * foot drops its items in order, the size, then Count, then the shape
- * (`footFit`), until `Σ` stands for the figures or the window is at its least
- * width, 400 px. By then the size has gone. The viewer and the comparison both
- * use it (parity).
- */
-export async function expectNarrowFootKeepsOneTab(
-  app: ElectronApplication,
-  window: Page,
-  foot: Locator,
-  from: number,
-): Promise<void> {
-  const shows = (fit: string): Promise<boolean> =>
-    foot.locator(`[data-fit="${fit}"]`).isVisible();
-  for (let width = from; width >= 400; width -= 40) {
-    await resize(app, window, width);
-    const at = `at ${width}px`;
-    await expect(foot.locator(".sheettab:visible").first(), at).toBeVisible();
-    await expect(foot.locator(".sheetarrow:visible"), at).toHaveCount(2);
-    const size = await shows("size");
-    const count = await shows("Count");
-    const shape = await shows("shape");
-    expect(!size || count, `Count stays while the size shows, ${at}`).toBe(true);
-    expect(!count || shape, `the shape stays while Count shows, ${at}`).toBe(true);
-    if (!shape) {
-      await expect(foot.locator(".footsigma"), at).toBeVisible();
-      return;
-    }
-  }
-  expect(await shows("size"), "the size at 400px").toBe(false);
-}
-
-/**
  * The shape of the foot `foot` is at its right end, and the figures, where
  * they show, are directly to its left (ADR-0107). The viewer and the
  * comparison both use it (parity).
@@ -4307,14 +3945,6 @@ export async function expectShapeAtRightEnd(foot: Locator): Promise<void> {
 /** Each frame `watchShape` recorded had the shape at the same place: a selection did not move it. */
 export function expectShapeStill(boxes: readonly Edges[]): void {
   expectStill(boxes, "the shape's box");
-}
-
-/**
- * Each frame `watchStrip` recorded had the strip of [[sheet tabs]] at the same
- * place and width: a selection did not move it or make it narrower.
- */
-export function expectStripStill(boxes: readonly Edges[]): void {
-  expectStill(boxes, "the sheet strip's box");
 }
 
 /** Each of `boxes`, one for each frame, is the same as the first. */
@@ -4346,227 +3976,6 @@ export async function expectFigures(foot: Locator, shown: string): Promise<void>
       }),
     )
     .toBe(shown);
-}
-
-/** What `watchFigures` saw in a foot, and in the live region that says the figures. */
-export type FiguresWatched = {
-  /** Whether the foot has the same figure elements as when the watch began. */
-  same: boolean;
-  /** The figure whose number was written, once for each write. */
-  written: string[];
-  /** The figure elements added to or removed from the foot. */
-  rebuilt: string[];
-  /** How many changes the foot had. */
-  changes: number;
-  /** The item (`data-fit`) whose `hidden` was set or taken off, once for each. */
-  flipped: string[];
-  /** The items of the foot shown in each painted frame. */
-  frames: string[][];
-  /** The box, text and colour of each item of the foot, in each painted frame. */
-  boxes: FootFrame[];
-  /** Each text the live region took. */
-  said: string[];
-};
-
-/** An item of the foot as `watchFigures` saw it in one frame. */
-type FootSeen = Edges & { text: string; color: string };
-
-/**
- * The items of the foot shown in one painted frame, by name (`data-fit`, and
- * `strip` for the strip of [[sheet tabs]]), and when the frame was, in ms
- * after the watch began.
- */
-export type FootFrame = { at: number; items: Record<string, FootSeen> };
-
-/**
- * Watch the foot `foot` from now on: its figure elements (the buttons, their
- * words and numbers, and `Σ`), each change to it (`MutationObserver`), the
- * items shown in each painted frame (`requestAnimationFrame`), with the box,
- * text and colour of each (each figure, `Σ`, the shape, the size and the
- * strip of [[sheet tabs]]), and the live
- * region that says the figures. `stop` ends the watch. The viewer and the
- * comparison both use it (parity).
- */
-export async function watchFigures(
-  foot: Locator,
-): Promise<{ stop: () => Promise<FiguresWatched> }> {
-  await withEveryFrame(foot);
-  await foot.evaluate((box) => {
-    const kept = ".footfigures, .footfigure, .footsigma, .figurelabel, .figurevalue";
-    const elements = Array.from(box.querySelectorAll(kept));
-    const nameOf = (part: Element): string =>
-      part.closest(".footfigure")?.querySelector(".figurelabel")?.textContent ?? part.className;
-    const watched = {
-      written: [] as string[],
-      rebuilt: [] as string[],
-      changes: 0,
-      flipped: [] as string[],
-      frames: [] as string[][],
-      said: [] as string[],
-    };
-    const changed = new MutationObserver((records) => {
-      for (const record of records) {
-        watched.changes += 1;
-        const target =
-          record.target instanceof Element ? record.target : record.target.parentElement;
-        if (target?.closest(".figurevalue")) {
-          watched.written.push(nameOf(target));
-        }
-        if (record.attributeName === "hidden" && target instanceof HTMLElement) {
-          watched.flipped.push(
-            target.closest(".footfigure") ? nameOf(target) : (target.dataset.fit ?? target.className),
-          );
-        }
-        for (const node of [...record.addedNodes, ...record.removedNodes]) {
-          if (node instanceof Element && (node.matches(kept) || node.querySelector(kept))) {
-            watched.rebuilt.push(node.className);
-          }
-        }
-      }
-    });
-    changed.observe(box, { subtree: true, childList: true, characterData: true, attributes: true });
-    const region = document.querySelector('[data-testid="figures-said"]')!;
-    const heard = new MutationObserver(() => watched.said.push(region.textContent ?? ""));
-    heard.observe(region, { subtree: true, childList: true, characterData: true });
-    const { everyFrame } = window as unknown as { everyFrame: EveryFrame };
-    const began = performance.now();
-    const boxes: FootFrame[] = [];
-    const frames = everyFrame(() => {
-      const shown = Array.from(box.querySelectorAll<HTMLElement>("[data-fit], .sheetstrip")).filter(
-        (part) => part.getClientRects().length > 0,
-      );
-      watched.frames.push(shown.flatMap((part) => (part.dataset.fit ? [part.dataset.fit] : [])));
-      const items: Record<string, FootSeen> = {};
-      for (const part of shown) {
-        const { left, right } = part.getBoundingClientRect();
-        // The number's own colour, where the item is a figure.
-        const inked = part.querySelector(".figurevalue") ?? part;
-        items[part.dataset.fit ?? "strip"] = {
-          left,
-          right,
-          text: part.dataset.fit === "shape" ? "" : (part.textContent ?? ""),
-          color: getComputedStyle(inked).color,
-        };
-      }
-      boxes.push({ at: performance.now() - began, items });
-    });
-    Object.assign(box, {
-      stopFigures: () => {
-        frames.stop();
-        changed.disconnect();
-        heard.disconnect();
-        const now = Array.from(box.querySelectorAll(kept));
-        const same =
-          now.length === elements.length && now.every((each, at) => each === elements[at]);
-        return { same, ...watched, boxes };
-      },
-    });
-  });
-  return {
-    stop: () =>
-      foot.evaluate((box) =>
-        (box as unknown as { stopFigures: () => FiguresWatched }).stopFigures(),
-      ),
-  };
-}
-
-/**
- * Each frame `watchFigures` recorded showed a figure, or `Σ` for them: from
- * one block to another, the foot never went empty. The viewer and the
- * comparison both use it (parity).
- */
-export function expectFiguresInEveryFrame(frames: readonly string[][]): void {
-  expect(frames.length, "frames recorded").toBeGreaterThan(1);
-  const figures = ["Count", "Sum", "Average", "sigma"];
-  for (const [at, items] of frames.entries()) {
-    expect(
-      items.some((item) => figures.includes(item)),
-      `figures in frame ${at}: ${items}`,
-    ).toBe(true);
-  }
-}
-
-/**
- * Each frame `watchFigures` recorded of a foot that had no figures showed
- * Count, Sum and Average all together, or none of them: they come in one
- * step, never one at a time (ADR-0107). The viewer and the comparison both
- * use it (parity).
- */
-export function expectFiguresComeTogether(frames: readonly string[][]): void {
-  for (const [at, items] of frames.entries()) {
-    const figures = items.filter((item) => item !== "shape" && item !== "size");
-    expect([[], ["Count", "Sum", "Average"]], `figures in frame ${at}`).toContainEqual(figures);
-  }
-}
-
-/**
- * In the frames `watchFigures` recorded between two selections, the foot did
- * not glitch (ADR-0107, "The foot does not move on a selection"):
- *
- * - no item came or went, except that an item in `leaves` went once, and did
- *   not come back;
- * - no item changed its box, except where a figure got a different count of
- *   characters: then that figure and the items to its left moved, and no item
- *   to its right;
- * - no colour changed, except that a figure went grey, `QUIET` ms or more after
- *   the watch began, and all the figures went back to their colour in one
- *   frame, when the new figures came.
- *
- * The viewer and the comparison both use it (parity).
- */
-export function expectFootNeverGlitches(
-  boxes: readonly FootFrame[],
-  leaves: readonly string[] = [],
-): void {
-  expect(boxes.length, "frames recorded").toBeGreaterThan(1);
-  const first = boxes[0]!.items;
-  const moved = (from: FootSeen, to: FootSeen, edge: "left" | "right"): boolean =>
-    Math.abs(from[edge] - to[edge]) > 0.5;
-  for (let at = 1; at < boxes.length; at += 1) {
-    const was = boxes[at - 1]!.items;
-    const { items: now, at: when } = boxes[at]!;
-    const frame = `frame ${at}, at ${Math.round(when)} ms`;
-    for (const name of Object.keys(now)) {
-      expect(name in first, `${name} came in ${frame}`).toBe(true);
-    }
-    for (const name of Object.keys(first)) {
-      if (!leaves.includes(name)) {
-        expect(name in now, `${name} went in ${frame}`).toBe(true);
-      } else if (!(name in was)) {
-        expect(name in now, `${name} came back in ${frame}`).toBe(false);
-      }
-    }
-    const grew = Object.keys(now).filter(
-      (name) => name in was && was[name]!.text.length !== now[name]!.text.length,
-    );
-    for (const name of Object.keys(now).filter((each) => each in was)) {
-      const [from, to] = [was[name]!, now[name]!];
-      const toRight = grew.some((other) => other !== name && was[other]!.left >= from.right - 0.5);
-      expect(moved(from, to, "right") && !toRight, `${name}'s right edge moved in ${frame}`).toBe(
-        false,
-      );
-      const may = toRight || grew.includes(name);
-      expect(moved(from, to, "left") && !may, `${name}'s left edge moved in ${frame}`).toBe(false);
-      if (from.color !== to.color) {
-        if (to.color === first[name]?.color) {
-          // The new figures come in one step: none stays grey.
-          const grey = Object.keys(now).filter((each) => now[each]!.color !== first[each]?.color);
-          expect(grey, `figures still grey when ${name} got its colour back, ${frame}`).toEqual([]);
-        } else {
-          expect(when, `${name} changed its colour early, in ${frame}`).toBeGreaterThanOrEqual(QUIET);
-        }
-      }
-    }
-  }
-}
-
-/**
- * The [[selection figures]] of the selection have come: the live region that
- * says them is no longer busy. Where the same figures come again, nothing in
- * the foot changes, so a test waits on this.
- */
-export async function expectFiguresCame(grid: FrameLocator): Promise<void> {
-  await expect(grid.getByTestId("figures-said")).toHaveAttribute("aria-busy", "false");
 }
 
 /**
@@ -5043,83 +4452,6 @@ function ringOf(cell: Locator): Promise<string> {
 }
 
 /**
- * The red, green and blue (0 to 255) and the alpha (0 to 1) of a computed
- * colour, which comes as `rgb(…)` in 0-255 or `color(srgb …)` in 0-1.
- */
-function channels(colour: string): number[] {
-  const unit = colour.startsWith("color(");
-  const [r, g, b, a] = (colour.match(/[\d.]+/g) ?? []).map(Number);
-  return [...[r, g, b].map((c) => (unit ? c! * 255 : c!)), a ?? 1];
-}
-
-/**
- * The [[grid selection]] is drawn in the *mark colour* (ADR-0112). A click on
- * `cell` rings it in 2px, and a Shift+click on `other` edges the block and
- * tints it, in the theme's focus colour: a blue in Dark Modern. Each of
- * `marks` (a lit sheet tab's line, the difference cursor) is drawn in the same
- * colour, in its CSS `property`. A theme whose focus colour is green, near the
- * added ink, draws the marks grey, and a high-contrast theme draws them in its
- * own ink, white. Each theme comes in place, with no reload of the tab.
- */
-export async function expectSelectionInMarkColour(
-  window: Page,
-  cell: Locator,
-  other: Locator,
-  marks: [Locator, string][] = [],
-): Promise<void> {
-  await cell.click();
-  await other.click({ modifiers: ["Shift"] });
-  // Off the grid, so no cell is shaded under the pointer.
-  await window.mouse.move(0, 0);
-  await expect(cell).toHaveClass(/\bringed\b/);
-  await expect(other).toHaveClass(/\binblock\b/);
-  const markedLike = async (ring: string): Promise<void> => {
-    const shadow = await other.evaluate((at) => getComputedStyle(at).boxShadow);
-    expect(shadow, "the block's edge").toContain(`${ring} 0px`);
-    // The tint: a layer that fills the cell, in the ring's colour let through.
-    const [r, g, b] = channels(ring);
-    const tints = [...shadow.matchAll(new RegExp(`${SHADOW_COLOUR} 0px 0px 0px (\\d+)px inset`, "g"))]
-      .filter(([, , spread]) => Number(spread) > 100)
-      .map(([, colour]) => channels(colour!));
-    expect(
-      tints.some(([tr, tg, tb, ta]) =>
-        [tr! - r!, tg! - g!, tb! - b!].every((d) => Math.abs(d) <= 1) && ta! > 0 && ta! < 1,
-      ),
-      `the block's tint in ${shadow}`,
-    ).toBe(true);
-    for (const [mark, property] of marks) {
-      await expect(mark, `${property} is the mark colour`).toHaveCSS(property, ring);
-    }
-  };
-
-  const blue = (ring: string): boolean => {
-    const [r, g, b] = channels(ring);
-    return b! > r! + 60 && b! > g!;
-  };
-  await expect.poll(async () => blue(await ringOf(cell)), "the ring is the focus blue").toBe(true);
-  await markedLike(await ringOf(cell));
-
-  try {
-    userSettings({ "workbench.colorCustomizations": { focusBorder: "#2ea043" } });
-    const grey = (ring: string): boolean => {
-      const [r, g, b] = channels(ring);
-      return ring !== "" && Math.max(r!, g!, b!) - Math.min(r!, g!, b!) <= 8;
-    };
-    await expect.poll(async () => grey(await ringOf(cell)), "a green focus colour is grey").toBe(true);
-    await markedLike(await ringOf(cell));
-
-    userSettings({ "workbench.colorTheme": "Default High Contrast" });
-    const white = (ring: string): boolean =>
-      ring !== "" && channels(ring).slice(0, 3).every((c) => c > 254);
-    await expect.poll(async () => white(await ringOf(cell)), "high contrast is white").toBe(true);
-    await markedLike(await ringOf(cell));
-  } finally {
-    userSettings();
-  }
-  await expect.poll(async () => blue(await ringOf(cell)), "back to the focus blue").toBe(true);
-}
-
-/**
  * A cell's shadow layers, read with the band across the active cell's row
  * (ADR-0112) taken off: what the selection or the pointer lays on the cell
  * itself. For `Locator.evaluate`; the band comes back at once, before a paint.
@@ -5228,7 +4560,9 @@ export async function expectPairedHeaders(
   for (const header of await paired.all()) {
     const shadow = await header.evaluate((at) => getComputedStyle(at).boxShadow);
     expect(shadow, "the paired line").toContain(`${ring} 0px -1px 0px 0px inset`);
-    const fills = [...shadow.matchAll(new RegExp(`${SHADOW_COLOUR} 0px 0px 0px \\d{3,}px inset`, "g"))];
+    const fills = [
+      ...shadow.matchAll(new RegExp(`${SHADOW_COLOUR} 0px 0px 0px \\d{3,}px inset`, "g")),
+    ];
     expect(
       fills.every(([, colour]) => /^rgba\(0, 0, 0, 0\)$|\/ 0\)$/.test(colour!)),
       `no tint on the paired header in ${shadow}`,
@@ -5961,50 +5295,6 @@ export function statsTable(grid: FrameLocator, name = "Column stats"): Locator {
   return columnsPage(grid).getByRole("grid", { name, exact: true });
 }
 
-/** A column's name, as the name cell of a stats `table` says it. */
-function statsName(table: Locator, column: string): Locator {
-  return table.locator(".statsnamed").getByText(column, { exact: true });
-}
-
-/**
- * See a column's name on a stats `table` cut at 240px with `…`, its cell no
- * wider than 240px, and its whole name in a [[hover card]] after the hover
- * wait, with no browser tooltip. The name `short`, which the cell shows
- * whole, has no card. The viewer and the comparison draw the names by the one
- * stats table.
- */
-export async function expectNameCut(
-  grid: FrameLocator,
-  table: Locator,
-  name: string,
-  short: string,
-): Promise<void> {
-  const named = statsName(table, name);
-  await expect(named).not.toHaveAttribute("title");
-  const seen = await named.evaluate((said) => ({
-    cut: said.scrollWidth > said.clientWidth,
-    ellipsis: getComputedStyle(said).textOverflow,
-    cell: said.closest("td")!.getBoundingClientRect().width,
-  }));
-  expect(seen.cut).toBe(true);
-  expect(seen.ellipsis).toBe("ellipsis");
-  expect(seen.cell).toBeLessThanOrEqual(240);
-
-  const card = (said: string): Locator =>
-    grid.getByRole("tooltip").getByText(said, { exact: true });
-  const whole = statsName(table, short);
-  await whole.hover();
-  await waitPastTheHoverWait(grid);
-  await expect(card(short)).toBeHidden();
-  await expect(async () => {
-    await whole.hover();
-    await named.hover();
-    await expect(card(name)).toBeVisible({ timeout: HOVER_WAIT + 1500 });
-  }).toPass();
-  await whole.hover();
-  await expect(card(name)).toBeHidden();
-}
-
 /** The row of the column called `column` in a stats `table`, found by its name. */
 export function statsTableRow(grid: FrameLocator, table: Locator, column: string): Locator {
   // `has` is looked for inside each row, so it is built from the frame, not from `table`.
@@ -6031,15 +5321,12 @@ export async function statsCell(
  * stat's heading (`Column` for the name cell). A row of a column that this
  * table's file does not have is said `row N`, by its place.
  */
-export function statsSelected(
-  table: Locator,
-): Promise<{ cells: string[]; ringed: string | null }> {
+export function statsSelected(table: Locator): Promise<{ cells: string[]; ringed: string | null }> {
   return table.evaluate((element) => {
     const headings = [...element.querySelectorAll("thead th")].map((th) => th.textContent ?? "");
     const said = (cell: Element): string => {
       const row = cell.parentElement as HTMLElement;
-      const name =
-        row.querySelector(".statsnamed")?.textContent ?? `row ${row.dataset.at ?? ""}`;
+      const name = row.querySelector(".statsnamed")?.textContent ?? `row ${row.dataset.at ?? ""}`;
       return `${name}/${headings[[...row.children].indexOf(cell)] ?? ""}`;
     };
     const ringed = element.querySelector("tbody td.ringed");
@@ -6095,166 +5382,6 @@ export async function expectNoValuesSaidFirst(details: Locator): Promise<void> {
   await expect(first).toContainText("This column has no values.");
   await expect(details.getByText("This column has no values.")).toHaveCount(1);
   await expect(details.locator(".detailsnote")).toHaveCount(0);
-}
-
-/**
- * A file of 40 rows with a column of each kind the [[column details]] draw
- * (ADR-0111): `n` a number with one far value, `name` a text whose least
- * value is too long for its group, `day` a date, `done` a boolean, and
- * `legacy` with no values. `names` are `name`'s values, most rows first; a
- * comparison gives the right file other names, so the two files' top 5
- * values are 10 lines, more than their group has.
- */
-export function frameCsv(
-  names: readonly string[] = ["alpha", "bravo", "charlie", "delta", "echo", "foxtrot"],
-): string {
-  const counts = [8, 8, 8, 6, 6, 2];
-  const named = [
-    ...names.flatMap((name, at) => Array<string>(counts[at]!).fill(name)),
-    ...Array<string>(2).fill(FRAME_LONG),
-  ];
-  return [
-    "id,n,name,day,done,legacy",
-    ...named.map((name, at) => {
-      const day = new Date(Date.UTC(2026, 0, at + 1)).toISOString().slice(0, 10);
-      return `${at + 1},${at === 39 ? 1000 : at + 1},${name},${day},${at % 2 === 0},`;
-    }),
-  ].join("\n");
-}
-
-/** The least value of `frameCsv`'s `name`: longer than its group, so it is cut with `…`. */
-export const FRAME_LONG = "a value far too long for its group in the column details of a tab";
-
-/**
- * The widths of the groups of the [[column details]], their rule and gap
- * included, for a viewer and for a comparison: those of the mockup (spec
- * *column-details-frame*).
- */
-export const FRAME_WIDTHS = {
-  viewer: { height: 136, picture: 265, counts: 167, range: 177, textOrder: 317 },
-  comparison: { height: 151, picture: 277, counts: 251, range: 247, textOrder: 317 },
-} as const;
-
-/**
- * See the [[column details]] of a tab open on `frameCsv` be one frame
- * (ADR-0111), as `widths` says it for a viewer or a comparison: for a
- * number, a text, a date, a boolean and an empty column, the panel has one
- * height, the stats tables' bottom does not move, the counts group starts at
- * one x, and each group has its width. In a narrow tab the height stays, the
- * groups scroll sideways and the head stays in view, and a click on the
- * head's *1 note* brings the Notes group into view, the focus kept; in a short tab the
- * table keeps its header and 3 rows, and the panel is cut at its bottom.
- * `table` is the stats table whose rows are clicked. The viewer and the
- * comparison use it alike (parity).
- */
-export async function expectOneFrame(
-  app: ElectronApplication,
-  window: Page,
-  grid: FrameLocator,
-  table: Locator,
-  widths: (typeof FRAME_WIDTHS)[keyof typeof FRAME_WIDTHS],
-): Promise<void> {
-  const groupWidth = (details: Locator, title: RegExp) =>
-    details
-      .locator(".detailsgroup", { has: grid.getByRole("heading", { name: title }) })
-      .evaluate((group) => Math.round(group.getBoundingClientRect().width));
-  const measures: string[] = [];
-  for (const column of ["n", "name", "day", "done", "legacy"]) {
-    await (await statsCell(grid, table, column, "Column")).click();
-    const details = columnDetails(grid, column);
-    await expect(details).toBeVisible();
-    const box = (await details.boundingBox())!;
-    expect(Math.round(box.height), `the height for ${column}`).toBe(widths.height);
-    const counts = (await details
-      .locator(".detailsgroup", { has: grid.getByRole("heading", { name: /^Counts/ }) })
-      .boundingBox())!;
-    // The panel's top is the tables' bottom.
-    measures.push(`top ${Math.round(box.y)}, counts at ${Math.round(counts.x - box.x)}`);
-    expect(Math.round(counts.width), `the counts' width for ${column}`).toBe(widths.counts);
-    // The first group, the picture, is the first in the line, at its width.
-    const picture = (await details.locator(".detailsgroup").first().boundingBox())!;
-    expect(Math.round(picture.width), `the picture's width for ${column}`).toBe(widths.picture);
-  }
-  expect(new Set(measures).size, measures.join("; ")).toBe(1);
-  expect(await groupWidth(columnDetails(grid, "legacy"), /^Text order/)).toBe(widths.textOrder);
-  await (await statsCell(grid, table, "n", "Column")).click();
-  expect(await groupWidth(columnDetails(grid, "n"), /^Range and spread/)).toBe(widths.range);
-
-  // A narrow tab: the same height, and the groups scroll sideways under the head.
-  await resize(app, window, 760);
-  const details = columnDetails(grid, "n");
-  const groups = details.locator(".detailsgroups");
-  expect(Math.round((await details.boundingBox())!.height)).toBe(widths.height);
-  await expect
-    .poll(() => groups.evaluate((line) => line.scrollWidth > line.clientWidth))
-    .toBe(true);
-  // The head's count of the notes: a click brings the Notes group into view, and the focus stays.
-  const notes = details.locator(".detailsgroup.detailsnotes");
-  await expect(notes).not.toBeInViewport({ ratio: 1 });
-  const count = details.locator(".detailshead").getByRole("button", { name: "1 note" });
-  await expect(count).toHaveAttribute("tabindex", "-1");
-  const focusedNow = () => table.evaluate(() => document.activeElement?.outerHTML.slice(0, 80));
-  const focused = await focusedNow();
-  await count.click();
-  await expect.poll(() => groups.evaluate((line) => line.scrollLeft)).toBeGreaterThan(0);
-  await expect(notes).toBeInViewport({ ratio: 1 });
-  expect(await focusedNow()).toBe(focused);
-  await expect(details.getByRole("button", { name: "Close the details" })).toBeInViewport();
-  await expect(details.locator(".detailshead")).toContainText("n");
-  expect(Math.round((await details.boundingBox())!.height)).toBe(widths.height);
-
-  // A short tab: the table keeps its header and 3 rows; the panel is cut at its bottom.
-  await resize(app, window, 1200, 340);
-  await expect
-    .poll(async () => Math.round((await details.boundingBox())!.height))
-    .toBeLessThan(widths.height);
-  const rows = table.getByRole("row");
-  // The bottom of the part the table scrolls in, less its sideways bar.
-  const bottom = await table.evaluate((element) => {
-    const part = element.parentElement!;
-    return part.getBoundingClientRect().top + part.clientHeight;
-  });
-  for (const at of [0, 1, 2, 3]) {
-    const row = await rows.nth(at).evaluate((element) => element.getBoundingClientRect().bottom);
-    expect(row, `row ${at} in view`).toBeLessThanOrEqual(bottom + 1);
-  }
-}
-
-/**
- * See a `cell` of the [[column details]] hold `value` cut with `…` (its text
- * wider than its cell), its hover text say all of it, and a selection of the
- * cell give all of it, as a copy does (ADR-0111).
- */
-export async function expectCutWhole(cell: Locator, value: string): Promise<void> {
-  await expect(cell).toHaveAttribute("title", value);
-  await expect(cell).toHaveCSS("text-overflow", "ellipsis");
-  expect(await cell.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
-  const selected = await cell.evaluate((element) => {
-    const range = document.createRange();
-    range.selectNodeContents(element);
-    const selection = getSelection()!;
-    selection.removeAllRanges();
-    selection.addRange(range);
-    const said = selection.toString();
-    selection.removeAllRanges();
-    return said;
-  });
-  expect(selected).toBe(value);
-}
-
-/**
- * See the values of a comparison's [[column details]] `details`, more lines
- * than their group has, scroll down in their group, under the two files'
- * names, which stay (ADR-0111).
- */
-export async function expectValuesScrollDown(details: Locator): Promise<void> {
-  const body = details.locator(".detailsgroup").first().locator(".detailsgroupbody");
-  expect(await body.evaluate((part) => part.scrollHeight > part.clientHeight)).toBe(true);
-  await body.evaluate((part) => part.scrollTo({ top: part.scrollHeight }));
-  await expect.poll(() => body.evaluate((part) => part.scrollTop)).toBeGreaterThan(0);
-  const names = body.locator("thead th").last();
-  const [line, under] = await Promise.all([names.boundingBox(), body.boundingBox()]);
-  expect(Math.round(line!.y)).toBe(Math.round(under!.y));
 }
 
 /**
@@ -6436,53 +5563,11 @@ export async function expectFarAndBarLinks(
   await expectLinkShowsRows(grid, last, said.lastFilter, count);
 }
 
-/**
- * What `expectQtyFarLinks` sees of the column `qty` of the mockup's files
- * (`CD_NOTES_LEFT`, `CD_NOTES_RIGHT`): the two ends of the axis, and the
- * status of the Rows page after each far link, with the link's filter.
- */
-export type QtyFarLinks = {
-  ends: [string, string];
-  below?: { title: string; count: string };
-  above: { title: string; count: string };
-};
-
-/**
- * See the axis of `qty`'s histogram say its two ends and the far counts at
- * them, and see each far link open the Rows page with the far rows: `[qty] <
- * -160` below and `[qty] > 270` above (ADR-0111). `open` clears the filter
- * and opens the column details of `qty`. The viewer and the comparison use it
- * alike (parity).
- */
-export async function expectQtyFarLinks(
-  grid: FrameLocator,
-  open: () => Promise<unknown>,
-  said: QtyFarLinks,
-): Promise<void> {
-  // The axis is after the histograms, among their siblings: a comparison's left one is the first.
-  const ends = async () => {
-    await open();
-    return detailsHistogram(grid)
-      .first()
-      .locator("xpath=following-sibling::div[contains(@class, 'detailsends')]")
-      .locator(".detailsend");
-  };
-  const atAbove = await ends();
-  await expect(atAbove).toHaveText(said.ends);
-  const above = atAbove.last().getByRole("button", { name: "3 far above ›" });
-  await expect(above).toHaveAttribute("title", said.above.title);
-  await expectLinkShowsRows(grid, above, "[qty] > 270", said.above.count);
-  if (said.below !== undefined) {
-    const below = (await ends()).first().getByRole("button", { name: "‹ 1 far below" });
-    await expect(below).toHaveAttribute("title", said.below.title);
-    await expectLinkShowsRows(grid, below, "[qty] < -160", said.below.count);
-  }
-}
-
 /** The histogram of the column details on the side whose file is `file`, or the only one. */
 export function detailsHistogram(grid: FrameLocator, file?: string): Locator {
   return columnDetails(grid).getByRole("group", {
-    name: file === undefined ? /^Histogram of / : new RegExp(`^Histogram of .* in ${literal(file)}$`),
+    name:
+      file === undefined ? /^Histogram of / : new RegExp(`^Histogram of .* in ${literal(file)}$`),
   });
 }
 
@@ -6492,66 +5577,6 @@ export function detailsHistogram(grid: FrameLocator, file?: string): Locator {
  * and all its values (`-2, 0, 0, 4, 4, 4, 6, 10`).
  */
 export const NUMBER_DETAILS_CSV = "id,n\n1,0\n2,-2\n3,4\n4,4\n5,4\n6,10\n7,6\n8,0\n";
-
-/**
- * A float column `huge` whose numbers are 31 digits long, with commas: a
- * page that cuts a number cuts these (story 21).
- */
-export const LONG_NUMBERS_CSV =
-  "id,huge\n1,1000000000000000000000000000000.25\n2,2000000000000000000000000000000.25\n";
-
-/** What the Columns page says of `LONG_NUMBERS_CSV`'s column `huge`, by stat. */
-export const LONG_NUMBERS_SAID = {
-  Sum: "3,000,000,000,000,000,000,000,000,000,000",
-  Min: "1,000,000,000,000,000,000,000,000,000,000",
-  Max: "2,000,000,000,000,000,000,000,000,000,000",
-  Mean: "1,500,000,000,000,000,000,000,000,000,000.00",
-  Median: "1,500,000,000,000,000,000,000,000,000,000",
-} as const;
-
-/**
- * See each of `said`'s long numbers of the column `column` whole in its cell
- * of each of the stats `tables`: its cell holds all of its text, with no
- * `…`. In its line of the [[column details]] on each side, a group of a fixed
- * width (ADR-0111), the number is cut with `…`, and its hover text and a copy
- * give all of it (`expectCutWhole`).
- */
-export async function expectNumbersWhole(
-  grid: FrameLocator,
-  tables: readonly Locator[],
-  column: string,
-  said: Record<string, string>,
-): Promise<void> {
-  const whole = (cells: Locator) =>
-    cells.evaluateAll((all) =>
-      all.map((cell) => {
-        const box = cell.getBoundingClientRect();
-        const range = document.createRange();
-        range.selectNodeContents(cell);
-        const text = range.getBoundingClientRect();
-        return (
-          !(cell.textContent ?? "").includes("…") &&
-          cell.scrollWidth <= cell.clientWidth + 1 &&
-          text.left >= box.left - 0.5 &&
-          text.right <= box.right + 0.5
-        );
-      }),
-    );
-  for (const [stat, text] of Object.entries(said)) {
-    for (const table of tables) {
-      const cell = await statsCell(grid, table, column, stat);
-      await expect(cell).toHaveText(text);
-      expect(await whole(cell), `${stat} in the table`).toEqual([true]);
-    }
-    const values = columnDetails(grid, column)
-      .locator("tr", { has: grid.getByRole("rowheader", { name: stat, exact: true }) })
-      .locator("td.detailsvalue");
-    await expect(values).toHaveText(tables.map(() => text));
-    for (const value of await values.all()) {
-      await expectCutWhole(value, text);
-    }
-  }
-}
 
 /**
  * A file of 20 rows whose columns each give one note in the column details:
@@ -6587,7 +5612,11 @@ async function statsPointedAt(grid: FrameLocator, table: Locator): Promise<strin
  * See the selected row of a stats `table`, by its name, in view and not under
  * the fixed heading: below the header row and above the part's bottom edge.
  */
-async function expectClearOfHeading(grid: FrameLocator, table: Locator, column: string): Promise<void> {
+async function expectClearOfHeading(
+  grid: FrameLocator,
+  table: Locator,
+  column: string,
+): Promise<void> {
   const cell = await statsCell(grid, table, column, "Column");
   await expect
     .poll(() =>
@@ -7008,7 +6037,11 @@ async function fixedHeadingIn(window: Page, grid: FrameLocator): Promise<void> {
     // Each cell's rule is read in its own colour: the header row is on the
     // grid's frame rules, and the name cells keep the panel's border.
     const inkOf = async (cell: Locator, edge: "borderBottomColor" | "borderRightColor") =>
-      inkOnScreen(window, cell, await cell.evaluate((one, prop) => getComputedStyle(one)[prop], edge));
+      inkOnScreen(
+        window,
+        cell,
+        await cell.evaluate((one, prop) => getComputedStyle(one)[prop], edge),
+      );
     const heading = part.locator("thead th").nth(stuck.heading);
     expect(
       await inkAcross(window, heading, "bottom", await inkOf(heading, "borderBottomColor")),
@@ -7321,16 +6354,7 @@ export async function expectPageSwitchKeys(
 }
 
 /**
- * How a test chooses a page that then gets the focus (`PageChoice`): a click
- * on its tab (`pointer`), or the *Switch Page* key (`command`).
- */
-export type PageChoiceBy = Exclude<PageChoice, "tab-key">;
-
-/** Each way that gives the chosen page the focus, for one test of each. */
-export const PAGE_CHOICES: readonly PageChoiceBy[] = ["pointer", "command"];
-
-/**
- * A page chosen `by` a click on its tab or a page command gets the focus
+ * A page chosen by a click on its tab gets the focus
  * (CONTEXT.md, Columns page). That focus is not [[keyboard focus]]: no focus
  * ring, and no hover card opens. The tab is open on `TALL_STATS_CSV`, on each
  * side in a comparison. A click on the cell `1` of the grid `nth`, and ↓, make
@@ -7343,16 +6367,12 @@ export async function expectPageChoiceFocus(
   window: Page,
   grid: FrameLocator,
   tables: readonly Locator[],
-  { nth = 0, by = "pointer" }: { nth?: number; by?: PageChoiceBy } = {},
+  { nth = 0 }: { nth?: number } = {},
 ): Promise<void> {
   const choose = async (page: TabPage): Promise<void> => {
-    if (by === "command") {
-      await window.keyboard.press(SWITCH_PAGE);
-    } else {
-      await pickPage(window, grid, page);
-      // The pointer goes, so a card that opens is the focus's own.
-      await leaveEditorTab(window);
-    }
+    await pickPage(window, grid, page);
+    // The pointer goes, so a card that opens is the focus's own.
+    await leaveEditorTab(window);
     await expectNoCardPastTheWait(grid, grid.getByRole("tooltip"));
   };
   const box = grid.getByRole("grid").nth(nth);
@@ -7579,97 +6599,6 @@ export function savePanel(grid: FrameLocator): Locator {
   return grid.getByRole("dialog", { name: "Save as", exact: true });
 }
 
-/** The Save as panel's *What goes in* list. */
-function saveLines(grid: FrameLocator): Locator {
-  return savePanel(grid).getByRole("list", { name: "What goes in" });
-}
-
-/** The fade at the bottom of the Save as panel's list, which shows while more is below. */
-function saveFade(grid: FrameLocator): Locator {
-  return savePanel(grid).locator(".savefade");
-}
-
-/** Tab once from the last *Format* choice of the open Save as panel. */
-async function tabFromFormat(window: Page, grid: FrameLocator): Promise<void> {
-  await savePanel(grid).getByRole("radio", { checked: true }).last().focus();
-  await window.keyboard.press("Tab");
-}
-
-/**
- * See that the open Save as panel's list is longer than about six lines, and
- * stops there (spec *the Save as panel stays short*, user stories 9–19): it
- * scrolls inside the panel, *Save…* is in view, the fade shows until the keys
- * scroll it to its end, and Tab stops on it. In a tab shorter than the panel,
- * the panel stops at the tab's bottom, and *Save…* is still in view.
- */
-export async function expectSaveListCut(
-  app: ElectronApplication,
-  window: Page,
-  grid: FrameLocator,
-): Promise<void> {
-  const panel = savePanel(grid);
-  const lines = saveLines(grid);
-  const save = panel.getByRole("button", { name: "Save…" });
-  await expect(lines).not.toContainText("Counting…");
-  const list = await lines.evaluate((ul) => ({
-    cut: ul.scrollHeight > ul.clientHeight,
-    height: ul.clientHeight,
-    // The shortest line is one line high.
-    line: Math.min(...Array.from(ul.children, (each) => each.getBoundingClientRect().height)),
-  }));
-  expect(list.cut, "the list scrolls inside the panel").toBe(true);
-  expect(list.height / list.line, "the list stops at about six lines").toBeGreaterThan(5.5);
-  expect(list.height / list.line, "the list stops at about six lines").toBeLessThan(7.5);
-  await expect(save).toBeInViewport({ ratio: 1 });
-  await expect(saveFade(grid)).toBeVisible();
-
-  const scrolled = () => lines.evaluate((ul) => ul.scrollTop);
-  await tabFromFormat(window, grid);
-  await expect(lines).toBeFocused();
-  await window.keyboard.press("ArrowDown");
-  await expect.poll(scrolled).toBeGreaterThan(0);
-  await window.keyboard.press("PageDown");
-  await window.keyboard.press("End");
-  await expect(saveFade(grid)).toBeHidden();
-  await window.keyboard.press("Home");
-  await expect(saveFade(grid)).toBeVisible();
-
-  // A tab whose bottom cuts the list at half its height: shorter than the panel,
-  // but tall enough for the panel's other parts. The 4 is the gap the panel
-  // keeps to the tab's bottom.
-  const tooTall = await panel.evaluate(
-    (box, listHeight) => box.getBoundingClientRect().bottom - listHeight / 2 + 4 - innerHeight,
-    list.height,
-  );
-  expect(tooTall, "the panel fits the full tab").toBeLessThan(0);
-  const [width, height] = await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0].getSize(),
-  );
-  await resize(app, window, width, height + Math.floor(tooTall));
-  await expect(panel).toBeVisible();
-  await expect
-    .poll(() => panel.evaluate((box) => box.getBoundingClientRect().bottom <= innerHeight))
-    .toBe(true);
-  await expect(save).toBeInViewport({ ratio: 1 });
-  await expect
-    .poll(() => lines.evaluate((ul, before) => ul.clientHeight < before, list.height))
-    .toBe(true);
-}
-
-/**
- * See that the open Save as panel's list fits: no fade, no empty space under
- * its lines, and Tab goes from *Format* past it to *Cancel* (spec *the Save as
- * panel stays short*, user stories 16, 19).
- */
-export async function expectSaveListFits(window: Page, grid: FrameLocator): Promise<void> {
-  const lines = saveLines(grid);
-  await expect(lines).not.toContainText("Counting…");
-  expect(await lines.evaluate((list) => list.scrollHeight - list.clientHeight)).toBe(0);
-  await expect(saveFade(grid)).toBeHidden();
-  await tabFromFormat(window, grid);
-  await expect(savePanel(grid).getByRole("button", { name: "Cancel" })).toBeFocused();
-}
-
 /**
  * Point at `control` until its hover card, headed `heading`, shows, and give
  * the card: the tab may draw the bar again under the pointer, which closes it.
@@ -7686,49 +6615,6 @@ async function hoverCardOf(
     await expect(card).toBeVisible({ timeout: (HOVER_WAIT + 1500) * PACE });
   }).toPass();
   return card;
-}
-
-/**
- * See that each of the bar's glyphs means one thing (spec *one bar*, stories
- * 33 to 38): the funnel in the filter box, at rest and with the focus, and on
- * nothing else; the magnifier on Go to column only; *Read as* its sliders
- * alone, with its label as its name; and the cards of *Read as* and *Refresh*
- * by the one card rule, a heading and one sentence of what each does, with no
- * browser tooltip.
- */
-export async function expectBarGlyphs(grid: FrameLocator): Promise<void> {
-  const box = grid.getByRole("textbox", { name: "Filter" });
-  const funnel = grid.locator(".filterfield .filterfunnel");
-  await expect(funnel).toBeVisible();
-  await box.focus();
-  await expect(funnel).toBeVisible();
-  await box.blur();
-  const readAs = grid.getByRole("button", { name: "Read as", exact: true });
-  await expect(readAs).toHaveText("", { useInnerText: true });
-  await expect(readAs).not.toHaveAttribute("title");
-  // Each glyph drawn once in the bar and the filter box: none stands for two controls.
-  const drawn = await grid.locator("body").evaluate(() => {
-    const paths = (svg: Element | null | undefined): string => svg?.innerHTML ?? "";
-    const funnelPaths = paths(document.querySelector(".filterfunnel"));
-    const gotoPaths = paths(document.querySelector(".lensbutton.goto svg"));
-    const readPaths = paths(document.querySelector(".lensbutton.options svg"));
-    const all = [...document.querySelectorAll(".bar svg")].map(paths);
-    const times = (wanted: string): number => all.filter((one) => one === wanted).length;
-    return {
-      distinct: new Set([funnelPaths, gotoPaths, readPaths]).size,
-      funnel: times(funnelPaths),
-      goto: times(gotoPaths),
-    };
-  });
-  expect(drawn).toEqual({ distinct: 3, funnel: 1, goto: 1 });
-
-  const readCard = await hoverCardOf(grid, readAs, "Read as");
-  await expect(readCard).toContainText(/How (the|each) file is read/);
-  await expect(readAs).toHaveAccessibleName("Read as");
-  const refresh = grid.getByRole("button", { name: "Refresh", exact: true });
-  await expect(refresh).not.toHaveAttribute("title");
-  const refreshCard = await hoverCardOf(grid, refresh, "Refresh");
-  await expect(refreshCard).toContainText(/Reads (the file|both files) again\./);
 }
 
 /**
@@ -7793,7 +6679,8 @@ export async function expectSaveAsIcon(grid: FrameLocator): Promise<void> {
 
 /**
  * Wait longer than the hover wait (`HOVER_WAIT`, 1000 ms), so a card that
- * would open has opened.
+ * would open has opened. A fixed wait, as nothing a user sees tells that a
+ * card did not open: only the time past the hover wait does.
  */
 function waitPastTheHoverWait(grid: FrameLocator): Promise<void> {
   return grid
@@ -7944,7 +6831,9 @@ export async function expectSavedNoticeGoes(window: Page, said: string): Promise
   await expect(notice.getByRole("button", { name: "Open", exact: true })).toBeVisible();
   await expect(reveal).toBeVisible();
   await notice.hover();
-  // Not scaled by PACE: VS Code's own clock runs this time, at the same speed on any machine.
+  // A fixed wait, as nothing a user sees tells that VS Code's time has gone by
+  // and the notice stayed. Not scaled by PACE: VS Code's own clock runs this
+  // time, at the same speed on any machine.
   await window.waitForTimeout(NOTICE_TIME + 2_000);
   await expect(notice).toBeVisible();
   await expect(reveal).toBeVisible();
@@ -8027,20 +6916,6 @@ export async function expectLongSaveCancelled(
   await panel.getByRole("button", { name: "Cancel" }).click();
 }
 
-/**
- * See the panel open on Parquet, Excel struck through, where the last choice
- * the workspace kept is Excel and the tab has more rows than a sheet holds.
- * Used by both specs (parity).
- */
-export async function expectRememberedExcelFalls(grid: FrameLocator): Promise<void> {
-  const panel = savePanel(grid);
-  await saveAsIcon(grid).click();
-  await expect(panel.getByRole("radio", { name: "Excel" })).toBeDisabled();
-  await expect(panel.getByRole("radio", { name: "Parquet", exact: true })).toBeChecked();
-  await expect(panel).toContainText("Excel holds 1,048,575 rows on a sheet; this is 1,048,576.");
-  await panel.getByRole("button", { name: "Cancel" }).click();
-}
-
 /** The VS Code notice that says `said`. */
 export function savedNotice(window: Page, said: string): Locator {
   return window.locator(".notification-toast").filter({ hasText: said });
@@ -8068,6 +6943,8 @@ export async function expectSaveAsCommand(
   await grid.locator(".middle").click({ position: { x: 40, y: 40 } });
   await window.keyboard.press("ControlOrMeta+S");
   await expect(panel).toBeVisible();
+  // A fixed wait, as nothing a user sees tells that a save dialog did not
+  // come and that no file was written: only time for them to come does.
   await window.waitForTimeout(1_000 * PACE);
   await expect(window.locator(".quick-input-widget")).toBeHidden();
   expect(readdirSync(folder).sort()).toEqual(before);
@@ -8140,40 +7017,4 @@ export function editorTabs(window: Page): Promise<string[]> {
     .locator(".tabs-container")
     .getByRole("tab")
     .evaluateAll((tabs) => tabs.map((tab) => tab.getAttribute("aria-label") ?? ""));
-}
-
-/** The ink of an element and of a probe set to the CSS token `--mark`, for what the mark colour is on this theme. */
-export async function inkAndMark(glyph: Locator): Promise<{ ink: string; mark: string }> {
-  return glyph.evaluate((one) => {
-    const probe = document.createElement("span");
-    probe.style.color = "var(--mark)";
-    document.body.append(probe);
-    const mark = getComputedStyle(probe).color;
-    probe.remove();
-    return { ink: getComputedStyle(one).color, mark };
-  });
-}
-
-/**
- * Each of `words` (a type word, in a header or in a stats table) has one glyph,
- * hidden from a screen reader and 12px wide. Give back each glyph's shape, so
- * the caller checks which types share one.
- */
-export async function typeGlyphShapes(words: Locator[]): Promise<string[]> {
-  const shapes: string[] = [];
-  for (const word of words) {
-    const glyph = word.locator("svg.typeglyph");
-    await expect(glyph).toHaveCount(1);
-    await expect(glyph).toHaveAttribute("aria-hidden", "true");
-    expect((await glyph.boundingBox())?.width).toBe(12);
-    shapes.push(await glyph.innerHTML());
-  }
-  return shapes;
-}
-
-/** The eight columns of `EACH_TYPE_FRAME` show seven different shapes, and `int` and `float` the same one. */
-export function expectEachTypeShape(shapes: string[]): void {
-  expect(shapes).toHaveLength(8);
-  expect(shapes[1]).toBe(shapes[2]);
-  expect(new Set(shapes).size).toBe(7);
 }

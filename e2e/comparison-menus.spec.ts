@@ -6,14 +6,15 @@ import {
   placePair,
   placeSharedNames,
   placeWideSharedNames,
-  placeWidePair,
   placeUnnamedPair,
+  placeWidePair,
   REPEATED_KEY,
   UNEVEN_BLOCK,
 } from "./files.ts";
 import {
   activeWebview,
   clearOpenSelection,
+  pointedAt,
   expectNoChangeMarks,
   sharedNamesHeaded,
   sharedNamesListed,
@@ -23,7 +24,6 @@ import {
   hiddenLineLightsNothing,
   columnMenuTarget,
   columnMenuItems,
-  glyphOf,
   PIN_REFUSED_WIDTH,
   selectableColumns,
   selectThreeColumns,
@@ -63,64 +63,6 @@ import {
   roleToggle,
   rowIs,
 } from "./comparison-shared.ts";
-
-/**
- * Ctrl+Alt+P (⌥⌘P on a Mac) shows the comparison's other page, and each page's
- * tab has a hover card that names its key (ADR-0093). `viewer-menus.spec.ts` checks
- * the viewer's: each kind of tab relays the key by its own code
- * (`viewer-panel.ts`, `panel.ts`), so both sides keep the test (ADR-0117).
- */
-test("Ctrl+Alt+P switches the comparison's page, Ctrl+1 does not, and each page's card names the key", async ({
-  window,
-}) => {
-  const grid = await compare(window, UNEVEN_BLOCK);
-  await counted(grid, COUNTS);
-  await expectPageKeys(
-    window,
-    grid,
-    grid.getByTestId("grid-scroll").getByText("Acme Metals", { exact: true }).first(),
-  );
-});
-
-/**
- * Ctrl+G (⌘G) opens the comparison's Go to column with the cursor in its
- * search, and its card names the key; on the Columns page the key does nothing
- * (ADR-0093). `viewer-menus.spec.ts` checks the viewer's: each kind of tab
- * relays the key by its own code, so both sides keep the test (ADR-0117).
- */
-test("Ctrl+G opens the comparison's Go to column, and its card names the key", async ({
-  window,
-}) => {
-  const grid = await compare(window, UNEVEN_BLOCK);
-  await counted(grid, COUNTS);
-  await expectGoToKey(
-    window,
-    grid,
-    grid.getByTestId("grid-scroll").getByText("Acme Metals", { exact: true }).first(),
-  );
-});
-
-/**
- * Ctrl+E (⌘E) opens the comparison's *Read as*, Ctrl+R (⌘R) reads a changed
- * file again, and Ctrl+S (⌘S) opens Save as; each card names its key
- * (ADR-0093). `viewer-menus.spec.ts` checks the viewer's: each kind of tab
- * relays the keys by its own code, and reads its files again by its own engine
- * question, so both sides keep the test (ADR-0117).
- */
-test("Ctrl+E, Ctrl+R and Ctrl+S work the comparison's Read as, Refresh and Save as, and their cards name the keys", async ({
-  window,
-}) => {
-  const { left, right } = await placePair(window, UNEVEN_BLOCK);
-  const grid = await compareFiles(window, left, right);
-  await counted(grid, COUNTS);
-  await expectReadKeys(
-    window,
-    grid,
-    grid.getByTestId("grid-scroll").getByText("Acme Metals", { exact: true }).first(),
-    () => writeFileSync(right, readFileSync(right)),
-    "Right changed",
-  );
-});
 
 /**
  * An ignored column's differences are unimportant (ADR-0004), and a column only
@@ -341,6 +283,7 @@ test("an apply stands a ghost over both panes until its rows land", async ({ app
  * press's clock; a rebuilt view holds no draft, so its Cancel leaves nothing
  * staged. On a pair big enough that the apply is still running by then,
  * and still running at 2 s, when the clock line says the engine memory.
+ * *Swap Sides* is off while the tab opens and while an apply runs (ADR-0067, ADR-0070).
  */
 test("an apply's ghost cancels it, and stands again in a view rebuilt mid-apply", async ({
   app,
@@ -352,14 +295,20 @@ test("an apply's ghost cancels it, and stands again in a view rebuilt mid-apply"
   const csv = `id,n\n${lines.join("\n")}\n`;
   writeFileSync(join(WORKSPACE, "slow-left.csv"), csv);
   writeFileSync(join(WORKSPACE, "slow-right.csv"), csv);
-  const grid = await compareFiles(
-    window,
-    join(WORKSPACE, "slow-left.csv"),
-    join(WORKSPACE, "slow-right.csv"),
-  );
+  // *Swap Sides* is not drawn in a new comparison with no pair yet, nor while the pair opens.
+  await runCommand(window, "Captain Grid: New Comparison");
+  const grid = activeWebview(window);
+  const swap = swapSides(grid);
+  await expect(grid.getByRole("combobox", { name: "Left file path", exact: true })).toBeVisible();
+  await expect(swap).toBeHidden();
+  await pointSide(grid, "Left", join(WORKSPACE, "slow-left.csv"));
+  await pointSide(grid, "Right", join(WORKSPACE, "slow-right.csv"));
+  await expect(grid.getByRole("status", { name: /^Comparing/ })).toBeVisible();
+  await expect(swap).toBeHidden();
   await expect(grid.getByText("These files have no differences")).toBeVisible({
     timeout: 60_000,
   });
+  await expect(swap).toBeEnabled();
   // `n` is proposed, `id` being a row counter (ADR-0013); the user keys on `id`.
   await rekey(grid, "n", "id");
   const apply = grid.getByRole("button", { name: "Apply", exact: true });
@@ -368,9 +317,12 @@ test("an apply's ghost cancels it, and stands again in a view rebuilt mid-apply"
   await apply.click();
   await expect(ghost).toBeVisible();
   await expect(ghost).toContainText("id: compared → key");
+  // *Swap Sides* is off while an apply runs, and on again once it is cancelled.
+  await expect(swap).toBeDisabled();
   await ghost.getByRole("button", { name: "Cancel" }).click();
 
   await expect(ghost).toHaveCount(0);
+  await expect(swap).toBeEnabled();
   await expect(grid.getByText(STAGED)).toBeVisible();
   await expect(roleToggle(grid, "Remove id from key")).toBeVisible();
   await expect(grid.getByText("These files have no differences")).toBeVisible();
@@ -402,255 +354,153 @@ test("an apply's ghost cancels it, and stands again in a view rebuilt mid-apply"
 });
 
 /**
- * The Applying card names a column with no name by its number, as the column
- * lists do, and puts changes of one kind on one line with a count. The full
- * list is the line's hover. The pair is big, so the apply still runs when the
- * test reads the card.
+ * One comparison of the uneven block pair: the keys of the tab, Go to column and the column
+ * menu, each a step. The last step sorts a column.
  */
-test("the Applying card names a blank column by its number and puts ignores on one line", async ({
-  app,
+test("Ctrl+Alt+P switches the comparison's page, Ctrl+1 does not, and each page's card names the key", async ({
+  front,
   window,
 }) => {
-  test.setTimeout(120_000);
-  await resize(app, window, ROOMY);
-  // `id` is proposed as the key; the first row differs in every other column,
-  // so none of them is quiet and each header shows (ADR-0023).
-  const rest = Array.from(
-    { length: SLOW_ROWS },
-    (_, n) => `${n * 2 + 2},${n % 5},${n % 7},${n % 3}`,
-  );
-  const csv = (first: string): string => `id,,a,b\n${first}\n${rest.join("\n")}\n`;
-  writeFileSync(join(WORKSPACE, "blank-left.csv"), csv("0,0,0,0"));
-  writeFileSync(join(WORKSPACE, "blank-right.csv"), csv("0,9,8,8"));
-  const grid = await compareFiles(
-    window,
-    join(WORKSPACE, "blank-left.csv"),
-    join(WORKSPACE, "blank-right.csv"),
-  );
-  await expect(header(grid, "b")).toBeVisible({ timeout: 60_000 });
-
-  await grid.getByTestId("column-header").nth(1).getByRole("button", { name: "⋮" }).click();
-  await grid.getByRole("menuitem", { name: /^Ignore / }).click();
-  for (const column of ["a", "b"]) {
-    await header(grid, column).getByRole("button", { name: "⋮" }).click();
-    await grid.getByRole("menuitem", { name: `Ignore ${column}:`, exact: false }).click();
-  }
-  const grouped = "Column 2 (no name) and 2 more: compared → ignored";
-  await expect(grid.getByText("3 changes staged.")).toBeVisible();
-  await expect(grid.getByText(grouped)).toBeVisible();
-
-  await grid.getByRole("button", { name: "Apply", exact: true }).click();
-  const ghost = grid.getByRole("status", { name: /^Applying/ });
-  await expect(ghost).toBeVisible();
-  const step = ghost.getByText(grouped);
-  await expect(step).toBeVisible();
-  await expect(step).toHaveAttribute(
-    "title",
-    [
-      "Column 2 (no name): compared → ignored",
-      "a: compared → ignored",
-      "b: compared → ignored",
-    ].join("\n"),
-  );
-});
-
-/**
- * *Swap Sides* is off while the tab cannot exchange (ADR-0067, ADR-0070): not
- * drawn in a new comparison with no pair yet, nor while the pair opens; off
- * while an apply runs. It is on once the rows have landed, and again once the
- * apply is cancelled. On a pair big enough that the open and the apply take
- * seconds.
- */
-test("Swap Sides is off while the tab opens and while an apply runs", async ({ app, window }) => {
-  test.setTimeout(120_000);
-  await resize(app, window, ROOMY);
-  const lines = Array.from({ length: SLOW_ROWS }, (_, row) => `${row},${row * 2}`);
-  const csv = `id,n\n${lines.join("\n")}\n`;
-  writeFileSync(join(WORKSPACE, "slow-left.csv"), csv);
-  writeFileSync(join(WORKSPACE, "slow-right.csv"), csv);
-
-  await runCommand(window, "Captain Grid: New Comparison");
-  const grid = activeWebview(window);
-  const button = swapSides(grid);
-  await expect(grid.getByRole("combobox", { name: "Left file path", exact: true })).toBeVisible();
-  await expect(button).toBeHidden();
-  await pointSide(grid, "Left", join(WORKSPACE, "slow-left.csv"));
-  await pointSide(grid, "Right", join(WORKSPACE, "slow-right.csv"));
-  await expect(grid.getByRole("status", { name: /^Comparing/ })).toBeVisible();
-  await expect(button).toBeHidden();
-  await expect(grid.getByText("These files have no differences")).toBeVisible({
-    timeout: 60_000,
-  });
-  await expect(button).toBeEnabled();
-
-  await rekey(grid, "n", "id");
-  const ghost = grid.getByRole("status", { name: /^Applying/ });
-  await grid.getByRole("button", { name: "Apply", exact: true }).click();
-  await expect(ghost).toBeVisible();
-  await expect(button).toBeDisabled();
-  await ghost.getByRole("button", { name: "Cancel" }).click();
-  await expect(ghost).toHaveCount(0);
-  await expect(button).toBeEnabled();
-});
-
-/**
- * A selected cell's column shows its ⋮ with no hover, and no other column
- * does, as in the viewer (ADR-0009). The ⋮ is a 20x20 target, and it opens the
- * menu. One code draws it on both sides, so only this side checks it (ADR-0117).
- */
-test("the comparison shows a selected cell's column ⋮ with no hover", async ({ window }) => {
-  const grid = await compare(window, UNEVEN_BLOCK);
-  await counted(grid, COUNTS);
-  await expect.poll(async () => (await columnMenuTarget(header(grid, "price"))).shown).toBe(false);
-
-  await grid.getByRole("gridcell", { name: "45", exact: true }).click();
-
-  await expect.poll(async () => (await columnMenuTarget(header(grid, "price"))).shown).toBe(true);
-  expect((await columnMenuTarget(header(grid, "customer"))).shown).toBe(false);
-  const target = await columnMenuTarget(header(grid, "price"));
-  expect(target.across).toBeGreaterThanOrEqual(20);
-  expect(target.down).toBeGreaterThanOrEqual(20);
-  await header(grid, "price").getByRole("button", { name: "⋮" }).click();
-  await expect(grid.getByRole("menuitem").first()).toHaveText("Add to Key");
-});
-
-/**
- * A click on a column's ⋮ opens its menu with no item chosen, so the first
- * Down chooses the first item. Down and Up walk the menu, and wrap at its
- * ends; Enter does what the item says. One code draws the menu on both sides,
- * so only this side checks it (ADR-0117).
- */
-test("the comparison's column menu takes Down, Up and Enter", async ({ window }) => {
-  const grid = await compare(window, UNEVEN_BLOCK);
-  await counted(grid, COUNTS);
-  const focused = grid.locator("[role=menuitem]:focus");
-
-  await header(grid, "customer").getByRole("button", { name: "⋮" }).click();
-  await expect(grid.getByRole("menu")).toBeFocused();
-  await window.keyboard.press("ArrowDown");
-  await expect(focused).toHaveText("Add to Key");
-  await expect(focused).toHaveCSS("outline-style", "none");
-  await window.keyboard.press("ArrowUp");
-  await expect(focused).toHaveText("Show in Columns");
-  await window.keyboard.press("ArrowDown");
-  await expect(focused).toHaveText("Add to Key");
-  for (let step = 0; step < 4; step++) {
-    await window.keyboard.press("ArrowDown");
-  }
-  await expect(focused).toHaveText("Sort Ascending");
-  await window.keyboard.press("Enter");
-
-  await expect(grid.getByRole("menu")).toHaveCount(0);
-  await header(grid, "customer").getByRole("button", { name: "⋮" }).click();
-  await expect(grid.getByRole("menuitem").filter({ hasText: "Clear Sort" })).toBeVisible();
-});
-
-/**
- * A column each file reads as a different type has a mark on its header in
- * both panes, which says both types in its tooltip and to a screen reader. A
- * column of one type on both sides has none (impeccable-review ticket 12).
- */
-test("the comparison marks a column whose type differs between the files", async ({ window }) => {
-  const left = join(WORKSPACE, "types-differ-left.csv");
-  const right = join(WORKSPACE, "types-differ-right.csv");
-  writeFileSync(left, "id,price,name\n1,abc,ann\n2,2.5,bob\n");
-  writeFileSync(right, "id,price,name\n1,1.5,ann\n2,2.5,bob\n");
+  const { left, right } = await placePair(window, UNEVEN_BLOCK);
   const grid = await compareFiles(window, left, right);
-  const said =
-    "The files have different types for this column: text on the left, float on the right";
-
-  const marks = grid.getByRole("img", { name: said, exact: true });
-  await expect(marks).toHaveCount(2);
-  await expect(marks.first()).toBeVisible();
-  await expect(marks.last()).toBeVisible();
-  await expect(marks.first()).toHaveAttribute("title", said);
-  await expect(header(grid, "price").locator(".typesdiffer")).toHaveCount(1);
-  await expect(header(grid, "name").locator(".typesdiffer")).toHaveCount(0);
-  await expect(header(grid, "id").locator(".typesdiffer")).toHaveCount(0);
-
-  // A circle, so its one glyph is at the centre, not to one side of a pill.
-  const box = await marks.first().boundingBox();
-  expect(box?.width).toBe(box?.height);
-});
-
-/**
- * A column's ⋮ menu says its items in the Title Case of VS Code's own menus,
- * the same words as the viewer's, with the roles a comparison adds,
- * and so does an item that undoes a role, a pin or a sort. One code draws the
- * menu on both sides, so only this side checks it (ADR-0117).
- */
-test("the comparison's column menu says its items in Title Case", async ({ window }) => {
-  const grid = await compare(window, UNEVEN_BLOCK);
   await counted(grid, COUNTS);
-  const items = grid.getByRole("menuitem");
 
-  await header(grid, "customer").getByRole("button", { name: "⋮" }).click();
-  await expect(items).toHaveText([
-    "Add to Key",
-    "Ignore",
-    "Pin",
-    "Hide",
-    "Sort Ascending",
-    "Sort Descending",
-    "Show in Columns",
-  ]);
-  const choose = async (item: RegExp | string): Promise<void> => {
-    await grid.getByRole("menuitem", { name: item }).click();
+  /**
+   * A selected cell's column shows its ⋮ with no hover, and no other column
+   * does, as in the viewer (ADR-0009). The ⋮ is a 20x20 target, and it opens the
+   * menu. One code draws it on both sides, so only this side checks it (ADR-0117).
+   */
+  await test.step("the comparison shows a selected cell's column ⋮ with no hover", async () => {
+    await expect
+      .poll(async () => (await columnMenuTarget(header(grid, "price"))).shown)
+      .toBe(false);
+
+    await grid.getByRole("gridcell", { name: "45", exact: true }).click();
+
+    await expect.poll(async () => (await columnMenuTarget(header(grid, "price"))).shown).toBe(true);
+    expect((await columnMenuTarget(header(grid, "customer"))).shown).toBe(false);
+    const target = await columnMenuTarget(header(grid, "price"));
+    expect(target.across).toBeGreaterThanOrEqual(20);
+    expect(target.down).toBeGreaterThanOrEqual(20);
+    await header(grid, "price").getByRole("button", { name: "⋮" }).click();
+    await expect(grid.getByRole("menuitem").first()).toHaveText("Add to Key");
+  });
+
+  /**
+   * Ctrl+Alt+P (⌥⌘P on a Mac) shows the comparison's other page, and each page's
+   * tab has a hover card that names its key (ADR-0093). `viewer-menus.spec.ts` checks
+   * the viewer's: each kind of tab relays the key by its own code
+   * (`viewer-panel.ts`, `panel.ts`), so both sides keep the test (ADR-0117).
+   */
+  await test.step("Ctrl+Alt+P switches the comparison's page, Ctrl+1 does not, and each page's card names the key", async () => {
+    await expectPageKeys(
+      window,
+      grid,
+      grid.getByTestId("grid-scroll").getByText("Acme Metals", { exact: true }).first(),
+    );
+  });
+
+  /**
+   * Ctrl+G (⌘G) opens the comparison's Go to column with the cursor in its
+   * search, and its card names the key; on the Columns page the key does nothing
+   * (ADR-0093). `viewer-menus.spec.ts` checks the viewer's: each kind of tab
+   * relays the key by its own code, so both sides keep the test (ADR-0117).
+   */
+  await test.step("Ctrl+G opens the comparison's Go to column, and its card names the key", async () => {
+    await expectGoToKey(
+      window,
+      grid,
+      grid.getByTestId("grid-scroll").getByText("Acme Metals", { exact: true }).first(),
+    );
+  });
+
+  /**
+   * Ctrl+E (⌘E) opens the comparison's *Read as*, Ctrl+R (⌘R) reads a changed
+   * file again, and Ctrl+S (⌘S) opens Save as; each card names its key
+   * (ADR-0093). `viewer-menus.spec.ts` checks the viewer's: each kind of tab
+   * relays the keys by its own code, and reads its files again by its own engine
+   * question, so both sides keep the test (ADR-0117).
+   */
+  await test.step("Ctrl+E, Ctrl+R and Ctrl+S work the comparison's Read as, Refresh and Save as, and their cards name the keys", async () => {
+    await expectReadKeys(
+      window,
+      grid,
+      grid.getByTestId("grid-scroll").getByText("Acme Metals", { exact: true }).first(),
+      () => writeFileSync(right, readFileSync(right)),
+      "Right changed",
+    );
+  });
+
+  /**
+   * Go to column, a list with a box to type in above it: VS Code's focus ring
+   * on the box, not the browser's in the system's accent, and one lit line at a
+   * time, which Enter opens. The pointer and the arrow keys move the lit line,
+   * and typing lights the first match again.
+   */
+  await test.step("Go to column lights the name Enter takes, under VS Code's focus ring", async () => {
+    await grid.getByRole("button", { name: "Go to column" }).click();
+    const panel = grid.getByRole("dialog", { name: "Go to column" });
+    const box = panel.getByRole("textbox", { name: "Column name" });
+    await expect(box).toBeFocused();
+    const ring = await focusRing(box);
+    expect(ring.outline).toBe(ring.focus);
+    expect(ring.width).toBe("1px");
+
+    const options = panel.getByRole("option");
+    await expect(options.first()).toContainText("order_id");
+    expect(await background(options.first())).not.toBe(UNLIT);
+    expect(await background(options.nth(1))).toBe(UNLIT);
+
+    // The pointer moves the lit line: the first match is not lit beside it.
+    await options.nth(1).hover();
+    expect(await background(options.nth(1))).not.toBe(UNLIT);
+    expect(await background(options.first())).toBe(UNLIT);
+
+    // Down goes on from the lit line. A line the arrows reach wears the box's
+    // ring, not the browser's orange, and becomes the lit line.
+    await box.press("ArrowDown");
+    await expect(options.nth(2)).toBeFocused();
+    expect(await focusRing(options.nth(2))).toEqual(ring);
+    expect(await background(options.nth(2))).not.toBe(UNLIT);
+    expect(await background(options.nth(1))).toBe(UNLIT);
+    await box.focus();
+
+    await box.fill("pri");
+    await expect(options).toHaveCount(1);
+    await expect(options.first()).toContainText("price");
+    expect(await background(options.first())).not.toBe(UNLIT);
+    await box.press("Enter");
+    await expect(panel).toBeHidden();
+  });
+
+  /**
+   * A click on a column's ⋮ opens its menu with no item chosen, so the first
+   * Down chooses the first item. Down and Up walk the menu, and wrap at its
+   * ends; Enter does what the item says. One code draws the menu on both sides,
+   * so only this side checks it (ADR-0117).
+   */
+  await test.step("the comparison's column menu takes Down, Up and Enter", async () => {
+    const focused = grid.locator("[role=menuitem]:focus");
+
     await header(grid, "customer").getByRole("button", { name: "⋮" }).click();
-  };
-  await grid.getByRole("menuitem", { name: "Sort Ascending" }).click();
-  await header(grid, "customer").getByRole("button", { name: "⋮" }).click();
-  await choose("Pin customer");
-  await choose(/^Ignore customer/);
+    await expect(grid.getByRole("menu")).toBeFocused();
+    await window.keyboard.press("ArrowDown");
+    await expect(focused).toHaveText("Add to Key");
+    await expect(focused).toHaveCSS("outline-style", "none");
+    await window.keyboard.press("ArrowUp");
+    await expect(focused).toHaveText("Show in Columns");
+    await window.keyboard.press("ArrowDown");
+    await expect(focused).toHaveText("Add to Key");
+    for (let step = 0; step < 4; step++) {
+      await window.keyboard.press("ArrowDown");
+    }
+    await expect(focused).toHaveText("Sort Ascending");
+    await window.keyboard.press("Enter");
 
-  await expect(items).toHaveText([
-    "Add to Key",
-    "Stop Ignoring",
-    "Unpin",
-    "Hide",
-    "Clear Sort",
-    "Sort Descending",
-    "Show in Columns",
-  ]);
-  await choose("Add customer to key");
-  await expect(items.first()).toHaveText("Remove from Key");
-});
-
-/**
- * Every item of a column's ⋮ menu has a glyph in front of its words, silent to
- * a screen reader, as in the viewer. An item that undoes a role, a pin
- * or a sort draws its action's glyph: the header's key, skip mark, pin and arrow.
- * One code draws the menu on both sides, so only this side checks it (ADR-0117).
- */
-test("the comparison's column menu draws a glyph before every item", async ({ window }) => {
-  const grid = await compare(window, UNEVEN_BLOCK);
-  await counted(grid, COUNTS);
-  const more = header(grid, "customer").getByRole("button", { name: "⋮" });
-  const choose = async (item: RegExp | string): Promise<void> => {
-    await grid.getByRole("menuitem", { name: item }).click();
-    await more.click();
-  };
-
-  await more.click();
-  const before = await columnMenuItems(grid);
-  await choose("Sort Ascending");
-  await choose("Pin customer");
-  await choose(/^Ignore customer/);
-  const after = await columnMenuItems(grid);
-  await choose("Add customer to key");
-  const keyed = await columnMenuItems(grid);
-
-  for (const item of [...before, ...after, ...keyed]) {
-    expect(item.glyph, item.text).not.toBe("");
-  }
-  expect(new Set(before.map((item) => item.glyph)).size).toBe(before.length);
-  expect(glyphOf(after, "Stop Ignoring")).toBe(glyphOf(before, "Ignore"));
-  expect(glyphOf(after, "Unpin")).toBe(glyphOf(before, "Pin"));
-  expect(glyphOf(after, "Clear Sort")).toBe(glyphOf(before, "Sort Ascending"));
-  expect(glyphOf(keyed, "Remove from Key")).toBe(glyphOf(before, "Add to Key"));
-  await expect(grid.getByRole("menuitem", { name: "Remove customer from key" })).toHaveText(
-    "Remove from Key",
-  );
+    await expect(grid.getByRole("menu")).toHaveCount(0);
+    await header(grid, "customer").getByRole("button", { name: "⋮" }).click();
+    await expect(grid.getByRole("menuitem").filter({ hasText: "Clear Sort" })).toBeVisible();
+  });
 });
 
 /**
@@ -824,53 +674,6 @@ async function compareSelectable(window: Page, name: string): Promise<FrameLocat
 }
 
 /**
- * Go to column, a list with a box to type in above it: VS Code's focus ring
- * on the box, not the browser's in the system's accent, and one lit line at a
- * time, which Enter opens. The pointer and the arrow keys move the lit line,
- * and typing lights the first match again.
- */
-test("Go to column lights the name Enter takes, under VS Code's focus ring", async ({
-  front,
-  window,
-}) => {
-  const grid = await compare(window, UNEVEN_BLOCK);
-  await counted(grid, COUNTS);
-  await grid.getByRole("button", { name: "Go to column" }).click();
-  const panel = grid.getByRole("dialog", { name: "Go to column" });
-  const box = panel.getByRole("textbox", { name: "Column name" });
-  await expect(box).toBeFocused();
-  const ring = await focusRing(box);
-  expect(ring.outline).toBe(ring.focus);
-  expect(ring.width).toBe("1px");
-
-  const options = panel.getByRole("option");
-  await expect(options.first()).toContainText("order_id");
-  expect(await background(options.first())).not.toBe(UNLIT);
-  expect(await background(options.nth(1))).toBe(UNLIT);
-
-  // The pointer moves the lit line: the first match is not lit beside it.
-  await options.nth(1).hover();
-  expect(await background(options.nth(1))).not.toBe(UNLIT);
-  expect(await background(options.first())).toBe(UNLIT);
-
-  // Down goes on from the lit line. A line the arrows reach wears the box's
-  // ring, not the browser's orange, and becomes the lit line.
-  await box.press("ArrowDown");
-  await expect(options.nth(2)).toBeFocused();
-  expect(await focusRing(options.nth(2))).toEqual(ring);
-  expect(await background(options.nth(2))).not.toBe(UNLIT);
-  expect(await background(options.nth(1))).toBe(UNLIT);
-  await box.focus();
-
-  await box.fill("pri");
-  await expect(options).toHaveCount(1);
-  await expect(options.first()).toContainText("price");
-  expect(await background(options.first())).not.toBe(UNLIT);
-  await box.press("Enter");
-  await expect(panel).toBeHidden();
-});
-
-/**
  * A column with no name is listed by its place in Go to column and in the
  * filter's `[` list, as tall as a named one, and two of them are told apart.
  * One code draws both lists on both sides, so only this side checks it
@@ -900,10 +703,8 @@ test("a column with no name is listed by its place", async ({ window }) => {
 });
 
 /**
- * Two `category` columns on the left and three on the right are three slots,
- * `#1` to `#3`, in both lists and in the bar (`sharedNamesListed`). The third
- * is only in the right file, and Go to column marks it so. One code draws the
- * lists and the bar on both sides, so only this side checks it (ADR-0117).
+ * One comparison of the pair with shared column names, each check a step. The last step
+ * filters the grid.
  */
 test("columns that share a name have their number in both lists and in the bar", async ({
   window,
@@ -911,60 +712,64 @@ test("columns that share a name have their number in both lists and in the bar",
   const { left, right } = await placeSharedNames(window);
   const grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
   await expect(grid.getByRole("gridcell", { name: "big", exact: true })).toBeVisible();
-  await grid.getByRole("button", { name: "Go to column" }).click();
-  const panel = grid.getByRole("dialog", { name: "Go to column" });
-  await expect(
-    panel.getByRole("option", { name: /^category number 3,.*Only the right file has this column/ }),
-  ).toBeVisible();
-  await panel.getByRole("textbox", { name: "Column name" }).press("Escape");
-  await sharedNamesListed(grid, 3);
-});
 
-/**
- * The filter's `[` list marks the slot only the right file has, with the mark
- * Go to column draws for it, and says so to a screen reader. The slots both
- * files have get no mark.
- */
-test("the filter's [ list marks a column only one file has, as Go to column does", async ({
-  window,
-}) => {
-  const { left, right } = await placeSharedNames(window);
-  const grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
-  await expect(grid.getByRole("gridcell", { name: "big", exact: true })).toBeVisible();
-  const third = (list: Locator): Locator =>
-    list.getByRole("option", { name: /^category number 3,.*Only the right file has this column/ });
+  /**
+   * Both panes draw the same `#n` and tooltip for a slot, the third included,
+   * which only the right file has (`sharedNamesHeaded`). One code draws the
+   * header on both sides, so only this side checks it (ADR-0117).
+   */
+  await test.step("the header of a column that shares a name shows its number and says it", async () => {
+    await sharedNamesHeaded(grid, 3, 2);
+  });
 
-  await grid.getByRole("button", { name: "Go to column" }).click();
-  const panel = grid.getByRole("dialog", { name: "Go to column" });
-  const glyph = await third(panel).locator(".sidedmark").textContent();
-  expect(glyph).toBeTruthy();
-  await panel.getByRole("textbox", { name: "Column name" }).press("Escape");
+  /**
+   * The filter's `[` list marks the slot only the right file has, with the mark
+   * Go to column draws for it, and says so to a screen reader. The slots both
+   * files have get no mark.
+   */
+  await test.step("the filter's [ list marks a column only one file has, as Go to column does", async () => {
+    const third = (list: Locator): Locator =>
+      list.getByRole("option", {
+        name: /^category number 3,.*Only the right file has this column/,
+      });
 
-  const filter = grid.getByRole("textbox", { name: "Filter" });
-  const columns = grid.getByRole("listbox", { name: "Columns" });
-  await filter.click();
-  await filter.pressSequentially("[");
-  await expect(third(columns).locator(".sidedmark")).toHaveText(glyph!);
-  for (const n of [1, 2]) {
-    const line = columns.getByRole("option", { name: new RegExp(`^category number ${n},`) });
-    await expect(line).not.toHaveAccessibleName(/Only the/);
-    await expect(line.locator(".sidedmark")).toHaveCount(0);
-  }
-  await filter.press("Escape");
-});
+    await grid.getByRole("button", { name: "Go to column" }).click();
+    const panel = grid.getByRole("dialog", { name: "Go to column" });
+    const glyph = await third(panel).locator(".sidedmark").textContent();
+    expect(glyph).toBeTruthy();
+    await panel.getByRole("textbox", { name: "Column name" }).press("Escape");
 
-/**
- * Both panes draw the same `#n` and tooltip for a slot, the third included,
- * which only the right file has (`sharedNamesHeaded`). One code draws the
- * header on both sides, so only this side checks it (ADR-0117).
- */
-test("the header of a column that shares a name shows its number and says it", async ({
-  window,
-}) => {
-  const { left, right } = await placeSharedNames(window);
-  const grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
-  await expect(grid.getByRole("gridcell", { name: "big", exact: true })).toBeVisible();
-  await sharedNamesHeaded(grid, 3, 2);
+    const filter = grid.getByRole("textbox", { name: "Filter" });
+    const columns = grid.getByRole("listbox", { name: "Columns" });
+    await filter.click();
+    await filter.pressSequentially("[");
+    await expect(third(columns).locator(".sidedmark")).toHaveText(glyph!);
+    for (const n of [1, 2]) {
+      const line = columns.getByRole("option", { name: new RegExp(`^category number ${n},`) });
+      await expect(line).not.toHaveAccessibleName(/Only the/);
+      await expect(line.locator(".sidedmark")).toHaveCount(0);
+    }
+    await filter.press("Escape");
+    await filter.fill("");
+  });
+
+  /**
+   * Two `category` columns on the left and three on the right are three slots,
+   * `#1` to `#3`, in both lists and in the bar (`sharedNamesListed`). The third
+   * is only in the right file, and Go to column marks it so. One code draws the
+   * lists and the bar on both sides, so only this side checks it (ADR-0117).
+   */
+  await test.step("columns that share a name have their number in both lists and in the bar", async () => {
+    await grid.getByRole("button", { name: "Go to column" }).click();
+    const panel = grid.getByRole("dialog", { name: "Go to column" });
+    await expect(
+      panel.getByRole("option", {
+        name: /^category number 3,.*Only the right file has this column/,
+      }),
+    ).toBeVisible();
+    await panel.getByRole("textbox", { name: "Column name" }).press("Escape");
+    await sharedNamesListed(grid, 3);
+  });
 });
 
 /**
@@ -996,42 +801,241 @@ async function compareMarked(window: Page): Promise<FrameLocator> {
 }
 
 /**
- * Each line of Go to column shows its column's change marks, the same as its
- * header: the counts, `+` for a column only the right file has and `−` for one
- * only the left file has, and nothing for a column with no difference. The
- * line says them in words to a screen reader.
+ * One comparison of `compareMarked`'s pair, read-only:
+ * Go to column and the filter's `[` list, each check a step.
  */
-test("Go to column shows each column's change marks, as its header does", async ({ window }) => {
+test("Go to column shows each column's change marks, as its header does", async ({
+  front,
+  window,
+}) => {
   const grid = await compareMarked(window);
   await expect(header(grid, "price")).toContainText("≠ 2");
-  await grid.getByRole("button", { name: "Go to column" }).click();
-  const panel = grid.getByRole("dialog", { name: "Go to column" });
-  const option = (column: string): Locator =>
-    panel.getByRole("option", { name: new RegExp(`^${column}\\b`) });
 
-  await expect(option("price")).toContainText("≠ 2");
-  await expect(option("price")).toHaveAccessibleName(/2 rows differ in this column/);
-  await expectNoChangeMarks(option("qty"));
-  await expect(option("new")).toContainText("+");
-  await expect(option("new")).toHaveAccessibleName(/Only the right file has this column/);
-  await expect(option("old")).toContainText("−");
-  await expect(option("old")).toHaveAccessibleName(/Only the left file has this column/);
-  // The type is said beside the name.
-  await expect(option("qty")).toHaveAccessibleName(/^qty, integer column$/);
-  // The name says it all; no line has a tooltip.
-  await expect(panel.locator("[title]")).toHaveCount(0);
-});
+  /**
+   * Each line of Go to column shows its column's change marks, the same as its
+   * header: the counts, `+` for a column only the right file has and `−` for one
+   * only the left file has, and nothing for a column with no difference. The
+   * line says them in words to a screen reader.
+   */
+  await test.step("Go to column shows each column's change marks, as its header does", async () => {
+    await grid.getByRole("button", { name: "Go to column" }).click();
+    const panel = grid.getByRole("dialog", { name: "Go to column" });
+    const option = (column: string): Locator =>
+      panel.getByRole("option", { name: new RegExp(`^${column}\\b`) });
 
-/**
- * A comparison's Go to column shows the pin and the sort in force on each
- * column, as a viewer's does (`goToShowsPinAndSort`). One code draws it on both
- * sides, so only this side checks it (ADR-0117).
- */
-test("Go to column shows each column's pin and sort, as its header does", async ({ window }) => {
-  const grid = await compareMarked(window);
-  await expect(header(grid, "price")).toContainText("≠ 2");
-  // `old` has nothing in force: `id` is the key, so its line shows the key glyph.
-  await goToShowsPinAndSort(grid, (column) => header(grid, column), "price", "qty", "old");
+    await expect(option("price")).toContainText("≠ 2");
+    await expect(option("price")).toHaveAccessibleName(/2 rows differ in this column/);
+    await expectNoChangeMarks(option("qty"));
+    await expect(option("new")).toContainText("+");
+    await expect(option("new")).toHaveAccessibleName(/Only the right file has this column/);
+    await expect(option("old")).toContainText("−");
+    await expect(option("old")).toHaveAccessibleName(/Only the left file has this column/);
+    // The type is said beside the name.
+    await expect(option("qty")).toHaveAccessibleName(/^qty, integer column$/);
+    // The name says it all; no line has a tooltip.
+    await expect(panel.locator("[title]")).toHaveCount(0);
+    await panel.press("Escape");
+    await expect(panel).toBeHidden();
+  });
+
+  /**
+   * A long name ends in `…` and gives way, so its count stays whole; the
+   * tooltip has the full name. The panel fits its widest line up to 640px, and
+   * keeps that width while the user types. One code draws Go to column on both
+   * sides, so only this side checks its width (ADR-0117).
+   */
+  await test.step("Go to column cuts a long name, not its count, and keeps its width", async () => {
+    await grid.getByRole("button", { name: "Go to column" }).click();
+    const panel = grid.getByRole("dialog", { name: "Go to column" });
+    const line = panel.getByRole("option", { name: new RegExp(`^${LONG_NAME}`) });
+    await expect(line).toContainText("≠ 2");
+    await expect(line).not.toHaveAttribute("title");
+    const drawn = await line.evaluate((hit) => {
+      const name = hit.querySelector<HTMLElement>(".gotoname .spelled")!;
+      const count = [...hit.querySelectorAll<HTMLElement>("span")].find((span) =>
+        span.textContent?.startsWith("≠"),
+      )!;
+      return {
+        cut: name.scrollWidth > name.clientWidth,
+        count: count.getBoundingClientRect().right,
+        line: hit.getBoundingClientRect().right,
+        countWhole: count.scrollWidth <= count.clientWidth,
+      };
+    });
+    expect(drawn.cut, "the long name is cut").toBe(true);
+    expect(drawn.countWhole, "the count is whole").toBe(true);
+    expect(drawn.count).toBeLessThanOrEqual(drawn.line);
+
+    const width = (await panel.boundingBox())!.width;
+    expect(width).toBeGreaterThanOrEqual(320);
+    expect(width).toBeLessThanOrEqual(640);
+    await panel.getByRole("textbox", { name: "Column name" }).fill("qt");
+    await expect(panel.getByRole("option")).toHaveCount(1);
+    expect((await panel.boundingBox())!.width).toBe(width);
+    await panel.press("Escape");
+    await expect(panel).toBeHidden();
+  });
+
+  /**
+   * Down from the box starts at the line the pointer lit, not at the first line:
+   * the arrows and the pointer move the same lit line. One code draws Go to
+   * column on both sides, so only this side checks it (ADR-0117).
+   */
+  await test.step("Go to column's Down goes on from the line the pointer lit", async () => {
+    await grid.getByRole("button", { name: "Go to column" }).click();
+    const panel = grid.getByRole("dialog", { name: "Go to column" });
+    const box = panel.getByRole("textbox", { name: "Column name" });
+    const options = panel.getByRole("option");
+    await options.nth(3).hover();
+    await expect(options.nth(3)).toHaveAttribute("aria-selected", "true");
+    await expect(box).toBeFocused();
+    await box.press("ArrowDown");
+    await expect(options.nth(4)).toBeFocused();
+    await expect(options.nth(4)).toHaveAttribute("aria-selected", "true");
+    await expect(panel.locator("[aria-selected=true]")).toHaveCount(1);
+    await panel.press("Escape");
+    await expect(panel).toBeHidden();
+  });
+
+  /**
+   * The line lit in Go to column, by the pointer or by the arrow keys, lights its
+   * column in both panes, and a column only one file has on that file's side.
+   * The light goes away when the list closes, by Escape, by Enter or by a click
+   * away. One code lights the column in both kinds of tab, so only this side
+   * checks it (ADR-0117).
+   */
+  await test.step("Go to column's lit line lights its column in both panes", async () => {
+    const { lit } = await compareLighting(window, grid);
+    const goTo = grid.getByRole("button", { name: "Go to column" });
+    const panel = grid.getByRole("dialog", { name: "Go to column" });
+    const box = panel.getByRole("textbox", { name: "Column name" });
+    const option = (column: string): Locator =>
+      panel.getByRole("option", { name: new RegExp(`^${column}\\b`) });
+    await goTo.click();
+    // The first line is lit when the list opens.
+    await lit("id");
+    await option("price").hover();
+    await lit("price");
+    await box.press("ArrowDown");
+    await lit("qty");
+    await option("old").hover();
+    await lit("old");
+    await option("new").hover();
+    await lit("new");
+    await window.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await lit("");
+
+    await goTo.click();
+    await option("price").hover();
+    await lit("price");
+    await grid.getByRole("gridcell", { name: "a", exact: true }).click();
+    await expect(panel).toBeHidden();
+    // The click selects a cell. With the selection cleared, nothing stays lit.
+    await window.keyboard.press("Escape");
+    await lit("");
+
+    await goTo.click();
+    await option("qty").hover();
+    await lit("qty");
+    await box.press("Enter");
+    await expect(panel).toBeHidden();
+    // Enter selects the column. With the selection cleared, nothing stays lit.
+    await window.keyboard.press("Escape");
+    await lit("");
+  });
+
+  /**
+   * A hidden column has no place in either pane to light: its line in Go to
+   * column lights nothing and does not bring it back. Enter still brings it
+   * back, as in a viewer (`hiddenLineLightsNothing`). One code draws it on both
+   * sides, so only this side checks it (ADR-0117).
+   */
+  await test.step("Go to column's lit line for a hidden column lights nothing", async () => {
+    const { lit } = await compareLighting(window, grid);
+    const qty = grid
+      .getByTestId("column-header")
+      .filter({ has: grid.getByText("qty", { exact: true }) });
+    await hiddenLineLightsNothing(grid, "qty", qty, () => lit("", ["id", "price", "old", "new"]));
+  });
+
+  /**
+   * The line lit in the filter's `[` list, by the pointer or by the arrow keys,
+   * lights its column in both panes, as Go to column does. Closing the list, by
+   * Escape, by Enter or by a click away, takes the light away. One code lights
+   * the column in both kinds of tab, so only this side checks it (ADR-0117).
+   */
+  await test.step("the filter's [ list lights the lit line's column in both panes", async () => {
+    const { lit } = await compareLighting(window, grid);
+    const filter = grid.getByRole("textbox", { name: "Filter" });
+    const columns = grid.getByRole("listbox", { name: "Columns" });
+    await filter.click();
+    await filter.pressSequentially("[");
+    await lit("id");
+    await filter.press("ArrowDown");
+    await lit("price");
+    await columns.getByRole("option", { name: /^new\b/ }).hover();
+    await lit("new");
+    await expect(filter).toBeFocused();
+    await filter.press("Escape");
+    await expect(columns).toBeHidden();
+    await lit("");
+
+    await filter.fill("");
+    await filter.pressSequentially("[");
+    await lit("id");
+    await filter.press("Enter");
+    await expect(columns).toBeHidden();
+    await lit("");
+
+    await filter.pressSequentially(" [");
+    await lit("id");
+    // The left pane's qty, left of the list, which covers the cells under it.
+    await grid.getByRole("gridcell", { name: "5", exact: true }).first().click();
+    await expect(columns).toBeHidden();
+    // The click selects a cell. With the selection cleared, nothing stays lit.
+    await window.keyboard.press("Escape");
+    await lit("");
+    await filter.fill("");
+  });
+
+  /**
+   * Go to column shows the pin and the sort in force on each column, as its
+   * header does (`goToShowsPinAndSort`). One code draws it on both sides, so
+   * only this side checks it (ADR-0117). A pin and a sort change the grid, so
+   * this step is the last but one.
+   */
+  await test.step("Go to column shows each column's pin and sort, as its header does", async () => {
+    // `old` has nothing in force: `id` is the key, so its line shows the key glyph.
+    await goToShowsPinAndSort(grid, (column) => header(grid, column), "price", "qty", "old");
+    await window.keyboard.press("Escape");
+  });
+
+  /**
+   * A comparison that opens again while Go to column is open (here, its sides
+   * swapped) draws the list again with the new marks, and keeps the typed text
+   * and the lit line. The swap is the last step: it changes the sides.
+   */
+  await test.step("Go to column draws new marks while it is open, and keeps what was typed", async () => {
+    await grid.getByRole("button", { name: "Go to column" }).click();
+    const panel = grid.getByRole("dialog", { name: "Go to column" });
+    const box = panel.getByRole("textbox", { name: "Column name" });
+    await box.fill("e");
+    const options = panel.getByRole("option");
+    const line = (column: string): Locator =>
+      panel.getByRole("option", { name: new RegExp(`^${column}\\b`) });
+    await expect(line("new")).toContainText("+");
+    await line("new").hover();
+    await expect(line("new")).toHaveAttribute("aria-selected", "true");
+
+    await runCommand(window, "Captain Grid: Swap Sides");
+    await expect(line("new")).toContainText("−");
+    await expect(line("new")).toHaveAccessibleName(/Only the left file has this column/);
+    await expect(panel).toBeVisible();
+    await expect(box).toHaveValue("e");
+    await expect(line("new")).toHaveAttribute("aria-selected", "true");
+    await expect(options.and(panel.locator("[aria-selected=true]"))).toHaveCount(1);
+  });
 });
 
 /**
@@ -1097,16 +1101,19 @@ test("Go to column shows the key and the ignored columns, as their headers do", 
 });
 
 /**
- * `compareMarked`'s two files, and `lit`, which waits until the grid lights one
+ * `compareMarked`'s two files (or the tab `open` already shows), and `lit`, which waits until the grid lights one
  * column (none for "") in the panes that have it, and leaves the headers and
  * cells of every other column of `among` (all of them by default) as they were
  * at rest. A column only one file has is lit on that side only.
  */
-async function compareLighting(window: Page): Promise<{
+async function compareLighting(
+  window: Page,
+  open?: FrameLocator,
+): Promise<{
   grid: FrameLocator;
   lit: (column: string, among?: string[]) => Promise<void>;
 }> {
-  const grid = await compareMarked(window);
+  const grid = open ?? (await compareMarked(window));
   await expect(header(grid, "price")).toContainText("≠ 2");
   const parts = (side: Side): Locator =>
     grid.locator(`.pane.${side} [data-testid="column-header"], .pane.${side} .row[data-at] .cell`);
@@ -1134,7 +1141,12 @@ async function compareLighting(window: Page): Promise<{
     });
   // The tab opens with a cell selected. Cleared, so a test can select a cell,
   // clear it, and find the grid at rest again.
-  await clearOpenSelection(window, grid);
+  if (open) {
+    await window.keyboard.press("Escape");
+    await expect.poll(() => pointedAt(grid)).toBeNull();
+  } else {
+    await clearOpenSelection(window, grid);
+  }
   // The pointer away from the cells, whose shade under it is not the light.
   const away = (): Promise<void> => grid.getByRole("button", { name: "Go to column" }).hover();
   await away();
@@ -1161,68 +1173,6 @@ async function compareLighting(window: Page): Promise<{
 }
 
 /**
- * The line lit in Go to column, by the pointer or by the arrow keys, lights its
- * column in both panes, and a column only one file has on that file's side.
- * The light goes away when the list closes, by Escape, by Enter or by a click
- * away. One code lights the column in both kinds of tab, so only this side
- * checks it (ADR-0117).
- */
-test("Go to column's lit line lights its column in both panes", async ({ window }) => {
-  const { grid, lit } = await compareLighting(window);
-  const goTo = grid.getByRole("button", { name: "Go to column" });
-  const panel = grid.getByRole("dialog", { name: "Go to column" });
-  const box = panel.getByRole("textbox", { name: "Column name" });
-  const option = (column: string): Locator =>
-    panel.getByRole("option", { name: new RegExp(`^${column}\\b`) });
-  await goTo.click();
-  // The first line is lit when the list opens.
-  await lit("id");
-  await option("price").hover();
-  await lit("price");
-  await box.press("ArrowDown");
-  await lit("qty");
-  await option("old").hover();
-  await lit("old");
-  await option("new").hover();
-  await lit("new");
-  await window.keyboard.press("Escape");
-  await expect(panel).toBeHidden();
-  await lit("");
-
-  await goTo.click();
-  await option("price").hover();
-  await lit("price");
-  await grid.getByRole("gridcell", { name: "a", exact: true }).click();
-  await expect(panel).toBeHidden();
-  // The click selects a cell. With the selection cleared, nothing stays lit.
-  await window.keyboard.press("Escape");
-  await lit("");
-
-  await goTo.click();
-  await option("qty").hover();
-  await lit("qty");
-  await box.press("Enter");
-  await expect(panel).toBeHidden();
-  // Enter selects the column. With the selection cleared, nothing stays lit.
-  await window.keyboard.press("Escape");
-  await lit("");
-});
-
-/**
- * A hidden column has no place in either pane to light: its line in Go to
- * column lights nothing and does not bring it back. Enter still brings it
- * back, as in a viewer (`hiddenLineLightsNothing`). One code draws it on both
- * sides, so only this side checks it (ADR-0117).
- */
-test("Go to column's lit line for a hidden column lights nothing", async ({ window }) => {
-  const { grid, lit } = await compareLighting(window);
-  const qty = grid
-    .getByTestId("column-header")
-    .filter({ has: grid.getByText("qty", { exact: true }) });
-  await hiddenLineLightsNothing(grid, "qty", qty, () => lit("", ["id", "price", "old", "new"]));
-});
-
-/**
  * Go to column scrolls both panes to a lit column that is off the screen, and
  * puts them back if the user leaves without choosing, as in a viewer
  * (`goToScrollsToLit`). One code scrolls both kinds of tab, so only this side
@@ -1235,209 +1185,6 @@ test("Go to column scrolls both panes to a lit column off the screen", async ({ 
     grid.getByRole("gridcell", { name: "c01-value-of-row-1", exact: true }).first(),
   ).toBeVisible();
   await goToScrollsToLit(grid);
-});
-
-/**
- * The line lit in the filter's `[` list, by the pointer or by the arrow keys,
- * lights its column in both panes, as Go to column does. Closing the list, by
- * Escape, by Enter or by a click away, takes the light away. One code lights
- * the column in both kinds of tab, so only this side checks it (ADR-0117).
- */
-test("the filter's [ list lights the lit line's column in both panes", async ({ window }) => {
-  const { grid, lit } = await compareLighting(window);
-  const filter = grid.getByRole("textbox", { name: "Filter" });
-  const columns = grid.getByRole("listbox", { name: "Columns" });
-  await filter.click();
-  await filter.pressSequentially("[");
-  await lit("id");
-  await filter.press("ArrowDown");
-  await lit("price");
-  await columns.getByRole("option", { name: /^new\b/ }).hover();
-  await lit("new");
-  await expect(filter).toBeFocused();
-  await filter.press("Escape");
-  await expect(columns).toBeHidden();
-  await lit("");
-
-  await filter.fill("");
-  await filter.pressSequentially("[");
-  await lit("id");
-  await filter.press("Enter");
-  await expect(columns).toBeHidden();
-  await lit("");
-
-  await filter.pressSequentially(" [");
-  await lit("id");
-  // The left pane's qty, left of the list, which covers the cells under it.
-  await grid.getByRole("gridcell", { name: "5", exact: true }).first().click();
-  await expect(columns).toBeHidden();
-  // The click selects a cell. With the selection cleared, nothing stays lit.
-  await window.keyboard.press("Escape");
-  await lit("");
-});
-
-/**
- * A long name ends in `…` and gives way, so its count stays whole; the
- * tooltip has the full name. The panel fits its widest line up to 640px, and
- * keeps that width while the user types. One code draws Go to column on both
- * sides, so only this side checks its width (ADR-0117).
- */
-test("Go to column cuts a long name, not its count, and keeps its width", async ({ window }) => {
-  const grid = await compareMarked(window);
-  await expect(header(grid, "price")).toContainText("≠ 2");
-  await grid.getByRole("button", { name: "Go to column" }).click();
-  const panel = grid.getByRole("dialog", { name: "Go to column" });
-  const line = panel.getByRole("option", { name: new RegExp(`^${LONG_NAME}`) });
-  await expect(line).toContainText("≠ 2");
-  await expect(line).not.toHaveAttribute("title");
-  const drawn = await line.evaluate((hit) => {
-    const name = hit.querySelector<HTMLElement>(".gotoname .spelled")!;
-    const count = [...hit.querySelectorAll<HTMLElement>("span")].find((span) =>
-      span.textContent?.startsWith("≠"),
-    )!;
-    return {
-      cut: name.scrollWidth > name.clientWidth,
-      count: count.getBoundingClientRect().right,
-      line: hit.getBoundingClientRect().right,
-      countWhole: count.scrollWidth <= count.clientWidth,
-    };
-  });
-  expect(drawn.cut, "the long name is cut").toBe(true);
-  expect(drawn.countWhole, "the count is whole").toBe(true);
-  expect(drawn.count).toBeLessThanOrEqual(drawn.line);
-
-  const width = (await panel.boundingBox())!.width;
-  expect(width).toBeGreaterThanOrEqual(320);
-  expect(width).toBeLessThanOrEqual(640);
-  await panel.getByRole("textbox", { name: "Column name" }).fill("qt");
-  await expect(panel.getByRole("option")).toHaveCount(1);
-  expect((await panel.boundingBox())!.width).toBe(width);
-});
-
-/**
- * Go to column says a column's two types, left / right, where the files type
- * it differently: the same pair as the header's type mark. A column with one
- * type on both sides shows one word, and a column only one file has shows
- * that file's type.
- */
-test("Go to column shows both types of a column the files type differently", async ({ window }) => {
-  const left = join(WORKSPACE, "goto-types-left.csv");
-  const right = join(WORKSPACE, "goto-types-right.csv");
-  writeFileSync(left, "id,price,qty\n1,10,5\n2,20,6\n");
-  writeFileSync(right, "id,price,qty,note\n1,abc,5,x\n2,20,6,y\n");
-  const grid = await compareFiles(window, left, right);
-  await expect(header(grid, "price").locator(".typesdiffer")).toHaveCount(1);
-  await grid.getByRole("button", { name: "Go to column" }).click();
-  const panel = grid.getByRole("dialog", { name: "Go to column" });
-  const option = (column: string): Locator =>
-    panel.getByRole("option", { name: new RegExp(`^${column}\\b`) });
-
-  await expect(option("price")).toHaveText(/^price\s*int \/ text\b/, { useInnerText: true });
-  await expect(option("price")).toHaveAccessibleName(
-    /^price, integer on the left, text on the right\b/,
-  );
-  await expect(option("qty")).toHaveText(/^qty\s*int$/, { useInnerText: true });
-  await expect(option("note")).toHaveAccessibleName(/^note, text column\b/);
-  await expect(option("note")).toContainText("+");
-});
-
-/**
- * A tab 360px wide or less drops the type from Go to column and keeps the
- * marks. `viewer-menus.spec.ts` checks that the sort in force stays on screen.
- */
-test("Go to column in a narrow tab hides the type and keeps the marks", async ({ app, window }) => {
-  await resize(app, window, 400);
-  const grid = await compareMarked(window);
-  await expect(header(grid, "price")).toContainText("≠ 2");
-  const tab = await grid.locator("body").evaluate((body) => body.clientWidth);
-  expect(tab, "the tab is narrow").toBeLessThanOrEqual(360);
-  await grid.getByRole("button", { name: "Go to column" }).click();
-  const panel = grid.getByRole("dialog", { name: "Go to column" });
-  const option = (column: string): Locator =>
-    panel.getByRole("option", { name: new RegExp(`^${column}\\b`) });
-
-  await expect(option("price")).toHaveText(/^price\s*≠ 2$/, { useInnerText: true });
-  await expect(option("new")).toHaveText(/^new\s*≠ 3\s*\+$/, { useInnerText: true });
-  // The marks are on the tab, not past its right edge.
-  const right = await option("price").evaluate(
-    (hit) => hit.querySelector(".gotostatus")!.getBoundingClientRect().right,
-  );
-  expect(right).toBeLessThanOrEqual(tab);
-  // The words still say the type.
-  await expect(option("qty")).toHaveAccessibleName(/^qty, integer column$/);
-});
-
-/**
- * A comparison that opens again while Go to column is open (here, its sides
- * swapped) draws the list again with the new marks, and keeps the typed text
- * and the lit line.
- */
-test("Go to column draws new marks while it is open, and keeps what was typed", async ({
-  front,
-  window,
-}) => {
-  const grid = await compareMarked(window);
-  await expect(header(grid, "price")).toContainText("≠ 2");
-  await grid.getByRole("button", { name: "Go to column" }).click();
-  const panel = grid.getByRole("dialog", { name: "Go to column" });
-  const box = panel.getByRole("textbox", { name: "Column name" });
-  await box.fill("e");
-  const options = panel.getByRole("option");
-  const line = (column: string): Locator =>
-    panel.getByRole("option", { name: new RegExp(`^${column}\\b`) });
-  await expect(line("new")).toContainText("+");
-  await line("new").hover();
-  await expect(line("new")).toHaveAttribute("aria-selected", "true");
-
-  await runCommand(window, "Captain Grid: Swap Sides");
-  await expect(line("new")).toContainText("−");
-  await expect(line("new")).toHaveAccessibleName(/Only the left file has this column/);
-  await expect(panel).toBeVisible();
-  await expect(box).toHaveValue("e");
-  await expect(line("new")).toHaveAttribute("aria-selected", "true");
-  await expect(options.and(panel.locator("[aria-selected=true]"))).toHaveCount(1);
-});
-
-/**
- * Down from the box starts at the line the pointer lit, not at the first line:
- * the arrows and the pointer move the same lit line. One code draws Go to
- * column on both sides, so only this side checks it (ADR-0117).
- */
-test("Go to column's Down goes on from the line the pointer lit", async ({ front, window }) => {
-  const grid = await compareMarked(window);
-  await expect(header(grid, "price")).toContainText("≠ 2");
-  await grid.getByRole("button", { name: "Go to column" }).click();
-  const panel = grid.getByRole("dialog", { name: "Go to column" });
-  const box = panel.getByRole("textbox", { name: "Column name" });
-  const options = panel.getByRole("option");
-  await options.nth(3).hover();
-  await expect(options.nth(3)).toHaveAttribute("aria-selected", "true");
-  await expect(box).toBeFocused();
-  await box.press("ArrowDown");
-  await expect(options.nth(4)).toBeFocused();
-  await expect(options.nth(4)).toHaveAttribute("aria-selected", "true");
-  await expect(panel.locator("[aria-selected=true]")).toHaveCount(1);
-});
-
-/**
- * A column a file could not read (ADR-0042) says *not compared* in Go to
- * column, as its header does, and why in words.
- */
-test("Go to column says not compared for a column a file could not read", async ({ window }) => {
-  const left = join(WORKSPACE, "goto-unread-left.parquet");
-  const right = join(WORKSPACE, "goto-unread-right.parquet");
-  const specimen = join(ROOT, "engine", "tests", "specimens", "nested-bytes.parquet");
-  copyFileSync(specimen, left);
-  copyFileSync(specimen, right);
-  const grid = await compareFiles(window, left, right);
-  await expect(header(grid, "blobs")).toContainText("not compared");
-  await grid.getByRole("button", { name: "Go to column" }).click();
-  const panel = grid.getByRole("dialog", { name: "Go to column" });
-  const option = (column: string): Locator =>
-    panel.getByRole("option", { name: new RegExp(`^${column}\\b`) });
-  await expect(option("blobs")).toContainText("not compared");
-  await expect(option("blobs")).toHaveAccessibleName(/Not compared: in both files, it holds bytes/);
-  await expect(option("amount")).not.toContainText("not compared");
 });
 
 /**

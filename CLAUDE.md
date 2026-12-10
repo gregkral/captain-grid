@@ -89,6 +89,13 @@ round-trip, the drawing. Logic (a count format, a wording, a list filter) goes
 to `node --test` (`make test-ts`, part of `make check`), over an exported pure
 function (ADR-0117).
 
+The suite has a budget of 7 minutes of wall time; each run prints its time
+against it. Each test pays about 5 s to open and close its window. So add a
+new check as a `test.step` to a test that already opens the same file or pair
+before you add a new test. Give the step a title that says what it checks.
+Keep a test's own steps to about 30 s. A check that changes state a later
+step would see (a restart, a setting, Save as) goes last, or gets its own test.
+
 On macOS, `make test-e2e` runs the suite in a Docker container, off the
 developer's screen (ADR-0079, the UI suite runs in a container). Run the suite
 only by this target. Run `make test-e2e-mac`, `make test-e2e-slow` and

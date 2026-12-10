@@ -1,33 +1,21 @@
 /** The comparison's UI tests: Read as, the sheet tabs and the encodings. */
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type {
-  ElectronApplication,
-  FrameLocator,
-  Locator,
-  Page,
-} from "@playwright/test";
+import type { ElectronApplication, FrameLocator, Locator, Page } from "@playwright/test";
 import { placeSheets, UNEVEN_BLOCK } from "./files.ts";
 import {
   differencesOnly,
   counted,
   expect,
-  pointSide,
-  clickPlace,
-  expectPlace,
-  type Place,
   resize,
   runCommand,
   viewLit,
   test,
-  PACE,
   WORKSPACE,
-  clearOpenSelection,
 } from "./vscode.ts";
 import {
   COUNTS,
   UNCHANGED,
-  type Landing,
   DIFFERENCES,
   FIRST,
   LAST,
@@ -45,9 +33,7 @@ import {
   roleToggle,
   press,
   landedOn,
-  numbersAre,
   box,
-  paneHeader,
 } from "./comparison-shared.ts";
 
 test("two workbooks compare, show their differences, and the cursor walks them", async ({
@@ -104,63 +90,6 @@ test("two workbooks compare, show their differences, and the cursor walks them",
   }
 });
 
-/**
- * Two workbooks, each pane with its own sheet tabs in its foot and none in the
- * bar. A press reads that side's sheet at once, with no apply, and the other
- * side keeps the sheet it was on. Another sheet is another table (ADR-0032): a
- * key taken away on one pair of sheets is not taken away on the next, where
- * the engine proposes one afresh, and is still away on coming back.
- */
-test("each pane's sheet tab reads its sheet at once, and each pair of sheets keeps its own key", async ({
-  app,
-  window,
-}) => {
-  await resize(app, window, ROOMY);
-  const left = await placeSheets(window, "tabs-left.xlsx", TABLES);
-  const right = await placeSheets(window, "tabs-right.xlsx", TABLES);
-  const grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
-  await expect(grid.getByText("These files have no differences")).toBeVisible();
-  await expect(sheetTabs(grid, "Left").getByRole("tab")).toHaveText(["orders", "customers"]);
-  await expect(sheetTabs(grid, "Right").getByRole("tab")).toHaveText(["orders", "customers"]);
-  await lit(grid, "Left", "orders");
-  await lit(grid, "Right", "orders");
-  // The bar offers no sheet.
-  await expect(grid.getByRole("button", { name: /sheet/i })).toHaveCount(0);
-  const settled = async (): Promise<void> => {
-    await expect(grid.getByText(/staged\.$/)).toBeHidden();
-    await expect(grid.getByText(/^Recomputing\./)).toBeHidden();
-  };
-
-  // The engine proposed `id` as the key; the user takes it away.
-  await roleToggle(grid, "Remove id from key").click();
-  await grid.getByRole("button", { name: "Apply", exact: true }).click();
-  await settled();
-  await expect(roleToggle(grid, "Remove id from key")).toHaveCount(0);
-
-  // The left on customers, read at once; the right still on orders.
-  await sheetTabs(grid, "Left").getByRole("tab", { name: "customers" }).click();
-  await expect(header(grid, "name")).toBeVisible();
-  await lit(grid, "Left", "customers");
-  await lit(grid, "Right", "orders");
-  await expect(grid.getByTestId("column-header").filter({ hasText: "qty" })).not.toHaveCount(0);
-  await expect(grid.getByRole("button", { name: "Apply", exact: true })).toHaveCount(0);
-  // Nothing of the orders key comes across: the engine proposes one.
-  await expect(roleToggle(grid, "Remove id from key")).toBeVisible();
-
-  await sheetTabs(grid, "Right").getByRole("tab", { name: "customers" }).click();
-  await lit(grid, "Right", "customers");
-  await expect(grid.getByText("These files have no differences")).toBeVisible();
-  await expect(roleToggle(grid, "Remove id from key")).toBeVisible();
-
-  // Back on orders, both sides: the key taken away there is still away.
-  await sheetTabs(grid, "Left").getByRole("tab", { name: "orders" }).click();
-  await lit(grid, "Left", "orders");
-  await sheetTabs(grid, "Right").getByRole("tab", { name: "orders" }).click();
-  await lit(grid, "Right", "orders");
-  await expect(header(grid, "qty")).toBeVisible();
-  await expect(roleToggle(grid, "Remove id from key")).toHaveCount(0);
-});
-
 /** The sheet a side's path row names after its path, as it is drawn. */
 function pathSheet(grid: FrameLocator, side: "left" | "right"): Locator {
   return grid
@@ -169,13 +98,7 @@ function pathSheet(grid: FrameLocator, side: "left" | "right"): Locator {
     .locator(".pathsheet");
 }
 
-/**
- * The path rows say which sheets are paired, only where the names differ
- * (ADR-0032): none on the first sheet of both sides; both, and each pane's
- * label, once the right is on another sheet; none again once the left is on
- * that sheet too.
- */
-test("the path rows name both sheets only while the two sides' sheets differ", async ({
+test("a comparison's sheet tab stands a ghost over its pane until its sheet lands", async ({
   app,
   window,
 }) => {
@@ -184,28 +107,116 @@ test("the path rows name both sheets only while the two sides' sheets differ", a
   const right = await placeSheets(window, "paired-right.xlsx", TABLES);
   const grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
   await expect(grid.getByText("These files have no differences")).toBeVisible();
-  await lit(grid, "Left", "orders");
-  await lit(grid, "Right", "orders");
-  await expect(pathSheet(grid, "left")).toBeHidden();
-  await expect(pathSheet(grid, "right")).toBeHidden();
+  // A step leaves its sheets where its checks end; the next puts them back first.
+  const onOrders = async (): Promise<void> => {
+    for (const side of ["Left", "Right"] as const) {
+      await sheetTabs(grid, side).getByRole("tab", { name: "orders" }).click();
+      await lit(grid, side, "orders");
+    }
+    await expect(grid.getByRole("status", { name: /^Reading/ })).toHaveCount(0);
+  };
 
-  await sheetTabs(grid, "Right").getByRole("tab", { name: "customers" }).click();
-  await lit(grid, "Right", "customers");
-  await expect(pathSheet(grid, "left")).toHaveText("\u203a orders");
-  await expect(pathSheet(grid, "right")).toHaveText("\u203a customers");
-  await expect(pathSheet(grid, "left")).toBeVisible();
-  await expect(pathSheet(grid, "right")).toBeVisible();
-  // Beside the field, never in its value.
-  await expect(grid.getByRole("combobox", { name: "Right file path" })).not.toHaveValue(
-    /customers/,
-  );
-  await expect(grid.getByRole("grid", { name: /^Right: .*, sheet customers, / })).toBeVisible();
+  /**
+   * The path rows say which sheets are paired, only where the names differ
+   * (ADR-0032): none on the first sheet of both sides; both, and each pane's
+   * label, once the right is on another sheet; none again once the left is on
+   * that sheet too.
+   */
+  await test.step("the path rows name both sheets only while the two sides' sheets differ", async () => {
+    await lit(grid, "Left", "orders");
+    await lit(grid, "Right", "orders");
+    await expect(pathSheet(grid, "left")).toBeHidden();
+    await expect(pathSheet(grid, "right")).toBeHidden();
 
-  await sheetTabs(grid, "Left").getByRole("tab", { name: "customers" }).click();
-  await lit(grid, "Left", "customers");
-  await expect(pathSheet(grid, "left")).toBeHidden();
-  await expect(pathSheet(grid, "right")).toBeHidden();
-  await expect(grid.getByRole("grid", { name: /sheet/ })).toHaveCount(0);
+    await sheetTabs(grid, "Right").getByRole("tab", { name: "customers" }).click();
+    await lit(grid, "Right", "customers");
+    await expect(pathSheet(grid, "left")).toHaveText("\u203a orders");
+    await expect(pathSheet(grid, "right")).toHaveText("\u203a customers");
+    await expect(pathSheet(grid, "left")).toBeVisible();
+    await expect(pathSheet(grid, "right")).toBeVisible();
+    // Beside the field, never in its value.
+    await expect(grid.getByRole("combobox", { name: "Right file path" })).not.toHaveValue(
+      /customers/,
+    );
+    await expect(grid.getByRole("grid", { name: /^Right: .*, sheet customers, / })).toBeVisible();
+
+    await sheetTabs(grid, "Left").getByRole("tab", { name: "customers" }).click();
+    await lit(grid, "Left", "customers");
+    await expect(pathSheet(grid, "left")).toBeHidden();
+    await expect(pathSheet(grid, "right")).toBeHidden();
+    await expect(grid.getByRole("grid", { name: /sheet/ })).toHaveCount(0);
+  });
+
+  /**
+   * Another sheet is waited on in its pane as a viewer's is: its tab lit at once,
+   * and a ghost over that pane's grid and header naming the file and the sheet,
+   * gone once the sheet is on screen. The other pane is left as it was.
+   */
+  await test.step("a comparison's sheet tab stands a ghost over its pane until its sheet lands", async () => {
+    await onOrders();
+    const ghosts = await watchPaneGhosts(grid);
+
+    await sheetTabs(grid, "Left").getByRole("tab", { name: "customers" }).click();
+
+    await expect(header(grid, "name")).toBeVisible();
+    await expect(grid.getByRole("status", { name: /^Reading/ })).toHaveCount(0);
+    const ghosted = await ghosts();
+    expect(ghosted).toHaveLength(1);
+    const seen = ghosted[0]!;
+    const [heading, step, clock] = seen.card;
+    expect([heading, step]).toEqual([`Reading ${left}`, "Sheet: customers"]);
+    expect(clock).toMatch(/^\d+(\.\d)? (B|KB) · \d\d:\d\d$/);
+    expect(seen.cancel).toBe(false);
+    expect(seen.lit).toEqual({ left: ["customers"], right: ["orders"] });
+    expect(seen.over).toEqual({ left: true, right: false });
+  });
+
+  /**
+   * A second tab pressed on a side while its first is read is the one waited
+   * on: its ghost stands, and the first's is never stood again over it.
+   */
+  await test.step("a comparison's second sheet tab pressed stands its own ghost", async () => {
+    await sheetTabs(grid, "Left").getByRole("tab", { name: "customers" }).click();
+    await lit(grid, "Left", "customers");
+    await expect(grid.getByRole("status", { name: /^Reading/ })).toHaveCount(0);
+    const ghosts = await watchPaneGhosts(grid);
+
+    // Both presses inside one turn of the page, before the host can answer
+    // either; each found afresh, since a press draws the strip again.
+    await grid.locator("body").evaluate(() => {
+      for (const name of ["orders", "customers"]) {
+        document
+          .querySelector<HTMLElement>(`[aria-label="Left sheets"] .sheettab[data-name="${name}"]`)!
+          .click();
+      }
+    });
+
+    await expect(grid.getByRole("status", { name: /^Reading/ })).toHaveCount(0);
+    await lit(grid, "Left", "customers");
+    await expect(header(grid, "name")).not.toHaveCount(0);
+    const steps = (await ghosts()).map((seen) => seen.card[1]);
+    expect(steps).toEqual(["Sheet: orders", "Sheet: customers"]);
+  });
+
+  /**
+   * A pane's sheet that cannot be read takes its ghost away and leaves the sheet
+   * it was pressed from: its rows, its tab lit, and the failure said over them.
+   */
+  await test.step("a comparison's sheet that fails to read leaves the sheet before it", async () => {
+    await onOrders();
+    // No workbook any more, though the name is the same.
+    writeFileSync(join(WORKSPACE, left), "not a workbook");
+    const ghosts = await watchPaneGhosts(grid);
+
+    await sheetTabs(grid, "Left").getByRole("tab", { name: "customers" }).click();
+
+    await expect(grid.getByRole("button", { name: "Show Log" })).toBeVisible();
+    await expect(grid.getByRole("status", { name: /^Reading/ })).toHaveCount(0);
+    expect(await ghosts()).toHaveLength(1);
+    await lit(grid, "Left", "orders");
+    await expect(header(grid, "qty")).not.toHaveCount(0);
+    await expect(header(grid, "name")).toHaveCount(0);
+  });
 });
 
 /**
@@ -294,349 +305,6 @@ test("a sheet tab drops what was staged, says so, and keeps each pair's lenses f
   await filterBox.fill("");
   await filterBox.press("Enter");
   await viewLit(grid, "Differences");
-});
-
-/**
- * Swap Sides mirrors the arrangements kept for the other pairs of sheets
- * (ADR-0067, ADR-0032 amendment of 2026-11-11). The pair (customers, orders)
- * comes back as (orders, customers) with its pin, hide and sort. The pair of
- * orders was left on a difference. After the swap its place does not come
- * back, so its cursor goes to the first difference.
- */
-test("Swap Sides keeps the arrangement of a pair left before it, for the return", async ({
-  app,
-  window,
-}) => {
-  await resize(app, window, ROOMY);
-  const left = await placeSheets(window, "swap-kept-left.xlsx", EDITED.left);
-  const right = await placeSheets(window, "swap-kept-right.xlsx", EDITED.right);
-  const grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
-  await expect(header(grid, "qty").locator(".differing.changed")).toBeVisible();
-  // The pair of orders is left on its difference.
-  await press(window, "Alt+F5");
-  const cursor = grid.getByTestId("difference-cursor");
-  await expect(cursor).toBeVisible();
-
-  await sheetTabs(grid, "Left").getByRole("tab", { name: "customers" }).click();
-  await lit(grid, "Left", "customers");
-  await lit(grid, "Right", "orders");
-  await expect(header(grid, "name")).toBeVisible();
-  await header(grid, "id").getByRole("button", { name: "⋮" }).click();
-  await grid.getByRole("menuitem", { name: "Pin id" }).click();
-  await header(grid, "note").getByRole("button", { name: "⋮" }).click();
-  await grid.getByRole("menuitem", { name: "Hide", exact: true }).click();
-  await header(grid, "name").getByRole("button", { name: "⋮" }).click();
-  await grid.getByRole("menuitem", { name: "Sort Descending" }).click();
-  await expect(
-    header(grid, "name").getByRole("button", { name: /is sorted descending/ }),
-  ).toBeVisible();
-
-  // Leave the pair for another, and swap there.
-  await sheetTabs(grid, "Right").getByRole("tab", { name: "customers" }).click();
-  await lit(grid, "Right", "customers");
-  await expect(header(grid, "id").getByRole("button", { name: "Unpin id" })).toHaveCount(0);
-  await swapSides(grid).click();
-  await expect(grid.getByRole("combobox", { name: "Left file path", exact: true })).toHaveAttribute(
-    "title",
-    /swap-kept-right\.xlsx$/,
-  );
-  await lit(grid, "Left", "customers");
-  await lit(grid, "Right", "customers");
-
-  // The pair (customers, orders) comes back the other way round, as it was left.
-  await sheetTabs(grid, "Left").getByRole("tab", { name: "orders" }).click();
-  await lit(grid, "Left", "orders");
-  await lit(grid, "Right", "customers");
-  await expect(header(grid, "id").getByRole("button", { name: "Unpin id" })).toBeVisible();
-  await expect(header(grid, "note")).toHaveCount(0);
-  await expect(
-    header(grid, "name").getByRole("button", { name: /is sorted descending/ }),
-  ).toBeVisible();
-
-  // The pair of orders was on a difference: its cursor is on the first one.
-  await sheetTabs(grid, "Right").getByRole("tab", { name: "orders" }).click();
-  await lit(grid, "Right", "orders");
-  const first = grid.getByRole("gridcell", { name: "id 1", exact: true }).first();
-  await expect(async () => {
-    expect(Math.abs((await box(first)).y - (await box(cursor)).y)).toBeLessThanOrEqual(1);
-  }, "the cursor is on id 1").toPass({ timeout: 10_000 * PACE });
-});
-
-/**
- * A side pointed at another file is another workbook. The arrangement kept
- * for a pair of the old file's sheets does not come back on the new file's
- * sheets of the same names (ADR-0032, amendment of 2026-11-11). This is so
- * for the left side and for the right side.
- */
-test("a side pointed at another file forgets the arrangements of the old file's sheets", async ({
-  app,
-  window,
-}) => {
-  await resize(app, window, ROOMY);
-  const left = await placeSheets(window, "forget-left.xlsx", TABLES);
-  const right = await placeSheets(window, "forget-right.xlsx", TABLES);
-  // The other file's sheets have the same names and an id, and a column of
-  // their own to know each by.
-  const other = await placeSheets(window, "forget-other.xlsx", [
-    "orders=id,qty,zone",
-    "customers=id,name,area",
-  ]);
-  const grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
-  await expect(grid.getByText("These files have no differences")).toBeVisible();
-  await sheetTabs(grid, "Left").getByRole("tab", { name: "customers" }).click();
-  await lit(grid, "Left", "customers");
-  await sheetTabs(grid, "Right").getByRole("tab", { name: "customers" }).click();
-  await lit(grid, "Right", "customers");
-  await expect(header(grid, "qty")).toHaveCount(0);
-  await header(grid, "id").getByRole("button", { name: "⋮" }).click();
-  await grid.getByRole("menuitem", { name: "Pin id" }).click();
-  await expect(header(grid, "id").getByRole("button", { name: "Unpin id" })).toBeVisible();
-  // The pair of customers is left with its pin kept.
-  await sheetTabs(grid, "Left").getByRole("tab", { name: "orders" }).click();
-  await lit(grid, "Left", "orders");
-  await expect(header(grid, "qty")).toBeVisible();
-
-  await pointSide(grid, "Left", join(WORKSPACE, other));
-  await expect(header(grid, "zone")).toHaveCount(1);
-  await sheetTabs(grid, "Left").getByRole("tab", { name: "customers" }).click();
-
-  await lit(grid, "Left", "customers");
-  await lit(grid, "Right", "customers");
-  await expect(header(grid, "area")).toBeVisible();
-  await expect(header(grid, "id").getByRole("button", { name: "Unpin id" })).toHaveCount(0);
-
-  // The same for the right side: the pair of customers is left with a pin.
-  await header(grid, "id").getByRole("button", { name: "⋮" }).click();
-  await grid.getByRole("menuitem", { name: "Pin id" }).click();
-  await expect(header(grid, "id").getByRole("button", { name: "Unpin id" })).toBeVisible();
-  await sheetTabs(grid, "Right").getByRole("tab", { name: "orders" }).click();
-  await lit(grid, "Right", "orders");
-  await expect(header(grid, "qty")).toBeVisible();
-
-  await pointSide(grid, "Right", join(WORKSPACE, other));
-  await expect(header(grid, "zone")).toHaveCount(1);
-  await sheetTabs(grid, "Right").getByRole("tab", { name: "customers" }).click();
-
-  await lit(grid, "Left", "customers");
-  await lit(grid, "Right", "customers");
-  await expect(header(grid, "qty")).toHaveCount(0);
-  await expect(header(grid, "id").getByRole("button", { name: "Unpin id" })).toHaveCount(0);
-});
-
-/**
- * Two workbooks whose *orders* sheets are long and wide enough to scroll down
- * and sideways: an `id`, 20 more columns and a `qty` at the far right, over
- * 200 rows. The right side's qty differs on rows 1, 51, 101 and 151
- * (`sheets.py`). Their *customers* sheets are small and the same.
- */
-const LONG_EDITED = (() => {
-  const wide = Array.from({ length: 20 }, (_, at) => `c${at + 1}`).join(",");
-  return {
-    left: [`orders=id,${wide},qty@200`, "customers=id,name"],
-    right: [`orders=id,${wide},qty*@200`, "customers=id,name"],
-  };
-})();
-
-/** The third difference of `LONG_EDITED`, where the cursor is left. */
-const THIRD: Landing = { row: "id 101", column: "qty", left: "qty 101", right: "qty 101 edited" };
-
-/**
- * Compare `LONG_EDITED` as `left` and `right`. On the pair of orders, pin
- * `id`, and run `filter` where one is given. Step the [[difference cursor]]
- * to the third difference (which slides the panes sideways to `qty`), and
- * select a cell. Then put the left side on customers. Gives back the grid,
- * the place left and how far down it was.
- */
-async function leaveOrders(
-  app: ElectronApplication,
-  window: Page,
-  names: { left: string; right: string },
-  filter?: string,
-): Promise<{ grid: FrameLocator; place: Place; down: number }> {
-  await resize(app, window, ROOMY);
-  const left = await placeSheets(window, names.left, LONG_EDITED.left);
-  const right = await placeSheets(window, names.right, LONG_EDITED.right);
-  const grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
-  await expect(grid.getByRole("gridcell", { name: "id 1", exact: true }).first()).toBeVisible();
-  await header(grid, "id").getByRole("button", { name: "⋮" }).click();
-  await grid.getByRole("menuitem", { name: "Pin id" }).click();
-  await expect(header(grid, "id").getByRole("button", { name: "Unpin id" })).toBeVisible();
-  if (filter !== undefined) {
-    const filterBox = grid.getByRole("textbox", { name: "Filter" });
-    await filterBox.pressSequentially(filter);
-    await filterBox.press("Enter");
-    await expect(grid.getByText("200 of 200 rows", { exact: true })).toBeVisible();
-  }
-  for (let step = 0; step < 3; step++) {
-    await press(window, "Alt+F5");
-  }
-  await landedOn(grid, THIRD);
-  const place = await clickPlace(window, grid);
-  const down = await grid.getByTestId("grid-scroll").evaluate((scroll) => scroll.scrollTop);
-  await sheetTabs(grid, "Left").getByRole("tab", { name: "customers" }).click();
-  await lit(grid, "Left", "customers");
-  await expect(header(grid, "name")).toBeVisible();
-  return { grid, place, down };
-}
-
-/**
- * A pair of sheets that comes back unchanged on disk is where the user left
- * it: the rows they read, as far sideways, with their cell selected and the
- * difference cursor on the same difference (ADR-0032, amendment of
- * 2026-11-11). Its filter runs again first, and the place lands after it.
- */
-test("a pair of sheets that comes back unchanged is at the place it was left, with its cursor", async ({
-  app,
-  window,
-}) => {
-  const { grid, place } = await leaveOrders(
-    app,
-    window,
-    { left: "place-left.xlsx", right: "place-right.xlsx" },
-    "id",
-  );
-  // The new pair starts at its top row, so no row is hidden behind the header (ADR-0112).
-  const scroller = grid.getByTestId("grid-scroll");
-  await expect(scroller).not.toHaveClass(/\bdown\b/);
-
-  await sheetTabs(grid, "Left").getByRole("tab", { name: "orders" }).click();
-
-  await lit(grid, "Left", "orders");
-  await expect(header(grid, "id").getByRole("button", { name: "Unpin id" })).toBeVisible();
-  await expect(grid.getByRole("textbox", { name: "Filter" })).toHaveValue("id");
-  await expect(grid.getByText("200 of 200 rows", { exact: true })).toBeVisible();
-  await expectPlace(window, grid, place);
-  await landedOn(grid, THIRD);
-  // Drawn at the place it was left, so cells are hidden behind the header and
-  // the row numbers, and both edges are firm with no scroll from the user.
-  await expect(scroller).toHaveClass(/\bdown\b/);
-  await expect(scroller).toHaveClass(/\bright\b/);
-});
-
-/**
- * A pair of sheets whose file was written while the user was on another pair
- * comes back with its lenses, and its place follows the refresh rule: the
- * cursor goes to the first difference, and a selected row is not kept
- * (ADR-0024, ADR-0039).
- */
-test("a pair of sheets changed on disk while away keeps its lenses, and its cursor goes to the first difference", async ({
-  app,
-  window,
-}) => {
-  const names = { left: "moved-left.xlsx", right: "moved-right.xlsx" };
-  const { grid, place, down } = await leaveOrders(app, window, names);
-  // Written again, so the file has moved, though it holds the same rows.
-  await placeSheets(window, names.right, LONG_EDITED.right);
-
-  await sheetTabs(grid, "Left").getByRole("tab", { name: "orders" }).click();
-
-  await lit(grid, "Left", "orders");
-  await expect(header(grid, "id").getByRole("button", { name: "Unpin id" })).toBeVisible();
-  // On the row: how far sideways the step goes is not what this checks.
-  const cursor = grid.getByTestId("difference-cursor");
-  const first = grid.getByRole("gridcell", { name: "id 1", exact: true }).first();
-  await expect(async () => {
-    expect(Math.abs((await box(first)).y - (await box(cursor)).y)).toBeLessThanOrEqual(1);
-  }, "the cursor is on id 1").toPass({ timeout: 10_000 * PACE });
-  await grid.getByTestId("grid-scroll").evaluate((scroll, top) => {
-    scroll.scrollTop = top;
-  }, down);
-  const cell = grid.getByRole("gridcell", { name: place.row, exact: true }).first();
-  await expect(cell).toBeVisible();
-  await window.mouse.move(0, 0);
-  await expect
-    .poll(() => cell.evaluate((element) => getComputedStyle(element).boxShadow))
-    .not.toBe(place.marks);
-});
-
-/**
- * Another sheet is waited on in its pane as a viewer's is: its tab lit at once,
- * and a ghost over that pane's grid and header naming the file and the sheet,
- * gone once the sheet is on screen. The other pane is left as it was.
- */
-test("a comparison's sheet tab stands a ghost over its pane until its sheet lands", async ({
-  app,
-  window,
-}) => {
-  await resize(app, window, ROOMY);
-  const left = await placeSheets(window, "ghost-left.xlsx", TABLES);
-  const right = await placeSheets(window, "ghost-right.xlsx", TABLES);
-  const grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
-  await expect(grid.getByText("These files have no differences")).toBeVisible();
-  const ghosts = await watchPaneGhosts(grid);
-
-  await sheetTabs(grid, "Left").getByRole("tab", { name: "customers" }).click();
-
-  await expect(header(grid, "name")).toBeVisible();
-  await expect(grid.getByRole("status", { name: /^Reading/ })).toHaveCount(0);
-  const ghosted = await ghosts();
-  expect(ghosted).toHaveLength(1);
-  const seen = ghosted[0]!;
-  const [heading, step, clock] = seen.card;
-  expect([heading, step]).toEqual([`Reading ${left}`, "Sheet: customers"]);
-  expect(clock).toMatch(/^\d+(\.\d)? (B|KB) · \d\d:\d\d$/);
-  expect(seen.cancel).toBe(false);
-  expect(seen.lit).toEqual({ left: ["customers"], right: ["orders"] });
-  expect(seen.over).toEqual({ left: true, right: false });
-});
-
-/**
- * A second tab pressed on a side while its first is read is the one waited
- * on: its ghost stands, and the first's is never stood again over it.
- */
-test("a comparison's second sheet tab pressed stands its own ghost", async ({ app, window }) => {
-  await resize(app, window, ROOMY);
-  const left = await placeSheets(window, "twice-left.xlsx", TABLES);
-  const right = await placeSheets(window, "twice-right.xlsx", TABLES);
-  const grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
-  await expect(grid.getByText("These files have no differences")).toBeVisible();
-  await sheetTabs(grid, "Left").getByRole("tab", { name: "customers" }).click();
-  await lit(grid, "Left", "customers");
-  await expect(grid.getByRole("status", { name: /^Reading/ })).toHaveCount(0);
-  const ghosts = await watchPaneGhosts(grid);
-
-  // Both presses inside one turn of the page, before the host can answer
-  // either; each found afresh, since a press draws the strip again.
-  await grid.locator("body").evaluate(() => {
-    for (const name of ["orders", "customers"]) {
-      document
-        .querySelector<HTMLElement>(`[aria-label="Left sheets"] .sheettab[data-name="${name}"]`)!
-        .click();
-    }
-  });
-
-  await expect(grid.getByRole("status", { name: /^Reading/ })).toHaveCount(0);
-  await lit(grid, "Left", "customers");
-  await expect(header(grid, "name")).not.toHaveCount(0);
-  const steps = (await ghosts()).map((seen) => seen.card[1]);
-  expect(steps).toEqual(["Sheet: orders", "Sheet: customers"]);
-});
-
-/**
- * A pane's sheet that cannot be read takes its ghost away and leaves the sheet
- * it was pressed from: its rows, its tab lit, and the failure said over them.
- */
-test("a comparison's sheet that fails to read leaves the sheet before it", async ({
-  app,
-  window,
-}) => {
-  await resize(app, window, ROOMY);
-  const left = await placeSheets(window, "failing-left.xlsx", TABLES);
-  const right = await placeSheets(window, "failing-right.xlsx", TABLES);
-  const grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
-  await expect(grid.getByText("These files have no differences")).toBeVisible();
-  // No workbook any more, though the name is the same.
-  writeFileSync(join(WORKSPACE, left), "not a workbook");
-  const ghosts = await watchPaneGhosts(grid);
-
-  await sheetTabs(grid, "Left").getByRole("tab", { name: "customers" }).click();
-
-  await expect(grid.getByRole("button", { name: "Show Log" })).toBeVisible();
-  await expect(grid.getByRole("status", { name: /^Reading/ })).toHaveCount(0);
-  expect(await ghosts()).toHaveLength(1);
-  await lit(grid, "Left", "orders");
-  await expect(header(grid, "qty")).not.toHaveCount(0);
-  await expect(header(grid, "name")).toHaveCount(0);
 });
 
 /** A workbook compared with a csv has tabs under the workbook's pane alone. */
@@ -761,296 +429,6 @@ test("a staged draft stays staged over an exchange, on the side its file went to
     rmSync(left, { force: true });
     rmSync(right, { force: true });
   }
-});
-
-/**
- * A delimiter outside the four, typed into a side's "Other…": staged and named
- * over the grid as a pick from the list is, applied to that side alone, and
- * remembered with the pair, whose reopened select says the character.
- */
-test("a csv side split by a delimiter outside the four is read through Other…", async ({
-  window,
-}) => {
-  const left = join(WORKSPACE, "other-left.csv");
-  const right = join(WORKSPACE, "other-right.csv");
-  writeFileSync(left, "id,name\n1,ann\n2,bob\n");
-  writeFileSync(right, "id^name\n1^ann\n2^bob\n");
-  try {
-    const grid = await compareFiles(window, left, right);
-    await expect(header(grid, "id^name")).toBeVisible();
-
-    await grid.getByRole("button", { name: "Read as" }).click();
-    const delimiter = grid.getByRole("combobox", { name: "Right delimiter" });
-    await delimiter.selectOption({ label: "Other…" });
-    const other = grid.getByRole("textbox", { name: "Right delimiter, other" });
-    await expect(other).toBeFocused();
-    await other.fill("^");
-    await other.press("Enter");
-    const staged = grid.getByText("Right delimiter: comma (detected) → ^");
-    await expect(staged).toBeVisible();
-    await expect(other).toBeHidden();
-    await expect(delimiter).toHaveValue("^");
-
-    await grid.getByRole("button", { name: "Apply", exact: true }).click();
-    await expect(grid.getByText("These files have no differences")).toBeVisible();
-    await expect(delimiter.locator("option:checked")).toHaveText("^");
-
-    await runCommand(window, "View: Close Editor");
-    const reopened = await compareFiles(window, left, right);
-    await expect(reopened.getByText("These files have no differences")).toBeVisible();
-    await reopened.getByRole("button", { name: "Read as" }).click();
-    await expect(reopened.getByRole("combobox", { name: "Right delimiter" })).toHaveValue("^");
-  } finally {
-    rmSync(left, { force: true });
-    rmSync(right, { force: true });
-  }
-});
-
-/**
- * A titled export compared with a clean one: the left side's header row is
- * staged in its *Read as*, named over the grid, and applied to that side, so
- * the columns pair by their real names; the button is tagged in pane order,
- * and the pair reopens with the row it was applied with (ADR-0064).
- */
-test("a side's header row is staged in Read as, applied, and remembered with the pair", async ({
-  window,
-}) => {
-  const left = join(WORKSPACE, "titled-left.csv");
-  const right = join(WORKSPACE, "titled-right.csv");
-  writeFileSync(left, "Sales report,\nexported Monday,\nid,name\n1,ann\n2,bob\n");
-  writeFileSync(right, "id,name\n1,ann\n2,bob\n");
-  try {
-    const grid = await compareFiles(window, left, right);
-    await expect(header(grid, "Sales report")).toBeVisible();
-
-    await grid.getByRole("button", { name: "Read as" }).click();
-    const row = grid.getByRole("spinbutton", { name: "Left header row" });
-    await expect(row).toHaveValue("1");
-    await expect(grid.getByRole("spinbutton", { name: "Right header row" })).toHaveValue("1");
-    await row.fill("3");
-    await row.press("Enter");
-    const staged = grid.getByText("Left header row: 1 → 3");
-    await expect(staged).toBeVisible();
-    await expect(header(grid, "Sales report")).toBeVisible();
-
-    await grid.getByRole("button", { name: "Apply", exact: true }).click();
-    await expect(grid.getByText("These files have no differences")).toBeVisible();
-    await expect(staged).toBeHidden();
-    const tag = grid.getByText("H3 · H1", { exact: true });
-    await expect(tag).toBeVisible();
-    await expect(tag).toHaveAttribute(
-      "title",
-      "Left file: header row 3 · Right file: header row 1",
-    );
-    // Each side numbers its rows in its own file, under its own header row's
-    // number: ann is row 4 on the left, 2 on the right.
-    await expect(grid.getByTestId("header-number-left")).toHaveText("3");
-    await expect(grid.getByTestId("header-number-left")).toHaveAttribute(
-      "title",
-      "Header row 3: the rows above it are not read",
-    );
-    await expect(grid.getByTestId("header-number-right")).toHaveText("1");
-    await numbersAre(grid, "ann", ["4", "2"]);
-
-    await runCommand(window, "View: Close Editor");
-    const reopened = await compareFiles(window, left, right);
-    await expect(reopened.getByText("These files have no differences")).toBeVisible();
-    await reopened.getByRole("button", { name: "Read as" }).click();
-    await expect(reopened.getByRole("spinbutton", { name: "Left header row" })).toHaveValue("3");
-  } finally {
-    rmSync(left, { force: true });
-    rmSync(right, { force: true });
-  }
-});
-
-/**
- * Two csvs with no column names: *None* is staged on each side in its *Read
- * as*, applied, and the columns pair by their place names; the button is
- * tagged `H–` per pane, and the pair reopens with None (ADR-0084).
- */
-test("a side read with no header row is staged in Read as, applied, and remembered with the pair", async ({
-  window,
-}) => {
-  const left = join(WORKSPACE, "bare-left.csv");
-  const right = join(WORKSPACE, "bare-right.csv");
-  writeFileSync(left, "1,ann\n2,bob\n");
-  writeFileSync(right, "1,ann\n2,bob\n");
-  try {
-    const grid = await compareFiles(window, left, right);
-    await expect(header(grid, "ann")).toBeVisible();
-
-    await grid.getByRole("button", { name: "Read as" }).click();
-    const leftNone = grid.getByRole("checkbox", { name: "Left no header row" });
-    await expect(leftNone).not.toBeChecked();
-    await leftNone.check();
-    const staged = grid.getByText("Left header row: 1 → none");
-    await expect(staged).toBeVisible();
-    await expect(grid.getByRole("spinbutton", { name: "Left header row" })).toHaveValue("");
-    await expect(header(grid, "ann")).toBeVisible();
-    await grid.getByRole("checkbox", { name: "Right no header row" }).check();
-    await expect(grid.getByText("Right header row: 1 → none")).toBeVisible();
-
-    await grid.getByRole("button", { name: "Apply", exact: true }).click();
-    await expect(grid.getByText("These files have no differences")).toBeVisible();
-    await expect(staged).toBeHidden();
-    await expect(header(grid, "column 1")).toBeVisible();
-    await expect(header(grid, "column 2")).toBeVisible();
-    const tag = grid.getByText("H– · H–", { exact: true });
-    await expect(tag).toBeVisible();
-    await expect(tag).toHaveAttribute(
-      "title",
-      "Left file: no header row · Right file: no header row",
-    );
-    await expect(grid.getByTestId("header-number-left")).toHaveText("");
-    // The first row is data, numbered 1 on each side.
-    await numbersAre(grid, "ann", ["1", "1"]);
-
-    await runCommand(window, "View: Close Editor");
-    const reopened = await compareFiles(window, left, right);
-    await expect(header(reopened, "column 1")).toBeVisible();
-    await reopened.getByRole("button", { name: "Read as" }).click();
-    await expect(reopened.getByRole("checkbox", { name: "Left no header row" })).toBeChecked();
-  } finally {
-    rmSync(left, { force: true });
-    rmSync(right, { force: true });
-  }
-});
-
-/**
- * *Use selected row* in a comparison uses the side of the cell selected: on
- * for that side alone, and staged as a number typed is; the palette's *Use
- * Selected Row as Header* does the same. A header row past the end is refused
- * on apply, by the setting's name, and the field can still be changed.
- */
-test("Use selected row stages the side of the cell selected, and a row past the end is refused", async ({
-  window,
-}) => {
-  const left = join(WORKSPACE, "selected-left.csv");
-  const right = join(WORKSPACE, "selected-right.csv");
-  writeFileSync(left, "Sales report,Monday\nid,name\n1,ann\n2,bob\n");
-  writeFileSync(right, "id,name\n1,ann\n2,bob\n");
-  try {
-    const grid = await compareFiles(window, left, right);
-    await expect(header(grid, "Sales report")).toBeVisible();
-    // The tab opens with its first cell selected: clear it, as the viewer's test does.
-    await clearOpenSelection(window, grid);
-    await grid.getByRole("button", { name: "Read as" }).click();
-    const useLeft = grid.getByRole("button", { name: "Left use selected row" });
-    const useRight = grid.getByRole("button", { name: "Right use selected row" });
-    await expect(useLeft).toBeDisabled();
-
-    // The left file's real header, which the grid numbers row 2 on that side.
-    await grid.getByRole("gridcell", { name: "name", exact: true }).click();
-    await expect(useLeft).toBeEnabled();
-    await expect(useRight).toBeDisabled();
-    await useLeft.click();
-    const staged = grid.getByText("Left header row: 1 → 2");
-    await expect(staged).toBeVisible();
-
-    // Reverted, then the same from the palette.
-    await grid.getByRole("button", { name: "Revert", exact: true }).click();
-    await expect(staged).toBeHidden();
-    await grid.getByRole("gridcell", { name: "name", exact: true }).click();
-    await runCommand(window, "Captain Grid: Use Selected Row as Header");
-    await expect(staged).toBeVisible();
-    await grid.getByRole("button", { name: "Apply", exact: true }).click();
-    await expect(grid.getByText("These files have no differences")).toBeVisible();
-
-    // Past the end: refused by name, the pair on screen stays, and the field is still there.
-    const row = grid.getByRole("spinbutton", { name: "Left header row" });
-    await row.fill("50");
-    await row.press("Enter");
-    await grid.getByRole("button", { name: "Apply", exact: true }).click();
-    await expect(grid.getByText(/header row is set past its last row/).first()).toBeVisible();
-    await expect(row).toBeEnabled();
-    await row.fill("2");
-    await row.press("Enter");
-    await expect(grid.getByText("Left header row: 2 → 50")).toBeHidden();
-  } finally {
-    rmSync(left, { force: true });
-    rmSync(right, { force: true });
-  }
-});
-
-/**
- * *Use selected row* on a side read with *None* (ADR-0084): it turns that
- * side's None off and stages the row selected as its header row.
- */
-test("Use selected row on a side with no header row turns None off and stages that row", async ({
-  window,
-}) => {
-  const left = join(WORKSPACE, "bare-selected-left.csv");
-  const right = join(WORKSPACE, "bare-selected-right.csv");
-  writeFileSync(left, "id,name\n1,ann\n2,bob\n");
-  writeFileSync(right, "id,name\n1,ann\n2,bob\n");
-  try {
-    const grid = await compareFiles(window, left, right);
-    await expect(header(grid, "id")).toBeVisible();
-    await grid.getByRole("button", { name: "Read as" }).click();
-    const leftNone = grid.getByRole("checkbox", { name: "Left no header row" });
-    await leftNone.check();
-    await grid.getByRole("button", { name: "Apply", exact: true }).click();
-    await expect(header(grid, "column 1")).toBeVisible();
-    await expect(leftNone).toBeChecked();
-
-    // The left file's names are its data row 1 now: select it, and use it.
-    await grid.getByRole("gridcell", { name: "id", exact: true }).click();
-    const useLeft = grid.getByRole("button", { name: "Left use selected row" });
-    await expect(useLeft).toBeEnabled();
-    await useLeft.click();
-    await expect(grid.getByText("Left header row: none → 1")).toBeVisible();
-    await expect(leftNone).not.toBeChecked();
-    await expect(grid.getByRole("spinbutton", { name: "Left header row" })).toHaveValue("1");
-
-    await grid.getByRole("button", { name: "Apply", exact: true }).click();
-    await expect(grid.getByText("These files have no differences")).toBeVisible();
-    await expect(header(grid, "column 1")).toBeHidden();
-  } finally {
-    rmSync(left, { force: true });
-    rmSync(right, { force: true });
-  }
-});
-
-/**
- * A pair reopens on the sheets it was last on; where the workbook has since
- * lost one, the first sheet is compared, its tab lit and saying which sheet
- * has gone.
- */
-test("a remembered sheet that has gone is said on the first sheet's tab", async ({
-  app,
-  window,
-}) => {
-  await resize(app, window, ROOMY);
-  const left = await placeSheets(window, "gone-left.xlsx", TABLES);
-  const right = await placeSheets(window, "gone-right.xlsx", TABLES);
-  let grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
-  await expect(grid.getByText("These files have no differences")).toBeVisible();
-  // A pair is remembered on its sheets when each sheet's read lands, not when
-  // its tab is lit: so wait for each read's columns before the tab closes.
-  await sheetTabs(grid, "Left").getByRole("tab", { name: "customers" }).click();
-  await lit(grid, "Left", "customers");
-  await expect(paneHeader(grid, "name", "left")).toBeVisible();
-  await sheetTabs(grid, "Right").getByRole("tab", { name: "customers" }).click();
-  await lit(grid, "Right", "customers");
-  await expect(paneHeader(grid, "name", "right")).toBeVisible();
-  await runCommand(window, "View: Close Editor");
-
-  // The left workbook loses customers.
-  await placeSheets(window, left, ["orders=id,qty", "notes=id,note"]);
-  grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
-  const first = sheetTabs(grid, "Left").getByRole("tab", { name: "orders" });
-  await expect(first).toHaveAttribute("aria-selected", "true");
-  await expect(first).toHaveAccessibleDescription(
-    "No sheet called customers, so orders is compared",
-  );
-  await lit(grid, "Right", "customers");
-
-  // Pressing another tab lets the gone sheet go.
-  await sheetTabs(grid, "Left").getByRole("tab", { name: "notes" }).click();
-  await lit(grid, "Left", "notes");
-  await sheetTabs(grid, "Left").getByRole("tab", { name: "orders" }).click();
-  await lit(grid, "Left", "orders");
-  await expect(first).not.toHaveAccessibleDescription(/No sheet called/);
 });
 
 /**

@@ -1,10 +1,17 @@
 import type { FullResult, Reporter, TestCase, TestResult } from "@playwright/test/reporter";
 
 const SLOWEST = 10;
+/**
+ * The wall time a full run must stay under (`CLAUDE.md`, *UI suite*): the
+ * line shows it, and no run fails on it, as a slow machine must not fail a
+ * correct change.
+ */
+const BUDGET_MS = 7 * 60_000;
 
 /**
- * Ends a run of the UI suite with its wall time and its slowest tests, so that
- * the developer sees the suite grow before it is too slow. The wall time is
+ * Ends a run of the UI suite with its wall time against the budget and its
+ * slowest tests, so that the developer sees the suite grow before it is too
+ * slow. The wall time is
  * Playwright's, from before the global setup to the last test; the packaging
  * and the container's start are not in it.
  *
@@ -31,7 +38,7 @@ export default class TimingReporter implements Reporter {
     console.log(
       [
         "",
-        `Wall time of the run: ${wallTime(result.duration)}`,
+        `Wall time of the run: ${wallTime(result.duration)} of ${wallTime(BUDGET_MS)}`,
         "Slowest tests:",
         ...slowest.map(([test, { ms, tries }]) => {
           // The path starts with the root's title and the project's.
@@ -54,5 +61,9 @@ function quietly(report: () => void): void {
 
 function wallTime(ms: number): string {
   const seconds = Math.round(ms / 1000);
-  return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
+  if (seconds < 60) {
+    return `${seconds} s`;
+  }
+  const rest = seconds % 60;
+  return `${Math.floor(seconds / 60)} min${rest === 0 ? "" : ` ${rest} s`}`;
 }
