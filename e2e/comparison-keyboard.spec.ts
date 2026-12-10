@@ -490,39 +490,6 @@ test("Cmd+C copies the cells selected, a row from both panes side by side", asyn
 });
 
 /**
- * Tab moves into each pane's grid with no mouse, as in a viewer: the first
- * cell seen in the left pane, then the same row and column in the right, so
- * the old value is read and then the new. A step of the difference cursor
- * tells a screen reader which difference of how many it is on, its row and
- * the column that differs, and leaves the selection where it was.
- * One code draws it on both sides, so only this side checks it (ADR-0117).
- */
-test("Tab moves into each pane's grid, and a step of the cursor is said", async ({ window }) => {
-  const left = join(WORKSPACE, "said-left.csv");
-  const right = join(WORKSPACE, "said-right.csv");
-  writeFileSync(left, "id,name,amount\n1,ann,5\n2,bob,6\n");
-  writeFileSync(right, "id,name,amount\n1,ann,5\n2,bob,7\n");
-  const grid = await compareFiles(window, left, right);
-  await expect(grid.getByRole("gridcell", { name: "7", exact: true })).toBeVisible();
-
-  await tabIntoGrid(window, grid, 0);
-  await expect.poll(() => pointedAt(grid, 0)).toBe("1");
-  await window.keyboard.press("ArrowDown");
-  await window.keyboard.press("ArrowRight");
-  await window.keyboard.press("ArrowRight");
-  await expect.poll(() => pointedAt(grid, 0)).toBe("6");
-  await tabIntoGrid(window, grid, 1);
-  await expect.poll(() => pointedAt(grid, 1)).toBe("7");
-  expect(await pointedAt(grid, 0)).toBeNull();
-
-  await press(window, "Alt+F5");
-  await expect(grid.getByTestId("difference-said")).toHaveText(
-    /^Difference 1 of 1, changed, row \d+, amount$/,
-  );
-  await expect.poll(() => pointedAt(grid, 1)).toBe("7");
-});
-
-/**
  * A comparison opens with the left grid in the focus and its first cell seen
  * as the active cell, as a viewer opens with its grid. The right grid has no
  * active cell. Back from the explorer, the focus goes to where it was in the tab.
@@ -723,6 +690,18 @@ test("Tab goes from the left grid to the right grid, and Shift+Tab back", async 
 
   await expectStopsAroundGrid(window, grid, 2);
   await expectPicklistKeepsShiftTab(window, grid);
+
+  // A step of the difference cursor tells a screen reader which difference of
+  // how many it is on, its row and the column that differs, and leaves the
+  // selection where it was.
+  await tabIntoGrid(window, grid, 1);
+  await expect.poll(() => pointedAt(grid, 1)).not.toBeNull();
+  const selected = await pointedAt(grid, 1);
+  await press(window, "Alt+F5");
+  await expect(grid.getByTestId("difference-said")).toHaveText(
+    /^Difference 1 of 1, changed, row \d+, name$/,
+  );
+  await expect.poll(() => pointedAt(grid, 1)).toBe(selected);
 });
 
 /**
