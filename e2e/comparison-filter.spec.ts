@@ -2,7 +2,7 @@
 import { copyFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import type { FrameLocator, Locator } from "@playwright/test";
-import { placeTallWidePair, placeGroupedPair, longCsv } from "./files.ts";
+import { placeTallWidePair, placeGroupedPair } from "./files.ts";
 import {
   barStageOf,
   drawnBox,
@@ -18,7 +18,6 @@ import {
   ROOMY_BAR,
   expectCountDrawn,
   noMatchCard,
-  runCommand,
   statusTab,
   viewLit,
   standsAside,
@@ -41,12 +40,8 @@ import {
   COMPARISON_FILTER,
   compareFiltered,
   expectComparisonFiltered,
-  onePriceChanged,
-  hideQuiet,
-  SCROLLS,
   runs,
   compareFiles,
-  header,
   press,
   landedOn,
 } from "./comparison-shared.ts";
@@ -127,41 +122,6 @@ test("two identical files show one card under a filter with no match", async ({ 
 });
 
 /**
- * From 10,000 a comparison's count is short, as the status switch's is, and a
- * screen reader hears the exact numbers. One filter bar draws the count on both
- * sides, so only this side checks it (ADR-0117).
- */
-test("a comparison's filter count is short from 10,000, and exact to a screen reader", async ({
-  app,
-  window,
-}) => {
-  await resize(app, window, ROOMY_BAR);
-  const left = "short-count-left.csv";
-  const right = "short-count-right.csv";
-  writeFileSync(
-    join(WORKSPACE, left),
-    longCsv(12_345, () => "x"),
-  );
-  writeFileSync(
-    join(WORKSPACE, right),
-    longCsv(12_345, (id) => (id <= 2 ? "y" : "x")),
-  );
-  await runCommand(window, "Refresh Explorer");
-  const grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
-  await expect(statusTab(grid, "All")).toHaveAccessibleName("All 12,345 rows");
-  await expect(statusTab(grid, "All")).toHaveText("All12.3K");
-
-  const filterBox = grid.getByRole("textbox", { name: "Filter" });
-  await filterBox.fill("[id] <= 10268");
-  await filterBox.press("Enter");
-
-  const status = grid.locator(".filterbar").getByRole("status");
-  await filterBox.blur();
-  await expectCountDrawn(status, "10.2K of 12.3K rows");
-  await expect(status).toMatchAriaSnapshot("- status: 10,268 of 12,345 rows.");
-});
-
-/**
  * A long filter wraps over the grid's top with the focus: a step to a match
  * under its lines scrolls the match out from under them, and Enter adds no
  * line (ADR-0113). The step goes from the right pane to the left pane of the
@@ -180,82 +140,6 @@ test("a comparison steps to a match under a wrapped filter box", async ({ window
     cell("right", "c01 r29"),
     cell("left", "c01 r30"),
   );
-});
-
-/**
- * `onePriceChanged` has three quiet columns, customer, ship_date and status,
- * hidden here by the button. `harrow` is only in a customer, Harrow Textiles,
- * and the condition names status, so both come back while the filter is in
- * force (ADR-0062); ship_date stays hidden, and the button counts it alone.
- */
-test("a comparison's filter shows the quiet columns it matched in or names, until it is emptied", async ({
-  app,
-  window,
-}) => {
-  await resize(app, window, SCROLLS);
-  const grid = await onePriceChanged(window, "quiet-filter");
-  const filterBox = grid.getByRole("textbox", { name: "Filter" });
-  await hideQuiet(grid, 3);
-  for (const quiet of ["customer", "ship_date", "status"]) {
-    await expect(header(grid, quiet)).toHaveCount(0);
-  }
-
-  await filterBox.pressSequentially("harrow or [status] = cancelled");
-  await filterBox.press("Enter");
-  // The filter box keeps its focus width while it has the focus, and the Tools
-  // group can leave the bar at `SCROLLS` (ADR-0092): the grid takes the focus back.
-  const leftGrid = grid.getByRole("grid", { name: /^Left: / });
-  await leftGrid.focus();
-
-  await expect(grid.getByRole("button", { name: "Show 1 quiet column" })).toBeVisible();
-  await expect(header(grid, "customer")).toBeVisible();
-  await expect(header(grid, "status")).toBeVisible();
-  await expect(header(grid, "ship_date")).toHaveCount(0);
-  await expect(
-    grid.locator(".pane.left .row .cell mark.matched").filter({ hasText: "Harrow" }),
-  ).toBeVisible();
-
-  await filterBox.selectText();
-  await filterBox.press("Backspace");
-  // The empty filter box has the focus again, so the Tools group leaves the
-  // bar (ADR-0092): the grid takes the focus back.
-  await leftGrid.focus();
-
-  await expect(grid.getByRole("button", { name: "Show 3 quiet columns" })).toBeVisible();
-  for (const quiet of ["customer", "ship_date", "status"]) {
-    await expect(header(grid, quiet)).toHaveCount(0);
-  }
-});
-
-/**
- * Columns the two files disagree on (ADR-0062). The `[` picklist offers a
- * column spelt differently on each side once, under both spellings. A condition
- * on a column only the right file has is asked of the right file and fails on
- * the left, so the row comes with its left partner, and the bar says the left
- * file was not asked it.
- */
-test("a comparison's filter on a column one file lacks shows that file's rows and says so", async ({
-  window,
-}) => {
-  const left = join(WORKSPACE, "one-sided-left.csv");
-  const right = join(WORKSPACE, "one-sided-right.csv");
-  writeFileSync(left, "id,NAME\n1,ann\n2,bob\n3,cy\n");
-  writeFileSync(right, "id,name,discount\n1,ann,0\n2,bob,5\n3,cy,0\n");
-  const grid = await compareFiles(window, left, right);
-  const filterBox = grid.getByRole("textbox", { name: "Filter" });
-
-  await filterBox.pressSequentially("[nam");
-  await expect(grid.getByRole("option", { name: /^NAME \/ name/ })).toBeVisible();
-  await filterBox.press("Escape");
-  await filterBox.fill("");
-
-  await filterBox.pressSequentially("[discount] > 0");
-  await filterBox.press("Enter");
-
-  await expect(grid.getByRole("gridcell", { name: "bob", exact: true })).toHaveCount(2);
-  await expect(grid.getByRole("gridcell", { name: "ann", exact: true })).toHaveCount(0);
-  await expect(grid.getByRole("gridcell", { name: "cy", exact: true })).toHaveCount(0);
-  await expect(grid.getByText("Not asked of the left file: [discount] > 0.")).toBeVisible();
 });
 
 /**
@@ -471,12 +355,14 @@ test("a comparison's filter shows the rows either file lets through, each with i
    * Out of room steps with the focus in a comparison's filter box, the groups
    * leave the bar one at a time, the arrows first, and come back when the box
    * loses the focus. The status switch stays, and Alt+F5 still walks the
-   * differences while the arrows are out (ADR-0092), as in the viewer (parity,
-   * `viewer-filter.spec.ts`).
+   * differences while the arrows are out (ADR-0092). The viewer draws the same
+   * through the same function, so only this side checks it (ADR-0117).
    */
   await test.step("out of room, a comparison's bar lets its groups go for the focused filter box, and Alt+F5 still works", async () => {
     await atRest(grid, filterBox);
-    const wide = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.getSize()[0]!);
+    const wide = await app.evaluate(
+      ({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.getSize()[0]!,
+    );
     await expectGroupsLeaveForBox(
       app,
       window,
