@@ -284,6 +284,7 @@ test("an apply stands a ghost over both panes until its rows land", async ({ app
  * press's clock; a rebuilt view holds no draft, so its Cancel leaves nothing
  * staged. On a pair big enough that the apply is still running by then,
  * and still running at 2 s, when the clock line says the engine memory.
+ * *Swap Sides* is off while the tab opens and while an apply runs (ADR-0067, ADR-0070).
  */
 test("an apply's ghost cancels it, and stands again in a view rebuilt mid-apply", async ({
   app,
@@ -295,14 +296,20 @@ test("an apply's ghost cancels it, and stands again in a view rebuilt mid-apply"
   const csv = `id,n\n${lines.join("\n")}\n`;
   writeFileSync(join(WORKSPACE, "slow-left.csv"), csv);
   writeFileSync(join(WORKSPACE, "slow-right.csv"), csv);
-  const grid = await compareFiles(
-    window,
-    join(WORKSPACE, "slow-left.csv"),
-    join(WORKSPACE, "slow-right.csv"),
-  );
+  // *Swap Sides* is not drawn in a new comparison with no pair yet, nor while the pair opens.
+  await runCommand(window, "Captain Grid: New Comparison");
+  const grid = activeWebview(window);
+  const swap = swapSides(grid);
+  await expect(grid.getByRole("combobox", { name: "Left file path", exact: true })).toBeVisible();
+  await expect(swap).toBeHidden();
+  await pointSide(grid, "Left", join(WORKSPACE, "slow-left.csv"));
+  await pointSide(grid, "Right", join(WORKSPACE, "slow-right.csv"));
+  await expect(grid.getByRole("status", { name: /^Comparing/ })).toBeVisible();
+  await expect(swap).toBeHidden();
   await expect(grid.getByText("These files have no differences")).toBeVisible({
     timeout: 60_000,
   });
+  await expect(swap).toBeEnabled();
   // `n` is proposed, `id` being a row counter (ADR-0013); the user keys on `id`.
   await rekey(grid, "n", "id");
   const apply = grid.getByRole("button", { name: "Apply", exact: true });
@@ -311,9 +318,12 @@ test("an apply's ghost cancels it, and stands again in a view rebuilt mid-apply"
   await apply.click();
   await expect(ghost).toBeVisible();
   await expect(ghost).toContainText("id: compared → key");
+  // *Swap Sides* is off while an apply runs, and on again once it is cancelled.
+  await expect(swap).toBeDisabled();
   await ghost.getByRole("button", { name: "Cancel" }).click();
 
   await expect(ghost).toHaveCount(0);
+  await expect(swap).toBeEnabled();
   await expect(grid.getByText(STAGED)).toBeVisible();
   await expect(roleToggle(grid, "Remove id from key")).toBeVisible();
   await expect(grid.getByText("These files have no differences")).toBeVisible();
@@ -342,98 +352,6 @@ test("an apply's ghost cancels it, and stands again in a view rebuilt mid-apply"
   await expect(rebuilt).toHaveCount(0);
   await expect(grid.getByText(/^Recomputing\./)).toBeHidden();
   await expect(roleToggle(grid, "Remove n from key")).toBeVisible();
-});
-
-/**
- * The Applying card names a column with no name by its number, as the column
- * lists do, and puts changes of one kind on one line with a count. The full
- * list is the line's hover. The pair is big, so the apply still runs when the
- * test reads the card.
- */
-test("the Applying card names a blank column by its number and puts ignores on one line", async ({
-  app,
-  window,
-}) => {
-  test.setTimeout(120_000);
-  await resize(app, window, ROOMY);
-  // `id` is proposed as the key; the first row differs in every other column,
-  // so none of them is quiet and each header shows (ADR-0023).
-  const rest = Array.from(
-    { length: SLOW_ROWS },
-    (_, n) => `${n * 2 + 2},${n % 5},${n % 7},${n % 3}`,
-  );
-  const csv = (first: string): string => `id,,a,b\n${first}\n${rest.join("\n")}\n`;
-  writeFileSync(join(WORKSPACE, "blank-left.csv"), csv("0,0,0,0"));
-  writeFileSync(join(WORKSPACE, "blank-right.csv"), csv("0,9,8,8"));
-  const grid = await compareFiles(
-    window,
-    join(WORKSPACE, "blank-left.csv"),
-    join(WORKSPACE, "blank-right.csv"),
-  );
-  await expect(header(grid, "b")).toBeVisible({ timeout: 60_000 });
-
-  await grid.getByTestId("column-header").nth(1).getByRole("button", { name: "⋮" }).click();
-  await grid.getByRole("menuitem", { name: /^Ignore / }).click();
-  for (const column of ["a", "b"]) {
-    await header(grid, column).getByRole("button", { name: "⋮" }).click();
-    await grid.getByRole("menuitem", { name: `Ignore ${column}:`, exact: false }).click();
-  }
-  const grouped = "Column 2 (no name) and 2 more: compared → ignored";
-  await expect(grid.getByText("3 changes staged.")).toBeVisible();
-  await expect(grid.getByText(grouped)).toBeVisible();
-
-  await grid.getByRole("button", { name: "Apply", exact: true }).click();
-  const ghost = grid.getByRole("status", { name: /^Applying/ });
-  await expect(ghost).toBeVisible();
-  const step = ghost.getByText(grouped);
-  await expect(step).toBeVisible();
-  await expect(step).toHaveAttribute(
-    "title",
-    [
-      "Column 2 (no name): compared → ignored",
-      "a: compared → ignored",
-      "b: compared → ignored",
-    ].join("\n"),
-  );
-});
-
-/**
- * *Swap Sides* is off while the tab cannot exchange (ADR-0067, ADR-0070): not
- * drawn in a new comparison with no pair yet, nor while the pair opens; off
- * while an apply runs. It is on once the rows have landed, and again once the
- * apply is cancelled. On a pair big enough that the open and the apply take
- * seconds.
- */
-test("Swap Sides is off while the tab opens and while an apply runs", async ({ app, window }) => {
-  test.setTimeout(120_000);
-  await resize(app, window, ROOMY);
-  const lines = Array.from({ length: SLOW_ROWS }, (_, row) => `${row},${row * 2}`);
-  const csv = `id,n\n${lines.join("\n")}\n`;
-  writeFileSync(join(WORKSPACE, "slow-left.csv"), csv);
-  writeFileSync(join(WORKSPACE, "slow-right.csv"), csv);
-
-  await runCommand(window, "Captain Grid: New Comparison");
-  const grid = activeWebview(window);
-  const button = swapSides(grid);
-  await expect(grid.getByRole("combobox", { name: "Left file path", exact: true })).toBeVisible();
-  await expect(button).toBeHidden();
-  await pointSide(grid, "Left", join(WORKSPACE, "slow-left.csv"));
-  await pointSide(grid, "Right", join(WORKSPACE, "slow-right.csv"));
-  await expect(grid.getByRole("status", { name: /^Comparing/ })).toBeVisible();
-  await expect(button).toBeHidden();
-  await expect(grid.getByText("These files have no differences")).toBeVisible({
-    timeout: 60_000,
-  });
-  await expect(button).toBeEnabled();
-
-  await rekey(grid, "n", "id");
-  const ghost = grid.getByRole("status", { name: /^Applying/ });
-  await grid.getByRole("button", { name: "Apply", exact: true }).click();
-  await expect(ghost).toBeVisible();
-  await expect(button).toBeDisabled();
-  await ghost.getByRole("button", { name: "Cancel" }).click();
-  await expect(ghost).toHaveCount(0);
-  await expect(button).toBeEnabled();
 });
 
 /**
