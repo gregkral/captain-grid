@@ -6,6 +6,7 @@ import {
   placePair,
   placeSharedNames,
   placeWideSharedNames,
+  placeUnnamedPair,
   placeWidePair,
     REPEATED_KEY,
   UNEVEN_BLOCK,
@@ -666,6 +667,35 @@ async function compareSelectable(window: Page, name: string): Promise<FrameLocat
   writeFileSync(right, selectableColumns(true));
   return compareFiles(window, left, right);
 }
+
+/**
+ * A column with no name is listed by its place in Go to column and in the
+ * filter's `[` list, as tall as a named one, and two of them are told apart.
+ * One code draws both lists on both sides, so only this side checks it
+ * (ADR-0117).
+ */
+test("a column with no name is listed by its place", async ({ window }) => {
+  const { left, right } = await placeUnnamedPair(window);
+  const grid = await compareFiles(window, join(WORKSPACE, left), join(WORKSPACE, right));
+  await expect(grid.getByRole("button", { name: "Go to column" })).toBeVisible();
+  await grid.getByRole("button", { name: "Go to column" }).click();
+  const panel = grid.getByRole("dialog", { name: "Go to column" });
+  const option = (column: string): Locator => panel.getByRole("option", { name: column });
+  await expect(option("Column 2 (no name)")).toBeVisible();
+  await expect(option("Column 4 (no name)")).toBeVisible();
+  const named = await option("id").boundingBox();
+  const unnamed = await option("Column 2 (no name)").boundingBox();
+  expect(unnamed?.height).toBe(named?.height);
+  await option("Column 4 (no name)").click();
+  await expect(panel).toBeHidden();
+
+  const filter = grid.getByRole("textbox", { name: "Filter" });
+  await filter.click();
+  await filter.pressSequentially("[");
+  const columns = grid.getByRole("listbox", { name: "Columns" });
+  await expect(columns.getByRole("option", { name: "Column 2 (no name)" })).toBeVisible();
+  await expect(columns.getByRole("option", { name: "Column 4 (no name)" })).toBeVisible();
+});
 
 /**
  * One comparison of the pair with shared column names, each check a step. The last step
