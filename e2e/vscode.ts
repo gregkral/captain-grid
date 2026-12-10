@@ -1151,7 +1151,8 @@ export function literal(text: string): string {
  * The dialog reads what is typed some time after the box shows it: it lists
  * the path's folder, then puts the file's row in focus. An Enter before that
  * accepts the folder it was at, with "Please select a file.", and the dialog
- * stays open. So Enter waits for the file's row.
+ * stays open. So Enter waits for the file's row. Under load the dialog can also
+ * miss the typed path, so the last character is typed again until the row comes.
  */
 export async function answerDialog(window: Page, title: string, path: string): Promise<void> {
   const dialog = window.locator(".quick-input-widget");
@@ -1160,10 +1161,22 @@ export async function answerDialog(window: Page, title: string, path: string): P
   await window.keyboard.press("ControlOrMeta+A");
   await window.keyboard.type(path);
   await expect(dialog.getByRole("textbox")).toHaveValue(path);
-  await expect(dialog.locator(".monaco-list-row.focused")).toHaveAttribute(
-    "aria-label",
-    basename(path),
-  );
+  // Under load the dialog can miss the typed path and keep the folder's row in
+  // focus. Then the last character is typed again, which makes it read the path.
+  await expect(async () => {
+    try {
+      await expect(dialog.locator(".monaco-list-row.focused")).toHaveAttribute(
+        "aria-label",
+        basename(path),
+        { timeout: 3_000 * PACE },
+      );
+    } catch (error) {
+      await window.keyboard.press("Backspace");
+      await window.keyboard.type(path.slice(-1));
+      await expect(dialog.getByRole("textbox")).toHaveValue(path);
+      throw error;
+    }
+  }).toPass({ timeout: 30_000 * PACE });
   await window.keyboard.press("Enter");
   // Gone, or a second dialog in the same box: its title, either way.
   await expect(dialog.getByText(title, { exact: true })).toBeHidden();
