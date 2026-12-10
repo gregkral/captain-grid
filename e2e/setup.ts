@@ -1,5 +1,5 @@
 import { existsSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import type { FrameLocator, Locator, Page } from "@playwright/test";
 import { SHARED_ROWS_CSV, place } from "./files.ts";
 import {
@@ -8,12 +8,33 @@ import {
   explorerMenu,
   openLink,
   PACE,
+  prepare,
+  ROOT,
   runCommand,
   STORAGE,
-  test,
+  test as base,
   userKeybindings,
   WORKSPACE,
 } from "./vscode.ts";
+
+/**
+ * `test`, with a retry that starts from nothing, as the first try did: the
+ * first try built the environment, so a retry on that profile cannot see a
+ * fresh install. Before the window opens, the retry makes the profile and the
+ * workspace anew and installs the same .vsix (`prepare`, as the run's global
+ * setup does).
+ */
+const test = base.extend<{ fromNothing: void }>({
+  fromNothing: [
+    async ({}, use, testInfo) => {
+      if (testInfo.retry > 0) {
+        prepare(resolve(ROOT, process.env.VSIX ?? ""), false);
+      }
+      await use();
+    },
+    { auto: true },
+  ],
+});
 
 // uv, then Python, then the lock's packages, all downloaded into an empty profile.
 test.setTimeout(10 * 60_000 * PACE);
