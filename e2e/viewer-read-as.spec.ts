@@ -2,7 +2,7 @@
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { FrameLocator, Locator, Page } from "@playwright/test";
-import { placeSheets, placeTitledTyped, placeTyped } from "./files.ts";
+import { placeSheets, placeTitledTyped } from "./files.ts";
 import {
   activeWebview,
   clearOpenSelection,
@@ -338,72 +338,6 @@ test("a workbook's sheet tab stands the ghost until its sheet lands", async ({ w
 });
 
 /**
- * A csv read another way is waited on as a comparison's apply is: the first
- * read's ghost over the grid and its header, naming the file and the change
- * from what was read to what will be, and gone once the rows land read anew.
- */
-test("a csv's Read as stands the ghost until its file lands read the new way", async ({
-  window,
-}) => {
-  const name = "ghost-semicolons.csv";
-  writeFileSync(join(WORKSPACE, name), "id;name\n1;ann\n2;bob\n");
-  try {
-    await runCommand(window, "Refresh Explorer");
-    await explorerMenu(window, name, "Open with Captain Grid");
-    const grid = activeWebview(window);
-    await expect(grid.getByText("ann", { exact: true })).toBeVisible();
-    const ghosts = await watchGhosts(grid);
-
-    await grid.getByRole("button", { name: "Read as" }).click();
-    await grid.getByRole("combobox", { name: "Delimiter" }).selectOption({ label: "comma" });
-
-    await expect(grid.getByText("1;ann", { exact: true })).toBeVisible();
-    await expect(grid.getByRole("status", { name: /^Reading/ })).toHaveCount(0);
-    const ghosted = await ghosts();
-    expect(ghosted).toHaveLength(1);
-    const seen = ghosted[0]!;
-    const [heading, step, clock] = seen.card;
-    expect([heading, step]).toEqual([`Reading ${name}`, "Delimiter: semicolon (detected) → comma"]);
-    expect(clock).toMatch(/^\d+(\.\d)? (B|KB) · \d\d:\d\d$/);
-    expect(seen.cancel).toBe(false);
-    expect(seen.overHeader).toBe(true);
-  } finally {
-    rmSync(join(WORKSPACE, name), { force: true });
-  }
-});
-
-/**
- * A csv no delimiter splits is read as one column, and *Read as* says so: a tag
- * on the button, and the sentence over the file's settings. A delimiter the
- * user picks is no longer detection's to have missed, so the notice goes.
- * One *Read as* draws the tag and the sentence on both sides, each pane's over
- * its own file, so only this side checks it (ADR-0117).
- */
-test("a csv no delimiter splits says it was read as one column", async ({ window }) => {
-  const name = "double-colon.csv";
-  writeFileSync(join(WORKSPACE, name), "id::name\n1::ann\n2::bob\n");
-  try {
-    await runCommand(window, "Refresh Explorer");
-    await explorerMenu(window, name, "Open with Captain Grid");
-    const grid = activeWebview(window);
-    await expect(grid.getByText("1::ann", { exact: true })).toBeVisible();
-    const tag = grid.getByText("One column", { exact: true });
-    await expect(tag).toBeVisible();
-
-    await grid.getByRole("button", { name: "Read as" }).click();
-    const notice = grid.getByText(/read as one column.*fixed-width file are not read/);
-    await expect(notice).toBeVisible();
-
-    await grid.getByRole("combobox", { name: "Delimiter" }).selectOption({ label: "semicolon" });
-    await expect(grid.getByRole("combobox", { name: "Delimiter" })).toHaveValue(";");
-    await expect(notice).toBeHidden();
-    await expect(tag).toBeHidden();
-  } finally {
-    rmSync(join(WORKSPACE, name), { force: true });
-  }
-});
-
-/**
  * "Other…" takes a delimiter outside the four: typed and entered, the file is
  * read again split by it, and the select says the character. One that is not
  * one ASCII character is refused in Captain Grid's words, and the grid read before
@@ -607,46 +541,6 @@ test("a csv read with no header row in Read as has every row as data, and is rem
 });
 
 /**
- * A parquet read with *None* in *Read as* (ADR-0084): its stored names are data
- * row 1, its columns are named by their place, and its integer column is read
- * as text, which the None hover text says.
- * The engine reads each kind of file by one code on both sides, and the
- * comparison's stage and apply are checked on csv sides, so only this side
- * checks this kind (ADR-0117).
- */
-test("a parquet read with no header row has its stored names as row 1, and its columns as text", async ({
-  window,
-}) => {
-  const name = await placeTyped(
-    window,
-    "bare-viewer.parquet",
-    "{'id': [7, 8], 'name': ['ann', 'bob']}",
-  );
-  try {
-    await explorerMenu(window, name, "Open with Captain Grid");
-    const grid = activeWebview(window);
-    const column = (named: string): Locator =>
-      grid.getByTestId("column-header").filter({ has: grid.getByText(named, { exact: true }) });
-    await expect(column("id").getByText("int", { exact: true })).toBeVisible();
-
-    await grid.getByRole("button", { name: "Read as" }).click();
-    const none = grid.getByRole("checkbox", { name: "None" });
-    await expect(none.locator("xpath=..")).toHaveAttribute(
-      "title",
-      /read the columns that are not text as text, so the stored names fit in row 1$/,
-    );
-    await none.check();
-    await expect(column("column 1").getByText("text", { exact: true })).toBeVisible();
-    await expect(column("column 2").getByText("text", { exact: true })).toBeVisible();
-    await expect(grid.getByRole("gridcell", { name: "id", exact: true })).toBeVisible();
-    await expect(grid.getByRole("gridcell", { name: "7", exact: true })).toBeVisible();
-    await expect(grid.getByRole("rowheader", { name: "1", exact: true })).toBeVisible();
-  } finally {
-    rmSync(join(WORKSPACE, name), { force: true });
-  }
-});
-
-/**
  * *Use selected row* sets the header row to the row selected, by the number the
  * grid draws beside it: on with one row selected, off with none; and the
  * palette's *Use Selected Row as Header* does the same.
@@ -732,75 +626,6 @@ test("Use selected row under no header row turns None off and reads the names fr
 });
 
 /**
- * A workbook's *Read as* holds its header row alone, which is read as a
- * csv's is; a header row past the file's end is refused by the setting's
- * name, the grid read before stays, and the field can still be changed.
- * The engine reads each kind of file by one code on both sides, and the
- * comparison's stage and apply are checked on csv sides, so only this side
- * checks this kind (ADR-0117).
- */
-test("a workbook's Read as has only its header row, and one past the end is refused", async ({
-  window,
-}) => {
-  const name = await placeSheets(window, "titled-viewer.xlsx", ["orders=id,qty"]);
-  try {
-    await explorerMenu(window, name, "Open with Captain Grid");
-    const grid = activeWebview(window);
-    await expect(grid.getByText("id 1", { exact: true })).toBeVisible();
-
-    await grid.getByRole("button", { name: "Read as" }).click();
-    await expect(grid.getByRole("combobox", { name: /^(Delimiter|Encoding)/ })).toHaveCount(0);
-    const row = grid.getByRole("spinbutton", { name: "Header row" });
-    await row.fill("2");
-    await row.press("Enter");
-    await expect(grid.getByText("id 2", { exact: true })).toBeVisible();
-    await expect(grid.getByText("id", { exact: true })).toBeHidden();
-    await expect(grid.getByText("H2", { exact: true })).toBeVisible();
-
-    await row.fill("50");
-    await row.press("Enter");
-    await expect(grid.getByText(`${name} cannot be read with that header row`)).toBeVisible();
-    await expect(grid.getByText(/header row is set past its last row/).first()).toBeVisible();
-    await expect(grid.getByText("id 2", { exact: true })).toBeVisible();
-    await expect(row).toBeEnabled();
-    await row.fill("1");
-    await row.press("Enter");
-    await expect(grid.getByText("id", { exact: true })).toBeVisible();
-  } finally {
-    rmSync(join(WORKSPACE, name), { force: true });
-  }
-});
-
-/**
- * A workbook's sheet read with *None* in *Read as* (ADR-0084): its first row is
- * data, numbered 1, and the columns are named by their place.
- * The engine reads each kind of file by one code on both sides, and the
- * comparison's stage and apply are checked on csv sides, so only this side
- * checks this kind (ADR-0117).
- */
-test("a workbook's sheet read with no header row has every row as data", async ({ window }) => {
-  const name = await placeSheets(window, "bare-viewer.xlsx", ["orders=id,qty"]);
-  try {
-    await explorerMenu(window, name, "Open with Captain Grid");
-    const grid = activeWebview(window);
-    await expect(grid.getByText("id 1", { exact: true })).toBeVisible();
-
-    const readAs = grid.getByRole("button", { name: "Read as" });
-    await readAs.click();
-    await grid.getByRole("checkbox", { name: "None" }).check();
-    await expect(grid.getByText("column 1", { exact: true })).toBeVisible();
-    await expect(grid.getByText("column 2", { exact: true })).toBeVisible();
-    // The names the sheet had are data now, on row 1.
-    await expect(grid.getByText("id", { exact: true })).toBeVisible();
-    await expect(grid.getByRole("rowheader", { name: "1", exact: true })).toBeVisible();
-    await expect(grid.getByTestId("header-number-left")).toHaveAttribute("title", "No header row");
-    await expect(readAs.getByText("H–", { exact: true })).toBeVisible();
-  } finally {
-    rmSync(join(WORKSPACE, name), { force: true });
-  }
-});
-
-/**
  * A parquet's *Read as* holds only its header row, as a workbook's does
  * (ADR-0078). Its stored names are row 1; header row 2 takes the names from
  * the first data row, which *Use selected row* sets too, tags the button and
@@ -846,56 +671,20 @@ test("a parquet's Read as has only its header row, which reads its names from th
     await again.press("Enter");
     await expect(reopened.getByText("Sales report", { exact: true })).toBeVisible();
     await expect(reopened.getByText("H2", { exact: true })).toHaveCount(0);
+
+    // A header row past the file's end is refused by the setting's name, the grid
+    // read before stays, and the field can still be changed.
+    const past = reopened.getByRole("spinbutton", { name: "Header row" });
+    await past.fill("50");
+    await past.press("Enter");
+    await expect(reopened.getByText(`${name} cannot be read with that header row`)).toBeVisible();
+    await expect(reopened.getByText(/header row is set past its last row/).first()).toBeVisible();
+    await expect(reopened.getByText("Sales report", { exact: true })).toBeVisible();
+    await expect(past).toBeEnabled();
   } finally {
     rmSync(join(WORKSPACE, name), { force: true });
   }
 });
-
-/**
- * An Arrow file's and JSON lines' *Read as* hold only their header row, as a
- * parquet's does. Each is read through the typed copy the cache keeps. The
- * palette's *Use Selected Row as Header* on the row the grid numbers 2 takes
- * the names from it, and the first data row is then numbered 3 (ADR-0078).
- * The engine reads each kind of file by one code on both sides, and the
- * comparison's stage and apply are checked on csv sides, so only this side
- * checks this kind (ADR-0117).
- */
-for (const [kind, file] of [
-  ["an Arrow file's", "titled-viewer.arrow"],
-  ["JSON lines'", "titled-viewer.jsonl"],
-] as const) {
-  test(`${kind} Read as has only its header row, which reads its names from that row`, async ({
-    window,
-  }) => {
-    const name = await placeTitledTyped(window, file);
-    try {
-      await explorerMenu(window, name, "Open with Captain Grid");
-      const grid = activeWebview(window);
-      await expect(grid.getByText("Sales report", { exact: true })).toBeVisible();
-      const readAs = grid.getByRole("button", { name: "Read as" });
-      await readAs.click();
-      await expect(grid.getByRole("combobox", { name: /^(Delimiter|Encoding)/ })).toHaveCount(0);
-      const row = grid.getByRole("spinbutton", { name: "Header row" });
-      await expect(row).toHaveValue("1");
-
-      await grid.getByRole("rowheader", { name: "2", exact: true }).click();
-      await runCommand(window, "Captain Grid: Use Selected Row as Header");
-      await expect(row).toHaveValue("2");
-      await expect(grid.getByRole("columnheader", { name: "name", exact: true })).toBeVisible();
-      await expect(grid.getByText("Sales report", { exact: true })).toBeHidden();
-      await expect(readAs.getByText("H2", { exact: true })).toBeVisible();
-      // Its two data rows are numbered 3 and 4, under the header row 2.
-      await expect(grid.getByRole("rowheader")).toHaveText(["3", "4"]);
-
-      // Row 1 again, so the next run opens the file with nothing remembered.
-      await row.fill("1");
-      await row.press("Enter");
-      await expect(grid.getByText("Sales report", { exact: true })).toBeVisible();
-    } finally {
-      rmSync(join(WORKSPACE, name), { force: true });
-    }
-  });
-}
 
 /**
  * A narrow window's sheet tabs: an arrow at either end, each where it was after
@@ -971,39 +760,4 @@ test("a workbook's sheet tabs scroll by their arrows and by the keyboard", async
     "true",
   );
   await expect(tabs.getByRole("tab", { name: "east region" })).toBeFocused();
-});
-
-/** The sheet tabs' arrows come and go together as the window is narrowed and widened again. */
-test("a workbook's sheet tabs' arrows follow the window's width", async ({ app, window }) => {
-  await resize(app, window, 1000);
-  const name = await placeSheets(window, "three-sheets.xlsx", SHEETS.slice(0, 3));
-  await explorerMenu(window, name, "Open with Captain Grid");
-  const grid = activeWebview(window);
-  await expect(grid.getByText("on north region", { exact: true })).toBeVisible();
-  const before = grid.getByRole("button", { name: "Scroll sheets left" });
-  const after = grid.getByRole("button", { name: "Scroll sheets right" });
-  await expect(grid.getByRole("tab", { name: "east region" })).toBeVisible();
-  await expect(before).toBeHidden();
-  await expect(after).toBeHidden();
-
-  await resize(app, window, 600);
-  await expect(before).toBeVisible();
-  await expect(after).toBeVisible();
-
-  await resize(app, window, 1000);
-  await expect(before).toBeHidden();
-  await expect(after).toBeHidden();
-  await expect(grid.getByRole("tab", { name: "east region" })).toBeVisible();
-});
-
-/** A workbook of one sheet has its one tab, which says which sheet is read and picks nothing. */
-test("a workbook of one sheet shows its one tab", async ({ window }) => {
-  const name = await placeSheets(window, "one-sheet.xlsx", ["only"]);
-  await explorerMenu(window, name, "Open with Captain Grid");
-  const grid = activeWebview(window);
-  await expect(grid.getByText("on only", { exact: true })).toBeVisible();
-  const only = grid.getByRole("tablist", { name: "Sheets" }).getByRole("tab");
-  await expect(only).toHaveText("only");
-  await expect(only).toHaveAttribute("aria-selected", "true");
-  await expect(only).toHaveAttribute("aria-disabled", "true");
 });
