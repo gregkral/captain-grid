@@ -21,7 +21,6 @@ import {
   literal,
   pointSide,
   resize,
-  ROOMY_BAR,
   runCommand,
   expectPageTabLook,
   tokenInk,
@@ -103,7 +102,6 @@ import {
   comparePair,
   ROOMY,
   UNLIT,
-  compare,
   compareFiles,
   header,
   press,
@@ -112,92 +110,146 @@ import {
 } from "./comparison-shared.ts";
 
 /**
- * In a narrow tab, the page switch drops its words and keeps its icons before
- * the arrows and the tools drop theirs, so it never pushes the tools off the
- * bar (spec *summary page*, user story 10). One code draws it on both sides, so
- * only this side checks it (ADR-0117).
+ * One comparison of the uneven block: each old test is a step. The steps that change the pair or the window size come last.
  */
-test("in a narrow tab, a comparison's page switch drops its words before the tools drop theirs", async ({
-  app,
-  window,
-}) => {
-  await resize(app, window, ROOMY_BAR);
-  const grid = await compare(window, UNEVEN_BLOCK);
+test("a comparison opens on Rows, and its page switch shows the Columns page with only the stats tables", async ({ app, window }) => {
+  const { left, right } = await placePair(window, UNEVEN_BLOCK);
+  const grid = await compareFiles(window, left, right);
   await counted(grid, COUNTS);
-  await expectSwitchWordsGoFirst(app, window, grid);
-});
 
-/**
- * A comparison opens on Rows. The Rows · Columns switch at the left end of the
- * bar shows the Columns page, which holds only the two files' stats tables: no
- * counts band and no file name over each side, and the column details. A
- * double-click on a column's row selects it and stays on the page (ADR-0109).
- * One code draws it on both sides, so only this side checks it (ADR-0117).
- */
-test("a comparison opens on Rows, and its page switch shows the Columns page with only the stats tables", async ({
-  window,
-}) => {
-  const grid = await compare(window, UNEVEN_BLOCK);
-  await counted(grid, COUNTS);
-  const rows = grid.getByTestId("grid-scroll").getByText("Acme Metals", { exact: true }).first();
-  await expectPageSwitchKeys(window, grid, rows);
+  /**
+   * A comparison opens on Rows. The Rows · Columns switch at the left end of the
+   * bar shows the Columns page, which holds only the two files' stats tables: no
+   * counts band and no file name over each side, and the column details. A
+   * double-click on a column's row selects it and stays on the page (ADR-0109).
+   * One code draws it on both sides, so only this side checks it (ADR-0117).
+   */
+  await test.step("a comparison opens on Rows, and its page switch shows the Columns page with only the stats tables", async () => {
+    const rows = grid.getByTestId("grid-scroll").getByText("Acme Metals", { exact: true }).first();
+    await expectPageSwitchKeys(window, grid, rows);
 
-  // The lit page tab has the look of a switch that is on; the other has none (ADR-0101).
-  await expectPageTabLook(grid, "Rows");
-  await pickPage(window, grid, "Columns");
-  await expectOnPage(grid, "Columns", rows);
-  await expectPageTabLook(grid, "Columns");
-  await expectOnlyStats(grid);
+    // The lit page tab has the look of a switch that is on; the other has none (ADR-0101).
+    await expectPageTabLook(grid, "Rows");
+    await pickPage(window, grid, "Columns");
+    await expectOnPage(grid, "Columns", rows);
+    await expectPageTabLook(grid, "Columns");
+    await expectOnlyStats(grid);
 
-  // A double-click on a column's row selects it, and the page stays.
-  const name = statsTable(grid, "Left file's column stats").locator(".statsnamed").last();
-  const column = (await name.textContent())!;
-  await name.dblclick();
-  await expect(columnDetails(grid, column)).toBeVisible();
-  await expect(pageTab(grid, "Columns")).toHaveAttribute("aria-selected", "true");
-});
+    // A double-click on a column's row selects it, and the page stays.
+    const name = statsTable(grid, "Left file's column stats").locator(".statsnamed").last();
+    const column = (await name.textContent())!;
+    await name.dblclick();
+    await expect(columnDetails(grid, column)).toBeVisible();
+    await expect(pageTab(grid, "Columns")).toHaveAttribute("aria-selected", "true");
+  });
 
-/**
- * Nothing in the comparison's bar moves when the page changes. Go to column
- * stays dim in its place on the Columns page, with the hover card *On the Rows
- * page*. The difference arrows stay in their place and step through the columns
- * that differ there, and Alt+F5 on that page moves no cursor of the Rows page.
- * The other controls work on both pages. One code draws it on both sides, so
- * only this side checks it (ADR-0117).
- */
-test("nothing in the comparison's bar moves on the Columns page, where Go to column is dim", async ({
-  window,
-}) => {
-  const grid = await compare(window, UNEVEN_BLOCK);
-  await counted(grid, COUNTS);
-  const rows = grid.getByTestId("grid-scroll").getByText("Acme Metals", { exact: true }).first();
-  const next = grid.getByRole("button", { name: "Next difference", exact: true });
-  await expect(next).toBeEnabled();
-  await expectBarStaysOnColumns(
-    window,
-    grid,
-    rows,
-    ["Go to column"],
-    ["Previous difference", "Next difference"],
-  );
-
-  // The arrows' key on the Columns page moves no cursor of the Rows page.
-  const cursor = grid.getByTestId("difference-cursor");
-  await expect(cursor).toBeHidden();
-  await pickPage(window, grid, "Columns");
-  const details = columnDetails(grid);
-  const shown = await details.getAttribute("aria-label");
-  await press(window, "Alt+F5");
-  // The press has gone through once the Columns page has moved to the next
-  // column: had it moved the Rows page's cursor too, that move is done too.
-  await expect(details).not.toHaveAttribute("aria-label", shown!);
+  /**
+   * In each pane of a comparison, a click on a column's type, or *Show in
+   * Columns* in its ⋮, opens the Columns page at that column, selected in both
+   * tables, with its [[column details]] open, as in a viewer (parity, ADR-0109).
+   * The Rows page has no stats popover.
+   */
+  await test.step("a comparison's type click and Show in Columns open the Columns page at that column, from each pane", async () => {
   await pickPage(window, grid, "Rows");
-  await expectOnPage(grid, "Rows", rows);
-  await expect(cursor).toBeHidden();
-  await press(window, "Alt+F5");
-  await expect(cursor).toBeVisible();
-});
+    const tables = [
+      statsTable(grid, "Left file's column stats"),
+      statsTable(grid, "Right file's column stats"),
+    ];
 
+    await paneHeader(grid, "qty", "right").locator(".statsword").click();
+    await expectShownInColumns(grid, tables, "qty");
+    await expect(grid.getByRole("dialog")).toHaveCount(0);
+
+    await pickPage(window, grid, "Rows");
+    await paneHeader(grid, "customer", "left").locator(".statsword").click();
+    await expectShownInColumns(grid, tables, "customer");
+
+    await pickPage(window, grid, "Rows");
+    await paneHeader(grid, "qty", "left").getByRole("button", { name: "⋮" }).click();
+    await expect(grid.getByRole("menuitem").last()).toHaveText("Show in Columns");
+    await grid.getByRole("menuitem").last().click();
+    await expectShownInColumns(grid, tables, "qty");
+    await expect(tables[0]!).toBeFocused();
+  });
+
+  /**
+   * Nothing in the comparison's bar moves when the page changes. Go to column
+   * stays dim in its place on the Columns page, with the hover card *On the Rows
+   * page*. The difference arrows stay in their place and step through the columns
+   * that differ there, and Alt+F5 on that page moves no cursor of the Rows page.
+   * The other controls work on both pages. One code draws it on both sides, so
+   * only this side checks it (ADR-0117).
+   */
+  await test.step("nothing in the comparison's bar moves on the Columns page, where Go to column is dim", async () => {
+  await pickPage(window, grid, "Rows");
+    const rows = grid.getByTestId("grid-scroll").getByText("Acme Metals", { exact: true }).first();
+    const next = grid.getByRole("button", { name: "Next difference", exact: true });
+    await expect(next).toBeEnabled();
+    await expectBarStaysOnColumns(
+      window,
+      grid,
+      rows,
+      ["Go to column"],
+      ["Previous difference", "Next difference"],
+    );
+
+    // The arrows' key on the Columns page moves no cursor of the Rows page.
+    const cursor = grid.getByTestId("difference-cursor");
+    await expect(cursor).toBeHidden();
+    await pickPage(window, grid, "Columns");
+    const details = columnDetails(grid);
+    const shown = await details.getAttribute("aria-label");
+    await press(window, "Alt+F5");
+    // The press has gone through once the Columns page has moved to the next
+    // column: had it moved the Rows page's cursor too, that move is done too.
+    await expect(details).not.toHaveAttribute("aria-label", shown!);
+    await pickPage(window, grid, "Rows");
+    await expectOnPage(grid, "Rows", rows);
+    await expect(cursor).toBeHidden();
+    await press(window, "Alt+F5");
+    await expect(cursor).toBeVisible();
+  });
+
+  /**
+   * The page holds through a Refresh, and goes back to Rows when a side is
+   * another file. The palette's *Switch Page* shows the other page of the tab in
+   * front, each way.
+   */
+  await test.step("a comparison's page holds through a Refresh, goes back to Rows with another file, and the palette's Switch Page shows either page", async () => {
+  await pickPage(window, grid, "Rows");
+    const rows = grid.getByTestId("grid-scroll").getByText("Acme Metals", { exact: true }).first();
+    await runCommand(window, "Captain Grid: Switch Page");
+    await expectOnPage(grid, "Columns", rows);
+
+    const refresh = grid.getByRole("button", { name: "Refresh", exact: true });
+    await refresh.click();
+    await expect(refresh).toBeEnabled();
+    await expectOnPage(grid, "Columns", rows);
+    await runCommand(window, "Captain Grid: Switch Page");
+    await expectOnPage(grid, "Rows", rows);
+
+    await pageTab(grid, "Columns").click();
+    await expectOnPage(grid, "Columns", rows);
+    const other = right.replace(/\.xlsx$/, "-other.xlsx");
+    copyFileSync(right, other);
+    await pointSide(grid, "Right", other);
+    await expect(
+      grid.getByRole("combobox", { name: "Right file path", exact: true }),
+    ).toHaveAttribute("title", new RegExp(`${basename(other)}$`));
+    await expectOnPage(grid, "Rows", rows);
+  });
+
+  /**
+   * In a narrow tab, the page switch drops its words and keeps its icons before
+   * the arrows and the tools drop theirs, so it never pushes the tools off the
+   * bar (spec *summary page*, user story 10). One code draws it on both sides, so
+   * only this side checks it (ADR-0117).
+   */
+  await test.step("in a narrow tab, a comparison's page switch drops its words before the tools drop theirs", async () => {
+    await counted(grid, COUNTS);
+    await expectSwitchWordsGoFirst(app, window, grid);
+  });
+});
 /**
  * On the Columns page of a comparison, Alt+F5, Shift+Alt+F5 and the
  * difference arrows move the selected row to the next or the previous column
@@ -255,39 +307,6 @@ test("on a comparison's Columns page, Alt+F5 and the arrows go to the next colum
   await expect(
     grid.locator(".bar").getByText("3 of 6 columns differ", { exact: true }),
   ).toBeHidden();
-});
-
-/**
- * The page holds through a Refresh, and goes back to Rows when a side is
- * another file. The palette's *Switch Page* shows the other page of the tab in
- * front, each way.
- */
-test("a comparison's page holds through a Refresh, goes back to Rows with another file, and the palette's Switch Page shows either page", async ({
-  window,
-}) => {
-  const { left, right } = await placePair(window, UNEVEN_BLOCK);
-  const grid = await compareFiles(window, left, right);
-  await counted(grid, COUNTS);
-  const rows = grid.getByTestId("grid-scroll").getByText("Acme Metals", { exact: true }).first();
-  await runCommand(window, "Captain Grid: Switch Page");
-  await expectOnPage(grid, "Columns", rows);
-
-  const refresh = grid.getByRole("button", { name: "Refresh", exact: true });
-  await refresh.click();
-  await expect(refresh).toBeEnabled();
-  await expectOnPage(grid, "Columns", rows);
-  await runCommand(window, "Captain Grid: Switch Page");
-  await expectOnPage(grid, "Rows", rows);
-
-  await pageTab(grid, "Columns").click();
-  await expectOnPage(grid, "Columns", rows);
-  const other = right.replace(/\.xlsx$/, "-other.xlsx");
-  copyFileSync(right, other);
-  await pointSide(grid, "Right", other);
-  await expect(
-    grid.getByRole("combobox", { name: "Right file path", exact: true }),
-  ).toHaveAttribute("title", new RegExp(`${basename(other)}$`));
-  await expectOnPage(grid, "Rows", rows);
 });
 
 /**
@@ -723,87 +742,138 @@ test("a comparison's Columns page cuts a long column name at 240px in both table
 });
 
 /**
- * The Columns page opens with the active cell on the name cell of the Rows
- * page's cursor cell's column, in the left table, with its column details open.
- * A click on a cell of either table selects that cell alone and rings it, in
- * that table only, and shows its column's details at once: one panel, with a
- * value column for each file (ADR-0114). One ↓ moves the active cell down in
- * its stat column, and the details follow at once. Each page keeps its own
- * selection: the cell selected on the Rows page is still the one selected
- * there. One code draws it on both sides, so only this side checks it
- * (ADR-0117).
+ * One comparison of a changed price and qty: each old test is a step. The first step reads the opening state.
  */
-test("a comparison's Columns page opens on the cursor cell's column, and a click on a cell shows its column details", async ({
-  front,
-  window,
-}) => {
+test("a comparison's Columns page opens on the cursor cell's column, and a click on a cell shows its column details", async ({ clipboard, front, app, window }) => {
   const left = join(WORKSPACE, "select-stats-left.csv");
   const right = join(WORKSPACE, "select-stats-right.csv");
   writeFileSync(left, "id,price,qty,note\n1,5,2,a\n2,7,3,b\n3,9,4,c\n");
   writeFileSync(right, "id,price,qty,note\n1,5,2,a\n2,8,3,b\n3,9,5,c\n");
   const grid = await compareFiles(window, left, right);
-  const seven = grid.getByRole("gridcell", { name: "7", exact: true });
-  const unpicked = await marks(seven);
-  await seven.click();
-  // The pointer leaves in steps: after one jump out of the webview, the webview does not always hear it.
-  await window.mouse.move(0, 0, { steps: 10 });
-  await expect.poll(() => marks(seven)).not.toBe(unpicked);
-  // Read the marks when the pointer has left the cell: a hover shades it too.
-  await expect.poll(() => seven.evaluate((cell) => cell.matches(":hover"))).toBe(false);
-  const onRows = await marks(seven);
 
-  await pickPage(window, grid, "Columns");
-  await expectStatsCounted(grid, 8);
-  const tables = [
-    statsTable(grid, "Left file's column stats"),
-    statsTable(grid, "Right file's column stats"),
-  ];
-  await expect.poll(() => statsSelected(tables[0]!)).toEqual(oneStatsCell("price/Column"));
-  await expect.poll(() => statsSelected(tables[1]!)).toEqual(NO_STATS_CELL);
-  await expect(columnDetails(grid, "price")).toBeVisible();
+  /**
+   * The Columns page opens with the active cell on the name cell of the Rows
+   * page's cursor cell's column, in the left table, with its column details open.
+   * A click on a cell of either table selects that cell alone and rings it, in
+   * that table only, and shows its column's details at once: one panel, with a
+   * value column for each file (ADR-0114). One ↓ moves the active cell down in
+   * its stat column, and the details follow at once. Each page keeps its own
+   * selection: the cell selected on the Rows page is still the one selected
+   * there. One code draws it on both sides, so only this side checks it
+   * (ADR-0117).
+   */
+  await test.step("a comparison's Columns page opens on the cursor cell's column, and a click on a cell shows its column details", async () => {
+    const seven = grid.getByRole("gridcell", { name: "7", exact: true });
+    const unpicked = await marks(seven);
+    await seven.click();
+    // The pointer leaves in steps: after one jump out of the webview, the webview does not always hear it.
+    await window.mouse.move(0, 0, { steps: 10 });
+    await expect.poll(() => marks(seven)).not.toBe(unpicked);
+    // Read the marks when the pointer has left the cell: a hover shades it too.
+    await expect.poll(() => seven.evaluate((cell) => cell.matches(":hover"))).toBe(false);
+    const onRows = await marks(seven);
 
-  await expectClickShows(grid, tables, tables[1]!, "qty", "Min");
-  const details = columnDetails(grid, "qty");
-  await expect(details.getByRole("heading")).toHaveText([
-    "Distribution · select-stats-left.csv up · select-stats-right.csv down",
-    "Counts and sum",
-    "Range and spread",
-    // 2, 3, 4 and 2, 3, 5: no value twice, so a number has no Values group.
-  ]);
-  // One value column for each file; the max differs: ≠, and the value marked on each side.
-  const max = details.locator("tr", { hasText: "Max" });
-  await expect(max).toHaveText("Max≠45");
-  await expect(max.locator(".differs")).toHaveCount(2);
-  // The panel is on the side bar colour, not the page's.
-  await expect(details).toHaveCSS(
-    "background-color",
-    await tokenInk(details, "--vscode-sideBar-background"),
-  );
-  await (await statsCell(grid, tables[0]!, "qty", "Column")).click();
-  await expect(details).toBeVisible();
-  // The cell is in the left table only, and no row is filled.
-  await expect.poll(() => statsSelected(tables[0]!)).toEqual(oneStatsCell("qty/Column"));
-  await expect.poll(() => statsSelected(tables[1]!)).toEqual(NO_STATS_CELL);
-  for (const table of tables) {
-    await expect(table.locator(".picked")).toHaveCount(0);
-  }
-  // A click on a stat cell of the right table, then one ↓: the details follow at once, in the same stat column.
-  await expectClickShows(grid, tables, tables[1]!, "price", "Max");
-  await expectDownShows(window, grid, tables, tables[1]!);
-  // A double-click does what a click does: the page stays.
-  await (await statsCell(grid, tables[0]!, "id", "Column")).dblclick();
-  await expect(columnDetails(grid, "id")).toBeVisible();
-  await expect(pageTab(grid, "Columns")).toHaveAttribute("aria-selected", "true");
+    await pickPage(window, grid, "Columns");
+    await expectStatsCounted(grid, 8);
+    const tables = [
+      statsTable(grid, "Left file's column stats"),
+      statsTable(grid, "Right file's column stats"),
+    ];
+    await expect.poll(() => statsSelected(tables[0]!)).toEqual(oneStatsCell("price/Column"));
+    await expect.poll(() => statsSelected(tables[1]!)).toEqual(NO_STATS_CELL);
+    await expect(columnDetails(grid, "price")).toBeVisible();
 
-  await pickPage(window, grid, "Rows");
-  await window.mouse.move(0, 0, { steps: 10 });
-  await expect.poll(() => marks(seven)).toBe(onRows);
-  // Back on the Columns page, the active cell is where the user left it, in the left table.
-  await pickPage(window, grid, "Columns");
-  await expect.poll(() => statsSelected(tables[0]!)).toEqual(oneStatsCell("id/Column"));
-  await expect.poll(() => statsSelected(tables[1]!)).toEqual(NO_STATS_CELL);
+    await expectClickShows(grid, tables, tables[1]!, "qty", "Min");
+    const details = columnDetails(grid, "qty");
+    await expect(details.getByRole("heading")).toHaveText([
+      "Distribution · select-stats-left.csv up · select-stats-right.csv down",
+      "Counts and sum",
+      "Range and spread",
+      // 2, 3, 4 and 2, 3, 5: no value twice, so a number has no Values group.
+    ]);
+    // One value column for each file; the max differs: ≠, and the value marked on each side.
+    const max = details.locator("tr", { hasText: "Max" });
+    await expect(max).toHaveText("Max≠45");
+    await expect(max.locator(".differs")).toHaveCount(2);
+    // The panel is on the side bar colour, not the page's.
+    await expect(details).toHaveCSS(
+      "background-color",
+      await tokenInk(details, "--vscode-sideBar-background"),
+    );
+    await (await statsCell(grid, tables[0]!, "qty", "Column")).click();
+    await expect(details).toBeVisible();
+    // The cell is in the left table only, and no row is filled.
+    await expect.poll(() => statsSelected(tables[0]!)).toEqual(oneStatsCell("qty/Column"));
+    await expect.poll(() => statsSelected(tables[1]!)).toEqual(NO_STATS_CELL);
+    for (const table of tables) {
+      await expect(table.locator(".picked")).toHaveCount(0);
+    }
+    // A click on a stat cell of the right table, then one ↓: the details follow at once, in the same stat column.
+    await expectClickShows(grid, tables, tables[1]!, "price", "Max");
+    await expectDownShows(window, grid, tables, tables[1]!);
+    // A double-click does what a click does: the page stays.
+    await (await statsCell(grid, tables[0]!, "id", "Column")).dblclick();
+    await expect(columnDetails(grid, "id")).toBeVisible();
+    await expect(pageTab(grid, "Columns")).toHaveAttribute("aria-selected", "true");
+
+    await pickPage(window, grid, "Rows");
+    await window.mouse.move(0, 0, { steps: 10 });
+    await expect.poll(() => marks(seven)).toBe(onRows);
+    // Back on the Columns page, the active cell is where the user left it, in the left table.
+    await pickPage(window, grid, "Columns");
+    await expect.poll(() => statsSelected(tables[0]!)).toEqual(oneStatsCell("id/Column"));
+    await expect.poll(() => statsSelected(tables[1]!)).toEqual(NO_STATS_CELL);
+  });
+
+  /**
+   * Cmd+C (Ctrl+C off a Mac) on a block of a comparison's Columns page copies its
+   * values with no heading, from the table that holds the block (ADR-0114). One
+   * code draws it on both sides, so only this side checks it (ADR-0117).
+   */
+  await test.step("Cmd+C on a comparison's Columns page copies a block of its table", async () => {
+    await pickPage(window, grid, "Columns");
+    await expectStatsCounted(grid, 8);
+    const tables = [
+      statsTable(grid, "Left file's column stats"),
+      statsTable(grid, "Right file's column stats"),
+    ];
+    const copied = async (): Promise<void> => {
+      await app.evaluate(({ clipboard }) => clipboard.writeText("before"));
+      await window.keyboard.press("ControlOrMeta+c");
+    };
+
+    await (await statsCell(grid, tables[1]!, "price", "Min")).click();
+    await (await statsCell(grid, tables[1]!, "qty", "Max")).click({ modifiers: ["Shift"] });
+    await copied();
+    await expect.poll(clipboard).toBe("5\t9\r\n2\t5\r\n");
+    await (await statsCell(grid, tables[0]!, "price", "Min")).click();
+    await (await statsCell(grid, tables[0]!, "qty", "Max")).click({ modifiers: ["Shift"] });
+    await copied();
+    await expect.poll(clipboard).toBe("5\t9\r\n2\t4\r\n");
+  });
+
+  /**
+   * On the Columns page, Shift+click selects the block between the cell and the
+   * active cell, in the one table that holds it, as a block is in one pane of the
+   * grid; a click on a stat's heading selects that stat column, in that table
+   * only. Shift+click in the other table acts as a plain click there (ADR-0114).
+   * One code draws it on both sides, so only this side checks it (ADR-0117).
+   */
+  await test.step("Shift+click on a comparison's Columns page selects a block in one table, and a heading its stat column", async () => {
+    await pickPage(window, grid, "Columns");
+    await expectStatsCounted(grid, 8);
+    const tables = [
+      statsTable(grid, "Left file's column stats"),
+      statsTable(grid, "Right file's column stats"),
+    ];
+    await expectStatsBlock(window, grid, tables, tables[1]!);
+    // Shift+click in the other table: a plain click there, the one cell alone.
+    await (await statsCell(grid, tables[0]!, "qty", "Max")).click({ modifiers: ["Shift"] });
+    await expect.poll(() => statsSelected(tables[0]!)).toEqual(oneStatsCell("qty/Max"));
+    await expect.poll(() => statsSelected(tables[1]!)).toEqual(NO_STATS_CELL);
+    await expect(columnDetails(grid, "qty")).toBeVisible();
+  });
 });
-
 /**
  * A number column's details in a comparison: the two files' histograms,
  * mirrored at shared edges, every group of a number with a value column for
@@ -894,43 +964,80 @@ test("a comparison's histogram bar or common value opens the Rows page filtered"
 });
 
 /**
- * The two files' histograms are mirrored at shared edges (ADR-0111): the left
- * file's bars up and the right file's down, over one axis, and the title says
- * which file is which. Each file keeps its own far values: only the left file
- * has one, and its link has the left file's square. The far link and a bar of
- * the right file each open the Rows page with the rows they count. The left row
- * 20 is removed and the right's added, so the comparison has 21 rows. One code
- * draws it on both sides, so only this side checks it (ADR-0117).
+ * One comparison of the notes file and a changed copy: each old test is a step.
  */
-test("a comparison's mirrored histogram, far count and bar open the Rows page with their rows", async ({
-  window,
-}) => {
+test("a comparison's column details name each note by its file, or say it once", async ({ window }) => {
   const left = join(WORKSPACE, "far-links-left.csv");
   const right = join(WORKSPACE, "far-links-right.csv");
   writeFileSync(left, NOTES_CSV);
-  writeFileSync(right, NOTES_CSV.replace("20,1000,n/a,EU,", '20,20,"20,5",EU,'));
+  // The right file has no far value and no `n/a`.
+  writeFileSync(right, NOTES_CSV.replace('20,1000,n/a,EU,', '20,20,"20,5",EU,'));
   const grid = await compareFiles(window, left, right);
-  const filterBox = grid.getByRole("textbox", { name: "Filter" });
-  const open = async () => {
-    await filterBox.fill("");
-    await filterBox.press("Enter");
+
+  /**
+   * A comparison's column details give the notes of each file: a note both files
+   * have is said once, and any other after its file's name. One code draws it on
+   * both sides, so only this side checks it (ADR-0117).
+   */
+  await test.step("a comparison's column details name each note by its file, or say it once", async () => {
     await pickPage(window, grid, "Columns");
     await expectStatsCounted(grid, 10);
     const table = statsTable(grid, "Left file's column stats");
+    await (await statsCell(grid, table, "price", "Column")).click();
+    const price = columnDetails(grid, "price");
+    await expect(price.locator(".detailshead")).toContainText("text · reads as number");
+    await expect(price.locator(".detailsnote")).toHaveText([
+      /^far-links-left\.csv: 95% of the values read as numbers with a decimal comma\. 1 does not\.$/,
+      /^far-links-right\.csv: All values read as numbers with a decimal comma\.$/,
+    ]);
+    await expect(price.locator(".detailshead")).toContainText("2 notes");
     await (await statsCell(grid, table, "n", "Column")).click();
-    return columnDetails(grid, "n");
-  };
-  const details = await open();
-  await expect(details.getByRole("heading").first()).toHaveText(
-    "Distribution · far-links-left.csv up · far-links-right.csv down",
-  );
-  // The right file's bars hang from the axis: each starts at the top.
-  const down = detailsHistogram(grid, "far-links-right.csv").locator("rect");
-  await expect(down.first()).toHaveAttribute("y", "0");
-  await expect(details.locator(".detailsends")).toHaveCount(1);
-  await expectFarAndBarLinks(grid, open, "1 of 21", COMPARISON_FAR_AND_BAR);
-});
+    await expect(columnDetails(grid, "n").locator(".detailsnote")).toHaveText([
+      /^far-links-left\.csv: 1 value is far above the rest\./,
+    ]);
+    await expect(columnDetails(grid, "n").locator(".detailshead")).toContainText("1 note");
+    await (await statsCell(grid, table, "region", "Column")).click();
+    await expect(columnDetails(grid, "region").locator(".detailsnote")).toHaveText([
+      "One value in every row: “EU”.",
+    ]);
+    await expectValuesFirst(columnDetails(grid, "region"), ["Counts", "Text order"]);
+    // A column with no values in either file says so once, in its first group, and has no note.
+    await (await statsCell(grid, table, "legacy", "Column")).click();
+    await expectNoValuesSaidFirst(columnDetails(grid, "legacy"));
+    await expect(columnDetails(grid, "legacy").locator(".detailshead")).not.toContainText(/\d notes?\b/);
+  });
 
+  /**
+   * The two files' histograms are mirrored at shared edges (ADR-0111): the left
+   * file's bars up and the right file's down, over one axis, and the title says
+   * which file is which. Each file keeps its own far values: only the left file
+   * has one, and its link has the left file's square. The far link and a bar of
+   * the right file each open the Rows page with the rows they count. The left row
+   * 20 is removed and the right's added, so the comparison has 21 rows. One code
+   * draws it on both sides, so only this side checks it (ADR-0117).
+   */
+  await test.step("a comparison's mirrored histogram, far count and bar open the Rows page with their rows", async () => {
+    const filterBox = grid.getByRole("textbox", { name: "Filter" });
+    const open = async () => {
+      await filterBox.fill("");
+      await filterBox.press("Enter");
+      await pickPage(window, grid, "Columns");
+      await expectStatsCounted(grid, 10);
+      const table = statsTable(grid, "Left file's column stats");
+      await (await statsCell(grid, table, "n", "Column")).click();
+      return columnDetails(grid, "n");
+    };
+    const details = await open();
+    await expect(details.getByRole("heading").first()).toHaveText(
+      "Distribution · far-links-left.csv up · far-links-right.csv down",
+    );
+    // The right file's bars hang from the axis: each starts at the top.
+    const down = detailsHistogram(grid, "far-links-right.csv").locator("rect");
+    await expect(down.first()).toHaveAttribute("y", "0");
+    await expect(details.locator(".detailsends")).toHaveCount(1);
+    await expectFarAndBarLinks(grid, open, "1 of 21", COMPARISON_FAR_AND_BAR);
+  });
+});
 /**
  * The mockup's two files (`CD_NOTES_LEFT`, `CD_NOTES_RIGHT`): each file's `qty`
  * has the same 3 values far above the same fence, so the two have one link
@@ -1065,47 +1172,6 @@ test("a comparison's column details are one frame of one height", async ({ app, 
 });
 
 /**
- * A comparison's column details give the notes of each file: a note both files
- * have is said once, and any other after its file's name. One code draws it on
- * both sides, so only this side checks it (ADR-0117).
- */
-test("a comparison's column details name each note by its file, or say it once", async ({
-  window,
-}) => {
-  const left = join(WORKSPACE, "notes-left.csv");
-  const right = join(WORKSPACE, "notes-right.csv");
-  writeFileSync(left, NOTES_CSV);
-  // The right file has no far value and no `n/a`.
-  writeFileSync(right, NOTES_CSV.replace('20,1000,n/a,EU,', '20,20,"20,5",EU,'));
-  const grid = await compareFiles(window, left, right);
-  await pickPage(window, grid, "Columns");
-  await expectStatsCounted(grid, 10);
-  const table = statsTable(grid, "Left file's column stats");
-  await (await statsCell(grid, table, "price", "Column")).click();
-  const price = columnDetails(grid, "price");
-  await expect(price.locator(".detailshead")).toContainText("text · reads as number");
-  await expect(price.locator(".detailsnote")).toHaveText([
-    /^notes-left\.csv: 95% of the values read as numbers with a decimal comma\. 1 does not\.$/,
-    /^notes-right\.csv: All values read as numbers with a decimal comma\.$/,
-  ]);
-  await expect(price.locator(".detailshead")).toContainText("2 notes");
-  await (await statsCell(grid, table, "n", "Column")).click();
-  await expect(columnDetails(grid, "n").locator(".detailsnote")).toHaveText([
-    /^notes-left\.csv: 1 value is far above the rest\./,
-  ]);
-  await expect(columnDetails(grid, "n").locator(".detailshead")).toContainText("1 note");
-  await (await statsCell(grid, table, "region", "Column")).click();
-  await expect(columnDetails(grid, "region").locator(".detailsnote")).toHaveText([
-    "One value in every row: “EU”.",
-  ]);
-  await expectValuesFirst(columnDetails(grid, "region"), ["Counts", "Text order"]);
-  // A column with no values in either file says so once, in its first group, and has no note.
-  await (await statsCell(grid, table, "legacy", "Column")).click();
-  await expectNoValuesSaidFirst(columnDetails(grid, "legacy"));
-  await expect(columnDetails(grid, "legacy").locator(".detailshead")).not.toContainText(/\d notes?\b/);
-});
-
-/**
  * A comparison's Columns page works with the keyboard only: each stats table is
  * one Tab stop, Tab goes from the left table to the right one and takes the
  * active cell there, ↑ ↓ Home End move the active cell, Enter opens or closes
@@ -1227,71 +1293,6 @@ test("Cmd+C on a comparison's Columns page copies the active cell of its table",
 });
 
 /**
- * Cmd+C (Ctrl+C off a Mac) on a block of a comparison's Columns page copies its
- * values with no heading, from the table that holds the block (ADR-0114). One
- * code draws it on both sides, so only this side checks it (ADR-0117).
- */
-test("Cmd+C on a comparison's Columns page copies a block of its table", async ({
-  clipboard,
-  app,
-  window,
-}) => {
-  const left = join(WORKSPACE, "copy-block-left.csv");
-  const right = join(WORKSPACE, "copy-block-right.csv");
-  writeFileSync(left, "id,price,qty,note\n1,5,2,a\n2,7,3,b\n3,9,4,c\n");
-  writeFileSync(right, "id,price,qty,note\n1,5,2,a\n2,8,3,b\n3,9,5,c\n");
-  const grid = await compareFiles(window, left, right);
-  await pickPage(window, grid, "Columns");
-  await expectStatsCounted(grid, 8);
-  const tables = [
-    statsTable(grid, "Left file's column stats"),
-    statsTable(grid, "Right file's column stats"),
-  ];
-  const copied = async (): Promise<void> => {
-    await app.evaluate(({ clipboard }) => clipboard.writeText("before"));
-    await window.keyboard.press("ControlOrMeta+c");
-  };
-
-  await (await statsCell(grid, tables[1]!, "price", "Min")).click();
-  await (await statsCell(grid, tables[1]!, "qty", "Max")).click({ modifiers: ["Shift"] });
-  await copied();
-  await expect.poll(clipboard).toBe("5\t9\r\n2\t5\r\n");
-  await (await statsCell(grid, tables[0]!, "price", "Min")).click();
-  await (await statsCell(grid, tables[0]!, "qty", "Max")).click({ modifiers: ["Shift"] });
-  await copied();
-  await expect.poll(clipboard).toBe("5\t9\r\n2\t4\r\n");
-});
-
-/**
- * On the Columns page, Shift+click selects the block between the cell and the
- * active cell, in the one table that holds it, as a block is in one pane of the
- * grid; a click on a stat's heading selects that stat column, in that table
- * only. Shift+click in the other table acts as a plain click there (ADR-0114).
- * One code draws it on both sides, so only this side checks it (ADR-0117).
- */
-test("Shift+click on a comparison's Columns page selects a block in one table, and a heading its stat column", async ({
-  window,
-}) => {
-  const left = join(WORKSPACE, "block-stats-left.csv");
-  const right = join(WORKSPACE, "block-stats-right.csv");
-  writeFileSync(left, "id,price,qty,note\n1,5,2,a\n2,7,3,b\n3,9,4,c\n");
-  writeFileSync(right, "id,price,qty,note\n1,5,2,a\n2,8,3,b\n3,9,5,c\n");
-  const grid = await compareFiles(window, left, right);
-  await pickPage(window, grid, "Columns");
-  await expectStatsCounted(grid, 8);
-  const tables = [
-    statsTable(grid, "Left file's column stats"),
-    statsTable(grid, "Right file's column stats"),
-  ];
-  await expectStatsBlock(window, grid, tables, tables[1]!);
-  // Shift+click in the other table: a plain click there, the one cell alone.
-  await (await statsCell(grid, tables[0]!, "qty", "Max")).click({ modifiers: ["Shift"] });
-  await expect.poll(() => statsSelected(tables[0]!)).toEqual(oneStatsCell("qty/Max"));
-  await expect.poll(() => statsSelected(tables[1]!)).toEqual(NO_STATS_CELL);
-  await expect(columnDetails(grid, "qty")).toBeVisible();
-});
-
-/**
  * Each side's stats table has its own fixed heading, frozen at B2, on both
  * axes. A scroll down or sideways on one side moves the other. In a dark theme
  * and a light one. One code draws it on both sides, so only this side checks it
@@ -1313,134 +1314,166 @@ test("each side of a comparison keeps its stats table's fixed heading on both ax
 });
 
 /**
- * A comparison's two stats tables share one sideways offset, as the panes of
- * the Rows page do (ADR-0021, amendment *the Columns page shares the offset
- * too*): a scrollbar or a sideways wheel on either table moves both. The
- * narrower table stops at its own right edge and the wider one continues.
- * When the wider table moves back to the left, it moves from its own place,
- * and a drag of the narrower table's scrollbar moves both back from there.
+ * One comparison of a wide and a narrow stats table: each old test is a step. The steps that move the divider, the window or the sides come last.
  */
-test("a comparison's two stats tables scroll sideways together, each to its own end", async ({
-  app,
-  window,
-}) => {
+test("a comparison's two stats tables scroll sideways together, each to its own end", async ({ app, window }) => {
   const grid = await wideAndNarrowStats(app, window, "shared-sideways");
-  const [wide, narrow] = await sidewaysTravels(grid);
-  expect(wide).toBeGreaterThan(narrow + 100);
-  expect(narrow).toBeGreaterThan(100);
-  const parts = columnsPage(grid).locator(".columnssidepart");
-  const scrollTo = (at: number, left: number) =>
-    parts.nth(at).evaluate((part, left) => {
-      part.scrollLeft = left;
-    }, left);
 
-  // A scrollbar drag on either side moves the other side the same distance.
-  await scrollTo(0, 80);
-  await expect.poll(() => sidewaysAt(grid)).toEqual([80, 80]);
-  await scrollTo(1, 30);
-  await expect.poll(() => sidewaysAt(grid)).toEqual([30, 30]);
-  // A sideways wheel over either side moves both.
-  for (const at of [1, 0]) {
-    const before = (await sidewaysAt(grid))[0]!;
-    const held = await box(parts.nth(at));
-    await window.mouse.move(held.x + held.width / 2, held.y + held.height / 2);
-    await window.mouse.wheel(40, 0);
-    await expect
-      .poll(async () => {
-        const [left, right] = await sidewaysAt(grid);
-        return left === right && left! > before;
-      })
-      .toBe(true);
-  }
+  /**
+   * A comparison's two stats tables share one sideways offset, as the panes of
+   * the Rows page do (ADR-0021, amendment *the Columns page shares the offset
+   * too*): a scrollbar or a sideways wheel on either table moves both. The
+   * narrower table stops at its own right edge and the wider one continues.
+   * When the wider table moves back to the left, it moves from its own place,
+   * and a drag of the narrower table's scrollbar moves both back from there.
+   */
+  await test.step("a comparison's two stats tables scroll sideways together, each to its own end", async () => {
+    const [wide, narrow] = await sidewaysTravels(grid);
+    expect(wide).toBeGreaterThan(narrow + 100);
+    expect(narrow).toBeGreaterThan(100);
+    const parts = columnsPage(grid).locator(".columnssidepart");
+    const scrollTo = (at: number, left: number) =>
+      parts.nth(at).evaluate((part, left) => {
+        part.scrollLeft = left;
+      }, left);
 
-  // To the wide side's end: the narrow side stops at its own end.
-  await scrollTo(0, wide);
-  await expect.poll(() => sidewaysAt(grid)).toEqual([wide, narrow]);
-  // The wide side moved 40 pixels to the left: it moves from its own place,
-  // and the narrow side stays at its end.
-  await scrollTo(0, wide - 40);
-  await expect.poll(() => sidewaysAt(grid)).toEqual([wide - 40, narrow]);
-  // A drag of the narrow side's scrollbar to the left moves both from there.
-  await scrollTo(1, narrow - 30);
-  await expect.poll(() => sidewaysAt(grid)).toEqual([narrow - 30, narrow - 30]);
-});
+    // A scrollbar drag on either side moves the other side the same distance.
+    await scrollTo(0, 80);
+    await expect.poll(() => sidewaysAt(grid)).toEqual([80, 80]);
+    await scrollTo(1, 30);
+    await expect.poll(() => sidewaysAt(grid)).toEqual([30, 30]);
+    // A sideways wheel over either side moves both.
+    for (const at of [1, 0]) {
+      const before = (await sidewaysAt(grid))[0]!;
+      const held = await box(parts.nth(at));
+      await window.mouse.move(held.x + held.width / 2, held.y + held.height / 2);
+      await window.mouse.wheel(40, 0);
+      await expect
+        .poll(async () => {
+          const [left, right] = await sidewaysAt(grid);
+          return left === right && left! > before;
+        })
+        .toBe(true);
+    }
 
-/**
- * The Columns page holds its own sideways offset, apart from the Rows page's.
- * Each page keeps its offset while the other one shows.
- */
-test("a comparison's Columns page and Rows page each keep their own sideways offset", async ({
-  app,
-  window,
-}) => {
-  const grid = await wideAndNarrowStats(app, window, "own-offset");
-  await pickPage(window, grid, "Rows");
-  const rails = grid.locator(".rail");
-  const railsAt = () => rails.evaluateAll((all) => all.map((rail) => Math.round(rail.scrollLeft)));
-  await rails.first().evaluate((rail) => {
-    rail.scrollLeft = 200;
+    // To the wide side's end: the narrow side stops at its own end.
+    await scrollTo(0, wide);
+    await expect.poll(() => sidewaysAt(grid)).toEqual([wide, narrow]);
+    // The wide side moved 40 pixels to the left: it moves from its own place,
+    // and the narrow side stays at its end.
+    await scrollTo(0, wide - 40);
+    await expect.poll(() => sidewaysAt(grid)).toEqual([wide - 40, narrow]);
+    // A drag of the narrow side's scrollbar to the left moves both from there.
+    await scrollTo(1, narrow - 30);
+    await expect.poll(() => sidewaysAt(grid)).toEqual([narrow - 30, narrow - 30]);
   });
-  await expect.poll(railsAt).toEqual([200, 200]);
 
-  await pickPage(window, grid, "Columns");
-  await columnsPage(grid)
-    .locator(".columnssidepart")
-    .first()
-    .evaluate((part) => {
-      part.scrollLeft = 90;
+  /**
+   * The Columns page holds its own sideways offset, apart from the Rows page's.
+   * Each page keeps its offset while the other one shows.
+   */
+  await test.step("a comparison's Columns page and Rows page each keep their own sideways offset", async () => {
+    await pickPage(window, grid, "Rows");
+    const rails = grid.locator(".rail");
+    const railsAt = () => rails.evaluateAll((all) => all.map((rail) => Math.round(rail.scrollLeft)));
+    await rails.first().evaluate((rail) => {
+      rail.scrollLeft = 200;
     });
-  await expect.poll(() => sidewaysAt(grid)).toEqual([90, 90]);
+    await expect.poll(railsAt).toEqual([200, 200]);
 
-  await pickPage(window, grid, "Rows");
-  await expect.poll(railsAt).toEqual([200, 200]);
-  await pickPage(window, grid, "Columns");
-  await expect.poll(() => sidewaysAt(grid)).toEqual([90, 90]);
-});
+    await pickPage(window, grid, "Columns");
+    await columnsPage(grid)
+      .locator(".columnssidepart")
+      .first()
+      .evaluate((part) => {
+        part.scrollLeft = 90;
+      });
+    await expect.poll(() => sidewaysAt(grid)).toEqual([90, 90]);
 
-/**
- * A divider drag or a window resize changes how far each stats table can
- * scroll sideways. Each side is then at the shared offset again, clamped to
- * its new travel: a side that became narrower moves to the offset, or to
- * its end. The offset stays inside what the wider side can reach.
- */
-test("a divider drag or a window resize puts each stats table at the shared offset again", async ({
-  app,
-  window,
-}) => {
-  const grid = await wideAndNarrowStats(app, window, "clamped-again");
-  const parts = columnsPage(grid).locator(".columnssidepart");
-  /** Whether each side is at `offset`, or at its own end where that is nearer. */
-  const clampedTo = async (offset: number) => {
-    const travels = await sidewaysTravels(grid);
-    const lefts = await sidewaysAt(grid);
-    return lefts.every((left, at) => Math.abs(left - Math.min(offset, travels[at]!)) <= 1);
-  };
-  await parts.first().evaluate((part) => {
-    part.scrollLeft = part.scrollWidth;
+    await pickPage(window, grid, "Rows");
+    await expect.poll(railsAt).toEqual([200, 200]);
+    await pickPage(window, grid, "Columns");
+    await expect.poll(() => sidewaysAt(grid)).toEqual([90, 90]);
   });
-  const [wide, narrow] = await sidewaysTravels(grid);
-  await expect.poll(() => clampedTo(wide!)).toBe(true);
 
-  // The left side wider and the right side narrower: the offset comes back
-  // to the left side's new end, and the right side moves to its new end.
-  await drag(window, grid.getByTestId("columns-divider"), 200);
-  await expect.poll(async () => (await sidewaysTravels(grid))[1]).toBeGreaterThan(narrow! + 100);
-  const dragged = (await sidewaysTravels(grid))[0]!;
-  expect(dragged).toBeLessThan(wide! - 100);
-  await expect.poll(() => clampedTo(dragged)).toBe(true);
+  /**
+   * A divider drag or a window resize changes how far each stats table can
+   * scroll sideways. Each side is then at the shared offset again, clamped to
+   * its new travel: a side that became narrower moves to the offset, or to
+   * its end. The offset stays inside what the wider side can reach.
+   */
+  await test.step("a divider drag or a window resize puts each stats table at the shared offset again", async () => {
+    const parts = columnsPage(grid).locator(".columnssidepart");
+    /** Whether each side is at `offset`, or at its own end where that is nearer. */
+    const clampedTo = async (offset: number) => {
+      const travels = await sidewaysTravels(grid);
+      const lefts = await sidewaysAt(grid);
+      return lefts.every((left, at) => Math.abs(left - Math.min(offset, travels[at]!)) <= 1);
+    };
+    await parts.first().evaluate((part) => {
+      part.scrollLeft = part.scrollWidth;
+    });
+    const [wide, narrow] = await sidewaysTravels(grid);
+    await expect.poll(() => clampedTo(wide!)).toBe(true);
 
-  // A narrower window: both sides can scroll further. The offset stays, and
-  // each side is at it, or at its own end.
-  const before = await sidewaysTravels(grid);
-  await resize(app, window, 1200);
-  await expect
-    .poll(async () => (await sidewaysTravels(grid)).every((travel, at) => travel > before[at]!))
-    .toBe(true);
-  await expect.poll(() => clampedTo(dragged)).toBe(true);
-  // The right side at the offset or its end: it moved on from where it was.
-  expect((await sidewaysAt(grid))[1]).toBeGreaterThan(before[1]!);
+    // The left side wider and the right side narrower: the offset comes back
+    // to the left side's new end, and the right side moves to its new end.
+    await drag(window, grid.getByTestId("columns-divider"), 200);
+    await expect.poll(async () => (await sidewaysTravels(grid))[1]).toBeGreaterThan(narrow! + 100);
+    const dragged = (await sidewaysTravels(grid))[0]!;
+    expect(dragged).toBeLessThan(wide! - 100);
+    await expect.poll(() => clampedTo(dragged)).toBe(true);
+
+    // A narrower window: both sides can scroll further. The offset stays, and
+    // each side is at it, or at its own end.
+    const before = await sidewaysTravels(grid);
+    await resize(app, window, 1200);
+    await expect
+      .poll(async () => (await sidewaysTravels(grid)).every((travel, at) => travel > before[at]!))
+      .toBe(true);
+    await expect.poll(() => clampedTo(dragged)).toBe(true);
+    // The right side at the offset or its end: it moved on from where it was.
+    expect((await sidewaysAt(grid))[1]).toBeGreaterThan(before[1]!);
+  });
+
+  /**
+   * A swap of the sides, or a new filter, while the Columns page is scrolled
+   * sideways draws both stats tables again. The two tables then stay at one
+   * shared offset (spec stories 19 and 20).
+   */
+  await test.step("a swap of the sides or a filter change keeps both stats tables at one shared offset", async () => {
+    const parts = columnsPage(grid).locator(".columnssidepart");
+    await parts.first().evaluate((part) => {
+      part.scrollLeft = 70;
+    });
+    await expect.poll(() => sidewaysAt(grid)).toEqual([70, 70]);
+    /** Whether both sides are at the same sideways offset. */
+    const shared = async () => {
+      const [left, right] = await sidewaysAt(grid);
+      return left === right;
+    };
+
+    await swapSides(grid).click();
+    await expectStatsCounted(grid, 120);
+    await expect.poll(shared).toBe(true);
+    // A scrollbar drag after the swap still moves both.
+    await parts.nth(1).evaluate((part) => {
+      part.scrollLeft = 50;
+    });
+    await expect.poll(() => sidewaysAt(grid)).toEqual([50, 50]);
+
+    // Each row holds "b" after its first value, so this filter keeps every row.
+    const filterBox = grid.getByRole("textbox", { name: "Filter" });
+    await filterBox.pressSequentially("b");
+    await filterBox.press("Enter");
+    await expectStatsCounted(grid, 120);
+    await expect.poll(shared).toBe(true);
+    await parts.first().evaluate((part) => {
+      part.scrollLeft = 30;
+    });
+    await expect.poll(() => sidewaysAt(grid)).toEqual([30, 30]);
+  });
 });
-
 /**
  * Each stat column of a comparison's two stats tables is as wide as the wider
  * of its two sides, so each stat heading is at the same x on both sides, as a
@@ -1551,48 +1584,6 @@ test("each stat heading of a comparison's two stats tables is at the same x on b
 });
 
 /**
- * A swap of the sides, or a new filter, while the Columns page is scrolled
- * sideways draws both stats tables again. The two tables then stay at one
- * shared offset (spec stories 19 and 20).
- */
-test("a swap of the sides or a filter change keeps both stats tables at one shared offset", async ({
-  app,
-  window,
-}) => {
-  const grid = await wideAndNarrowStats(app, window, "swap-shared");
-  const parts = columnsPage(grid).locator(".columnssidepart");
-  await parts.first().evaluate((part) => {
-    part.scrollLeft = 70;
-  });
-  await expect.poll(() => sidewaysAt(grid)).toEqual([70, 70]);
-  /** Whether both sides are at the same sideways offset. */
-  const shared = async () => {
-    const [left, right] = await sidewaysAt(grid);
-    return left === right;
-  };
-
-  await swapSides(grid).click();
-  await expectStatsCounted(grid, 120);
-  await expect.poll(shared).toBe(true);
-  // A scrollbar drag after the swap still moves both.
-  await parts.nth(1).evaluate((part) => {
-    part.scrollLeft = 50;
-  });
-  await expect.poll(() => sidewaysAt(grid)).toEqual([50, 50]);
-
-  // Each row holds "b" after its first value, so this filter keeps every row.
-  const filterBox = grid.getByRole("textbox", { name: "Filter" });
-  await filterBox.pressSequentially("b");
-  await filterBox.press("Enter");
-  await expectStatsCounted(grid, 120);
-  await expect.poll(shared).toBe(true);
-  await parts.first().evaluate((part) => {
-    part.scrollLeft = 30;
-  });
-  await expect.poll(() => sidewaysAt(grid)).toEqual([30, 30]);
-});
-
-/**
  * A comparison on its Columns page, counted, whose left stats table can
  * scroll much further sideways than its right one. The two tables are equally
  * wide (each stat column is as wide as its wider side), and the left file's
@@ -1630,38 +1621,6 @@ function sidewaysTravels(grid: FrameLocator): Promise<number[]> {
     .locator(".columnssidepart")
     .evaluateAll((all) => all.map((part) => Math.round(part.scrollWidth - part.clientWidth)));
 }
-
-/**
- * In each pane of a comparison, a click on a column's type, or *Show in
- * Columns* in its ⋮, opens the Columns page at that column, selected in both
- * tables, with its [[column details]] open, as in a viewer (parity, ADR-0109).
- * The Rows page has no stats popover.
- */
-test("a comparison's type click and Show in Columns open the Columns page at that column, from each pane", async ({
-  window,
-}) => {
-  const grid = await compare(window, UNEVEN_BLOCK);
-  await counted(grid, COUNTS);
-  const tables = [
-    statsTable(grid, "Left file's column stats"),
-    statsTable(grid, "Right file's column stats"),
-  ];
-
-  await paneHeader(grid, "qty", "right").locator(".statsword").click();
-  await expectShownInColumns(grid, tables, "qty");
-  await expect(grid.getByRole("dialog")).toHaveCount(0);
-
-  await pickPage(window, grid, "Rows");
-  await paneHeader(grid, "customer", "left").locator(".statsword").click();
-  await expectShownInColumns(grid, tables, "customer");
-
-  await pickPage(window, grid, "Rows");
-  await paneHeader(grid, "qty", "left").getByRole("button", { name: "⋮" }).click();
-  await expect(grid.getByRole("menuitem").last()).toHaveText("Show in Columns");
-  await grid.getByRole("menuitem").last().click();
-  await expectShownInColumns(grid, tables, "qty");
-  await expect(tables[0]!).toBeFocused();
-});
 
 /** Light Modern's orphan fills and inks (ADR-0105): a removed column's, and an added one's. */
 const REMOVED = { fill: "rgb(253, 245, 244)", ink: "rgb(179, 38, 30)" };
