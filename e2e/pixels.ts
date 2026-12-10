@@ -168,61 +168,6 @@ export async function inkAcross(page: Page, cell: Locator, side: Side, ink: Rgb)
   return inked / (scale * scale);
 }
 
-/**
- * Expects a closed 1px ring in `ink` round `cell`: a strip across each of its
- * four sides crosses one CSS pixel of the ink. `what` names the cell in each
- * failure.
- */
-export async function expectRing(page: Page, cell: Locator, ink: Rgb, what: string): Promise<void> {
-  for (const side of ["top", "right", "bottom", "left"] as const) {
-    expect(await inkAcross(page, cell, side, ink), `${what}, ${side} edge`).toBe(1);
-  }
-}
-
-/** The lines along an edge in one ink, in CSS pixels: those all in it, and those with any of it. */
-export type InkLines = { solid: number; touched: number };
-
-/**
- * The lines in `ink` along one side of `cell`, within `REACH` of the edge. A
- * solid line is all in the ink; a dashed line only touches it. The strip stops
- * `IN_PADDING` short of each end of the side, so the lines across its corners
- * are not in it. Each line of device pixels is counted, and the counts are
- * given in CSS pixels. Thus a line is counted once when the pane starts at a
- * fraction of a CSS pixel and the line falls across two CSS pixels.
- */
-export async function inkAlong(page: Page, cell: Locator, side: Side, ink: Rgb): Promise<InkLines> {
-  const { at, across, edge } = await edgeOf(cell, side);
-  const clip = across
-    ? {
-        x: Math.round(edge) - REACH,
-        y: Math.round(at.y) + IN_PADDING,
-        width: 2 * REACH + 1,
-        height: Math.round(at.height) - 2 * IN_PADDING,
-      }
-    : {
-        x: Math.round(at.x) + IN_PADDING,
-        y: Math.round(edge) - REACH,
-        width: Math.round(at.width) - 2 * IN_PADDING,
-        height: 2 * REACH + 1,
-      };
-  const shot = decodePng(await page.screenshot({ clip }));
-  const [lines, length] = across ? [shot.width, shot.height] : [shot.height, shot.width];
-  const scale = lines / (2 * REACH + 1);
-  const inked = Array.from({ length: lines }, () => 0);
-  for (let y = 0; y < shot.height; y += 1) {
-    for (let x = 0; x < shot.width; x += 1) {
-      const index = y * shot.width + x;
-      if (isInk(shot, index, ink)) {
-        inked[across ? x : y]! += 1;
-      }
-    }
-  }
-  return {
-    solid: inked.filter((count) => count > 0.9 * length).length / scale,
-    touched: inked.filter((count) => count > 0).length / scale,
-  };
-}
-
 /** How a line in one ink runs along a cell's bottom: see `inkUnder`. */
 export type InkUnder = { covered: number; longestRowShare: number; inkRowCount: number };
 
