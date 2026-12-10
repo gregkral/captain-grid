@@ -130,6 +130,10 @@ test("the viewer's filter box is in the bar, with no filter row, the copy icon i
     await filterBox.press("Escape");
     await filterBox.fill("");
     await filterBox.blur();
+    // The box has left its focus width before its width at rest is measured.
+    await expect
+      .poll(async () => Math.round((await drawnBox(filterBox).boundingBox())!.width))
+      .toBe(180);
 
     await expectBoxInTheBar(grid, filterBox, "Filter rows, as [id] > 10", FILTER, true);
     await expect(grid.getByText(COUNT, { exact: true })).toBeVisible();
