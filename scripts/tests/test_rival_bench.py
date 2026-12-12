@@ -328,7 +328,7 @@ def test_beyond_compare_runs_the_table_report_and_names_its_process(
 def test_the_tab_compare_is_the_second_captain_grid_row_of_the_compare_table(
     tmp_path: Path,
 ) -> None:
-    """The real tab opened on the csv pair, beside the headless row, up to 20M rows (spec story 30)."""
+    """The real tab opened on the csv pair, beside the headless row (spec story 30)."""
     names = [c.name for c in rival_bench.CONTENDERS if c.table == "compare"]
     assert names == [
         "captain-grid-headless-compare",
