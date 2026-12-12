@@ -51,6 +51,7 @@ from typing import Literal
 import polars as pl
 
 import bench_data
+import rival_vscode
 from captain_grid_engine.memory import engine_memory, engine_peak
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -74,6 +75,10 @@ SAMPLE_SECONDS = 0.1
 
 GRACE_SECONDS = 5.0
 """How long a stopped tree has to end after SIGTERM, before SIGKILL."""
+
+WARN_SECONDS = 10.0
+"""How long a host run waits after its warning that windows will open, so that the developer
+can stop it with Ctrl+C."""
 
 RESULTS = "results.json"
 """The name of the results JSON in its run folder."""
@@ -173,6 +178,12 @@ class Contender:
     """Its key in ``RIVALS``, or None for Captain Grid."""
     largest: int | None = None
     """The most rows it runs at, or None for every size."""
+    windows: bool = False
+    """True for a contender that opens VS Code windows (`rival_vscode.py`). On the host, the
+    runner warns before the first one opens."""
+    setup: Callable[[bool], None] | None = None
+    """Made ready once, given ``host``, before the first job and outside every watch: such as
+    packaging the extension. When it raises, each job of this contender is ``skipped``."""
 
 
 def _captain_grid_versions() -> dict[str, str]:
@@ -199,6 +210,17 @@ def _headless_compare(job: Job) -> Command:
     )
 
 
+def _tab(tool: str, task: str) -> Callable[[Job], Command]:
+    """A VS Code contender's command: one Playwright run of ``task`` by ``tool``, which gives the
+    runner the pids of the tool's process to watch (`rival_vscode.py`)."""
+
+    def command(job: Job) -> Command:
+        argv, env = rival_vscode.command(job, tool, task)
+        return Command(argv, env=env, watch="pids")
+
+    return command
+
+
 CONTENDERS: list[Contender] = [
     Contender(
         name="captain-grid-headless-compare",
@@ -207,6 +229,18 @@ CONTENDERS: list[Contender] = [
         formats=("csv",),
         command=_headless_compare,
         versions=_captain_grid_versions,
+    ),
+    Contender(
+        name="captain-grid-tab-open",
+        tool="Captain Grid",
+        table="open",
+        formats=("csv", "parquet"),
+        command=_tab("captain-grid", "open"),
+        missing=rival_vscode.missing,
+        versions=lambda: {**_captain_grid_versions(), **rival_vscode.versions()},
+        largest=10_000_000,
+        windows=True,
+        setup=rival_vscode.setup,
     ),
 ]
 
@@ -233,6 +267,15 @@ def main(argv: list[str] | None = None, contenders: list[Contender] | None = Non
     print(f"rival benchmark: {folder / RESULTS}")
 
     missing = {c.name: c.missing(args.host) for c in chosen}
+    if args.host and any(c.windows and missing[c.name] is None for c in chosen):
+        print(WARNING, flush=True)
+        time.sleep(WARN_SECONDS)
+    for contender in chosen:
+        if contender.setup is not None and missing[contender.name] is None:
+            try:
+                contender.setup(args.host)
+            except Exception as failure:  # one failure does not stop the run
+                missing[contender.name] = f"setup failed: {failure}"
     versions: dict[str, str] = {}
     for contender in chosen:
         if missing[contender.name] is None:
@@ -280,6 +323,13 @@ def main(argv: list[str] | None = None, contenders: list[Contender] | None = Non
         _write(folder / RESULTS, results)
         print(_line(record), flush=True)
     return folder
+
+
+WARNING = (
+    "rival benchmark: this host run opens VS Code windows on this screen and takes the focus,\n"
+    "again and again until the run ends. Do not type or click meanwhile. "
+    f"Ctrl+C in the next {WARN_SECONDS:.0f} s stops it."
+)
 
 
 def _parse(argv: list[str] | None) -> argparse.Namespace:

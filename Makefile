@@ -100,7 +100,9 @@ bench-data: ## Write a benchmark pair a/b under tmp/bench (ROWS, COLUMNS, CHANGE
 # The rival benchmark (ADR-0119): Captain Grid and each installed rival, on the same
 # fixed-seed files. Each run is a new folder under tmp/rival-bench/ with its
 # results.json. RIVALS= names the rivals (beyondcompare, datawrangler), SIZES= the
-# rows, comma-separated. HOST=1 runs on this machine.
+# rows, comma-separated. HOST=1 runs on this machine: the open table's VS Code
+# contenders (e2e/rival-bench.spec.ts, through scripts/rival_vscode.py) then open
+# windows on this screen and take the focus, so run it only when the developer asks.
 rival-bench: ## Run the rival benchmark into a new folder under tmp/rival-bench: make rival-bench RIVALS=beyondcompare,datawrangler SIZES=100000 HOST=1
 	uv run python scripts/rival_bench.py \
 	  $(if $(RIVALS),--rivals $(RIVALS)) $(if $(SIZES),--sizes $(SIZES)) $(if $(HOST),--host)

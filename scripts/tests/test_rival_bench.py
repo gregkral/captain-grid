@@ -218,3 +218,42 @@ def test_rivals_choose_the_tables(out: Path) -> None:
     assert [r["contender"] for r in chosen] == ["open", "wrangler"]
     every = bench(out, contenders)["results"]
     assert [r["contender"] for r in every] == ["compare", "open", "wrangler"]
+
+
+def test_a_host_run_warns_before_the_first_window_opens(
+    out: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(rival_bench, "WARN_SECONDS", 0)
+    said: list[str] = []
+
+    def setup(host: bool) -> None:
+        said.append(capsys.readouterr().out)
+
+    windowed = fake("windowed", "pass", windows=True, setup=setup)
+    bench(out, [windowed, fake("quick", "pass")], "--host")
+    assert len(said) == 1
+    assert "opens VS Code windows on this screen and takes the focus" in said[0]
+
+
+def test_a_run_off_the_host_does_not_warn(out: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    bench(out, [fake("windowed", "pass", windows=True)])
+    assert "takes the focus" not in capsys.readouterr().out
+
+
+def test_a_setup_runs_once_before_the_first_job(out: Path) -> None:
+    calls: list[bool] = []
+    readied = fake("readied", "pass", setup=calls.append)
+    results = bench(out, [readied], "--sizes", f"{ROWS},{ROWS * 2}")["results"]
+    assert calls == [False]
+    assert [r["outcome"] for r in results] == ["done", "done"]
+
+
+def test_a_failed_setup_skips_that_contender_only(out: Path) -> None:
+    def setup(host: bool) -> None:
+        raise RuntimeError("no VS Code here")
+
+    results = bench(out, [fake("unready", "pass", setup=setup), fake("quick", "pass")])["results"]
+    assert [(r["contender"], r["outcome"], r["note"]) for r in results] == [
+        ("unready", "skipped", "skipped: setup failed: no VS Code here"),
+        ("quick", "done", None),
+    ]
