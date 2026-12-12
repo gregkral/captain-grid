@@ -47,7 +47,8 @@ FIRST = {"open": "first_rows", "compare": "first_differences"}
 """The measure that a table's first column shows. A compare record that is done and has no
 such measure shows the runner's ``total``."""
 SCROLLS = ("last_row_drag", "last_row_end")
-"""The measures of the scroll columns: the drag of the scroll bar, and Ctrl+End."""
+"""The measures of the scroll columns: the drag of the scroll bar, and the key to the end
+(Ctrl+End; End on macOS)."""
 IDLE = "idle"
 """The mark of the memory 10 s after the first rows, in ``memory_gb``."""
 
@@ -60,7 +61,7 @@ HEADS = {
         "Peak memory",
         "Memory 10 s after",
         "Drag to the last row",
-        "Ctrl+End to the last row",
+        "Ctrl+End (End on macOS) to the last row",
     ],
     "compare": ["Rows", "Tool", "Time", "Peak memory"],
 }

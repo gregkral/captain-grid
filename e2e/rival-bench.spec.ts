@@ -4,10 +4,14 @@ import type { FrameLocator, Locator, Page } from "@playwright/test";
 import { Measures, mark, processes, rivalJob, shownAs, watchPids, type RivalJob } from "./rival.ts";
 import {
   activeWebview,
+  COMPARE_WITH_SELECTED,
   expect,
+  explorerMenu,
   installExtension,
   openExplorerMenu,
   runCommand,
+  SELECT_FOR_COMPARE,
+  statusTab,
   test,
   WORKSPACE,
 } from "./vscode.ts";
@@ -30,6 +34,13 @@ type Tool = {
   watched: RegExp;
   /** Open `file`, which the explorer shows, as a user does. Resolve with the moment of the click. */
   open(window: Page, file: string): Promise<number>;
+  /**
+   * Compare `right` against `left`, which the explorer shows, as a user does. Resolve with the
+   * moment of the click that starts the comparison. A tool with no comparison has none.
+   */
+  compare?(window: Page, left: string, right: string): Promise<number>;
+  /** Resolve when the comparison in `page` has drawn its first differences. */
+  differences?(page: FrameLocator, wait: number): Promise<void>;
   /** The page of the tab in front, once the tab shows it. */
   page(window: Page): Promise<FrameLocator>;
   /** The drawn cells of the data, which show once the first rows are drawn. */
@@ -47,6 +58,8 @@ type Tool = {
   track: { top: number; bottom: number };
   /** Whether the bar is an overlay bar, which shows only once the scroller scrolls by the wheel. */
   overlay: boolean;
+  /** The key that takes the grid to its last row (`TO_END`). */
+  end: string;
   /** Give the grid the focus, so that a key goes to it, with no scroll. */
   focus(window: Page, page: FrameLocator): Promise<void>;
   /** Close the tab in front, so that the next open is a new tab. */
@@ -60,10 +73,27 @@ type Tool = {
   ready?(job: RivalJob, window: Page, root: number): Promise<void>;
 };
 
+/**
+ * The key that scrolls a page to its end: Ctrl+End on Linux and Windows. On macOS,
+ * Chromium does not scroll on Ctrl+End, so the key is End, as a Mac keyboard does it.
+ */
+const TO_END = process.platform === "darwin" ? "End" : "Control+End";
+
 const TOOLS: Record<string, Tool> = {
   "captain-grid": {
     watched: /-m captain_grid_engine$/,
     open: (window, file) => pickTimed(window, file, "Open with Captain Grid"),
+    compare: async (window, left, right) => {
+      // The two-step route: the left file is selected first, as it is not timed.
+      await explorerMenu(window, left, SELECT_FOR_COMPARE);
+      return pickTimed(window, right, COMPARE_WITH_SELECTED);
+    },
+    differences: async (page, wait) => {
+      // The tab opens on the whole file (ADR-0074). The comparison is done when the status
+      // switch counts its differences, and the first rows are drawn when a data cell shows.
+      await expect(statusTab(page, "Differences")).toBeVisible({ timeout: wait });
+      await page.getByRole("gridcell").first().waitFor({ state: "visible", timeout: wait });
+    },
     page: async (window) => activeWebview(window),
     cells: (page) => page.getByRole("gridcell"),
     lastRow: async (page, job) => {
@@ -80,6 +110,7 @@ const TOOLS: Record<string, Tool> = {
     bar: 10,
     track: { top: 0, bottom: 0 },
     overlay: false,
+    end: TO_END,
     focus: async (_window, page) => {
       await page.getByRole("gridcell").first().click();
     },
@@ -108,6 +139,9 @@ const TOOLS: Record<string, Tool> = {
     bar: 14,
     track: process.platform === "linux" ? { top: 18, bottom: 32 } : { top: 0, bottom: 10 },
     overlay: true,
+    // react-data-grid takes Ctrl+End to the last row on each platform (on macOS, End goes to
+    // the last cell of the row).
+    end: "Control+End",
     focus: async (_window, page) => {
       await page.getByRole("gridcell").first().click();
     },
@@ -143,6 +177,7 @@ type Task = (
 const TASKS: Record<string, Task> = {
   open: openAndScroll,
   warm: warmOpen,
+  compare: compareTwo,
 };
 
 /** How long the memory is left with no input after the first rows, before it is read. */
@@ -187,10 +222,10 @@ test("rival bench", async ({ window, app }) => {
 
 /**
  * *Open and scroll*: a cold open of `a` to its first rows, the memory after 10 s of no input,
- * a drag of the scroll bar thumb to the bottom until the last row is drawn, then Ctrl+End from
- * the top until the same. A grid that grows as it is scrolled is dragged, or given Ctrl+End,
- * again each time it grows (`toTheEnd`), and its time holds each drag. Ctrl+End comes after
- * the drag, so it finds the rows that the drag loaded.
+ * a drag of the scroll bar thumb to the bottom until the last row is drawn, then the key to
+ * the end (`Tool.end`) from the top until the same. A grid that grows as it is scrolled is
+ * dragged, or given the key, again each time it grows (`toTheEnd`), and its time holds each
+ * drag. The key comes after the drag, so it finds the rows that the drag loaded.
  *
  * The open is cold: the window is new, and so is its cache of [[normalised parquet]]s
  * (`cache.ts`, one folder for each window, ADR-0044).
@@ -221,11 +256,35 @@ async function openAndScroll(
   await tool.focus(window, page);
   const end = async () => {
     const at = Date.now();
-    await window.keyboard.press("Control+End");
+    await window.keyboard.press(tool.end);
     return at;
   };
   const pressed = await toTheEnd(window, last, scroller, end, wait);
   measures.took("last_row_end", pressed, Date.now());
+}
+
+/**
+ * *Compare two files*: `a` and `b` compared in the tab, timed from the click that starts the
+ * comparison to the first differences drawn (`first_differences`, which the table reads).
+ * The window is new, so its cache of [[normalised parquet]]s is empty: the comparison is cold.
+ * The engine's process tree is watched from before the click.
+ */
+async function compareTwo(
+  job: RivalJob,
+  tool: Tool,
+  window: Page,
+  watch: () => void,
+): Promise<void> {
+  if (!tool.compare || !tool.differences) {
+    throw new Error(`${job.tool} has no comparison in rival-bench.spec.ts.`);
+  }
+  const wait = job.seconds * 1000;
+  const left = await placed(window, job.left);
+  const right = await placed(window, job.right);
+  watch();
+  const clicked = await tool.compare(window, left, right);
+  await tool.differences(await tool.page(window), wait);
+  new Measures(job.measures).took("first_differences", clicked, Date.now());
 }
 
 /**

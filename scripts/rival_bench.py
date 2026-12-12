@@ -326,6 +326,19 @@ CONTENDERS: list[Contender] = [
     ),
     beyond_compare(),
     Contender(
+        # The real comparison tab, opened cold on the pair and timed until the first
+        # differences are drawn: what a user waits for, beside the headless row above.
+        name="captain-grid-tab-compare",
+        tool="Captain Grid",
+        table="compare",
+        formats=("csv",),
+        command=_tab("captain-grid", "compare"),
+        missing=rival_vscode.missing,
+        versions=lambda: {**_captain_grid_versions(), **rival_vscode.versions()},
+        windows=True,
+        setup=rival_vscode.setup,
+    ),
+    Contender(
         name="captain-grid-tab-open",
         tool="Captain Grid",
         table="open",
