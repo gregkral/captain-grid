@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
-.PHONY: help check lock lock-check lint lint-ts test test-streaming test-ts contrast characters-cost scaling budget bench-data typecheck build watch \
+.PHONY: help check lock lock-check lint lint-ts test test-streaming test-ts contrast characters-cost scaling budget bench-data rival-bench rival-bench-publish typecheck build watch \
         specimen specimen-approve libreoffice-specimens vendored-specimens fuzz ci ci-e2e \
         package publish install install-vsix leak-check test-e2e test-e2e-mac scroll-cost test-e2e-slow test-e2e-report ui-look prototype logo ui-reload ui-compare ui-palette ui-view ui-shot ui-click ui-scroll features features2 features-resume features-stop features-clean
 
@@ -96,6 +96,56 @@ bench-data: ## Write a benchmark pair a/b under tmp/bench (ROWS, COLUMNS, CHANGE
 	  $(if $(ADDED),--added $(ADDED)) $(if $(REMOVED_ROWS),--removed-rows $(REMOVED_ROWS)) \
 	  $(if $(ADDED_ROWS),--added-rows $(ADDED_ROWS)) $(if $(FORMATS),--formats $(FORMATS)) \
 	  $(if $(SEED),--seed $(SEED)) $(if $(OUT),--out "$(OUT)")
+
+# The rival benchmark (ADR-0119): Captain Grid and each installed rival, on the same
+# fixed-seed files. Each run is a new folder under tmp/rival-bench/ with its
+# results.json. RIVALS= names the rivals (beyondcompare, datawrangler), SIZES= the
+# rows, comma-separated. By default it runs on this machine: the open table's VS Code
+# contenders (e2e/rival-bench.spec.ts, through scripts/rival_vscode.py) then open
+# windows on this screen and take the focus, so an agent runs it only when the
+# developer asks. With DOCKER=1 the runner runs in the Docker VS Code of the UI suite
+# (ADR-0079), in the rival image (e2e/container/rival.Dockerfile), which installs the
+# Data Wrangler pinned in scripts/datawrangler/extensions.txt and its venv. No window
+# reaches this screen. Beyond Compare is skipped there, and the numbers are never
+# for the README (ADR-0119).
+#
+# What `make rival-bench` runs, one run at a time, in this order. For each of
+# 100,000, 1,000,000, 5,000,000 and 10,000,000 rows (4 x 11 = 44 runs):
+#    1. Captain Grid, engine headless, compares the CSV pair         (compare table)
+#    2. Captain Grid tab compares the CSV pair (to first differences) (compare)
+#    3. Captain Grid opens the CSV                                    (open table)
+#    4. Captain Grid opens the Parquet                                (open)
+#    5. Captain Grid opens the CSV again (warm: in the disk cache)    (open)
+#    6. Captain Grid opens the Parquet again (warm)                   (open)
+#    7. Beyond Compare compares the CSV pair                          (compare)
+#    8. Data Wrangler opens the CSV                                   (open)
+#    9. Data Wrangler opens the Parquet                               (open)
+#   10. Data Wrangler opens the CSV again (warm)                      (open)
+#   11. Data Wrangler opens the Parquet again (warm)                  (open)
+# Runs 1, 2 and 7 measure the time and the peak memory. Runs 3, 4, 8 and 9 measure
+# the first rows, the peak memory, the memory 10 s after, a drag to the last row
+# and the end key to the last row. Above 100,000 rows, runs 8 and 9 do not scroll
+# (RIVAL_SCROLL=<rows> moves this limit). The warm runs measure the first rows and
+# the peak memory. Each run stops at 10 minutes or at 80% of the RAM ("gave up"), and
+# the run goes on. Before the first run, it makes the files once.
+# RIVALS=datawrangler runs only the open table (3-6, 8-11). RIVALS=beyondcompare
+# runs only the compare table (1, 2, 7). SIZES=100000 runs only that size.
+RIVAL_ARGS = $(if $(RIVALS),--rivals $(RIVALS)) $(if $(SIZES),--sizes $(SIZES)) \
+  $(if $(RIVAL_SCROLL),--rival-scroll-rows $(RIVAL_SCROLL))
+
+rival-bench: ## Run the rival benchmark on this Mac (windows take the focus), or in Docker with DOCKER=1: make rival-bench SIZES=100000 RIVALS=datawrangler
+ifeq ($(DOCKER),)
+	uv run python scripts/rival_bench.py $(RIVAL_ARGS) --host
+else
+	$(MAKE) package
+	RIVAL=1 RIVAL_ARGS="$(RIVAL_ARGS)" VSIX=$(VSIX) WORKERS=1 scripts/e2e-container.sh
+endif
+
+# Copy a run's results.json to docs/benchmarks/<date>.json and write the two tables
+# in docs/benchmarks.md from it (ADR-0119). The prose around the markers stays.
+# Without RUN=, it publishes the newest run folder in tmp/rival-bench/.
+rival-bench-publish: ## Publish the newest rival benchmark run to docs/benchmarks, or one run: make rival-bench-publish RUN=tmp/rival-bench/<folder>
+	uv run python scripts/rival_bench_publish.py $(if $(RUN),"$(RUN)")
 
 # A specimen is a committed file held to the reading approved for it
 # (engine/tests/specimen.py). Adding one approves its first reading and leaves its

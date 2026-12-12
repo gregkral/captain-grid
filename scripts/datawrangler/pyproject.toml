@@ -1,0 +1,16 @@
+# The Python that Data Wrangler runs on in the rival benchmark (ADR-0119): its own venv,
+# made by `scripts/rival_datawrangler.py` with `uv sync --locked`, apart from the engine's.
+# Pins, not floors, so that each reader measures the same pandas. ipykernel is the kernel
+# that the Jupyter extension starts; pyarrow is what pandas reads a Parquet file with.
+[project]
+name = "rival-datawrangler"
+version = "0"
+requires-python = "==3.14.*"
+dependencies = [
+    "pandas==3.1.2",
+    "pyarrow==26.0.1",
+    "ipykernel==7.4.0",
+]
+
+[tool.uv]
+package = false

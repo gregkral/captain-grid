@@ -401,11 +401,18 @@ export function installExtension(extension: string): void {
     extensionsCli(`Installing ${extension}`, ["--install-extension", extension, "--force"]);
     return;
   }
-  // For each .vsix, the CLI looks up what it depends on in the Marketplace and
-  // downloads it again. With no network it does not, and every file the
-  // extension needs is given here, so this call is cut from the network.
-  const files = marketplaceFiles(extension).flatMap((vsix) => ["--install-extension", vsix]);
-  extensionsCli(`Installing ${extension}`, [...files, "--force"], OFFLINE);
+  installFiles(extension, marketplaceFiles(extension));
+}
+
+/**
+ * Install the .vsix `files` of `extension` and of all it depends on, in one
+ * call of the CLI, cut from the network. For each .vsix, the CLI looks up what
+ * it depends on in the Marketplace and downloads it again. With no network it
+ * does not, and every file the extension needs is given here.
+ */
+export function installFiles(extension: string, files: string[]): void {
+  const args = files.flatMap((vsix) => ["--install-extension", vsix]);
+  extensionsCli(`Installing ${extension}`, [...args, "--force"], OFFLINE);
 }
 
 /**

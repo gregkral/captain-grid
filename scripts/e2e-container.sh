@@ -9,6 +9,12 @@
 # which comes back through tmp/e2e/ and goes to SHOT. THEME and WIDTH, where
 # set, give the window its colour theme and its width first.
 #
+# With RIVAL set (make rival-bench DOCKER=1), it runs the rival
+# benchmark's runner in place of the suite (ADR-0119), in the rival image
+# (e2e/container/rival.Dockerfile), which it builds on the suite's image.
+# RIVAL_ARGS are the runner's arguments. The run folder comes back to
+# tmp/rival-bench/.
+#
 # The script looks after Docker and the image itself (ADR-0079): it starts
 # Docker when the daemon does not answer, builds the image again when it is
 # old or its inputs changed, and stops a run whose container does not start.
@@ -121,10 +127,30 @@ if [ -n "$why" ]; then
         --label "cg.inputs=$input_hash" --label "cg.code=$code_stamp" -
 fi
 
+# The rival image: built again when its own inputs changed, or the suite's
+# image is new, as its id is one of the inputs.
+RIVAL_IMAGE=captain-grid-rival
+RIVAL_INPUTS=(e2e/container/rival.Dockerfile scripts/datawrangler/.python-version
+  scripts/datawrangler/extensions.txt scripts/datawrangler/pyproject.toml
+  scripts/datawrangler/uv.lock)
+if [ -n "${RIVAL:-}" ]; then
+  rival_hash=$( (docker image inspect "$IMAGE" --format '{{.Id}}' && cat "${RIVAL_INPUTS[@]}") \
+    | git hash-object --stdin)
+  rival_built=$(docker image inspect "$RIVAL_IMAGE" \
+    --format '{{index .Config.Labels "cg.inputs"}}' 2>/dev/null || true)
+  if [ "$rival_built" != "$rival_hash" ]; then
+    echo "Building the image $RIVAL_IMAGE: its inputs or the image $IMAGE changed."
+    tar -cf - "${RIVAL_INPUTS[@]}" \
+      | docker build -t "$RIVAL_IMAGE" -f e2e/container/rival.Dockerfile \
+          --label "cg.inputs=$rival_hash" -
+  fi
+fi
+
 # Two runs at once would share the volume's copy of the repo, its profile and
-# its workspace, and break each other.
+# its workspace, and break each other. A rival run has the same name, so it
+# waits for a suite run too, and a suite run for it.
 if [ -n "$(limited 10 docker ps -q --filter "name=^$IMAGE-[0-9]+\$")" ]; then
-  echo "A UI suite run or a look is already in the container. Wait for it to end," \
+  echo "A UI suite run, a look or a rival benchmark is already in the container. Wait for it to end," \
     "then run again." >&2
   exit 1
 fi
@@ -149,6 +175,15 @@ if [ -n "${LOOK:-}" ]; then
   rm -f "$LOOK_BACK"
 fi
 
+# A rival run's folder on this machine, and its image.
+rival=()
+run_image=$IMAGE
+if [ -n "${RIVAL:-}" ]; then
+  mkdir -p tmp/rival-bench
+  rival=(-v "$ROOT/tmp/rival-bench:/rival" -e RIVAL -e RIVAL_ARGS)
+  run_image=$RIVAL_IMAGE
+fi
+
 # The container has a name, so that the script can see whether it started,
 # and remove it when it did not.
 NAME="$IMAGE-$$"
@@ -162,7 +197,8 @@ docker run --rm --init --shm-size=2g --name "$NAME" \
   -e VSIX -e GREP -e REUSE -e WORKERS -e KEEP -e SLOW \
   -e TINI_KILL_PROCESS_GROUP=1 \
   ${look[@]+"${look[@]}"} \
-  "$IMAGE" &
+  ${rival[@]+"${rival[@]}"} \
+  "$run_image" &
 run_pid=$!
 # Ctrl-C goes to the suite: a job in the background starts with Ctrl-C
 # ignored, so the script sends it to the container itself. There, the init
