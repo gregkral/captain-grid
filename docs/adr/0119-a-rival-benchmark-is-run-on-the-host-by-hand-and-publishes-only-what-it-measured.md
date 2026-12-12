@@ -6,7 +6,7 @@ Status: accepted
 
 ADR-0010 (the performance budget) measures Captain Grid against its own ceilings. The README also says that Captain Grid is faster and lighter on memory than Data Wrangler, and that it compares pairs that Beyond Compare does not. **A [[rival benchmark]] is the proof: Captain Grid and a rival on the same files, on the same machine, in a run that anyone can do again with `make rival-bench`. The README says only what a committed run measured.**
 
-**Two tables, one rival each.** *Open and scroll* is Captain Grid against Data Wrangler, on CSV and Parquet, from 100,000 to 10,000,000 rows by 50 columns: the time to the first rows, the peak memory, the memory 10 s after the first rows with no input, and the time until a drag of the scroll bar to the bottom draws the last row. *Compare two files* is Captain Grid against Beyond Compare, on CSV only (Table Compare does not read Parquet), at the same sizes and at 20,000,000 rows. Data Wrangler has no comparison, and Beyond Compare has no viewer that is like Captain Grid's. The files come from `scripts/bench_data.py` with a fixed seed.
+**Two tables, one rival each.** *Open and scroll* is Captain Grid against Data Wrangler, on CSV and Parquet, from 100,000 to 10,000,000 rows by 50 columns: the time to the first rows, the peak memory, the memory 10 s after the first rows with no input, and the time until a drag of the scroll bar to the bottom draws the last row. The table also times the end key to the last row. On macOS, Captain Grid's end key is End, because Chromium on macOS does not scroll on Ctrl+End; Data Wrangler's grid takes Ctrl+End on each system. *Compare two files* is Captain Grid against Beyond Compare, on CSV only (Table Compare does not read Parquet), at the same sizes and at 20,000,000 rows. Data Wrangler has no comparison, and Beyond Compare has no viewer that is like Captain Grid's. The files come from `scripts/bench_data.py` with a fixed seed.
 
 **Cold opens are the headline.** Each cache is empty, so Captain Grid converts the file to its [[normalised parquet]], and Data Wrangler starts its Python kernel. A warm open is shown only as a row with that label.
 
@@ -16,7 +16,7 @@ ADR-0010 (the performance budget) measures Captain Grid against its own ceilings
 
 **The published numbers come from one run on the host.** Beyond Compare is a desktop app and cannot run in the Docker VS Code, so all the published tables come from one host run, on a machine whose model, chip and RAM the page states. The Docker run (the container of ADR-0079) is a way to rerun the Data Wrangler table with no setup, and its numbers are never put in the README.
 
-**Each version is recorded and pinned.** The JSON of a run records the versions of VS Code, each rival and Captain Grid. Data Wrangler runs on a uv venv whose Python and pandas are pinned in a lock file. The Docker image installs a pinned Data Wrangler version.
+**Each version is recorded and pinned.** The JSON of a run records the versions of VS Code, each rival and Captain Grid. Data Wrangler runs on a uv venv whose Python and pandas are pinned in a lock file. The Docker image installs a pinned Data Wrangler version, and pinned versions of the extensions it depends on.
 
 **A rival that is not installed is skipped.** The target never installs Beyond Compare. `docs/benchmarks.md` says how to install it and start its trial. The published run uses the trial licence, which is the full product.
 

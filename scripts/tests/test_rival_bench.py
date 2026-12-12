@@ -19,7 +19,7 @@ import rival_bench
 from rival_bench import Command, Contender, Job
 
 ROWS = 200
-"""The size of the fake runs: enough rows for the 100 changes of the benchmark pair."""
+"""The size of the fake runs: enough rows for the 100 changes of the rival benchmark's pair."""
 
 
 @pytest.fixture(scope="session")

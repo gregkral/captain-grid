@@ -61,7 +61,8 @@ from captain_grid_engine.memory import engine_memory, engine_peak
 ROOT = Path(__file__).resolve().parent.parent
 
 SEED, COLUMNS, CHANGES = 0, 50, 100
-"""The benchmark pair: `bench_data.py`'s seed, its columns (the id included) and its changed cells.
+"""The pair of the rival benchmark: `bench_data.py`'s seed, its columns (the id included) and
+its changed cells.
 
 Few changes, and the same columns in `b` (the pair is made with ``--dropped 0 --added 0``), so
 that a rival's report stays small even when it lists each difference."""

@@ -80,6 +80,16 @@ type Tool = {
  */
 const TO_END = process.platform === "darwin" ? "End" : "Control+End";
 
+/** The runner's time limit of `job`, in ms: what each wait is given. */
+function limit(job: RivalJob): number {
+  return job.seconds * 1000;
+}
+
+/** Resolve when the first of `cells` is on the screen, in at most `wait` ms. */
+function firstShown(cells: Locator, wait: number): Promise<void> {
+  return cells.first().waitFor({ state: "visible", timeout: wait });
+}
+
 const TOOLS: Record<string, Tool> = {
   "captain-grid": {
     watched: /-m captain_grid_engine$/,
@@ -93,7 +103,7 @@ const TOOLS: Record<string, Tool> = {
       // The tab opens on the whole file (ADR-0074). The comparison is done when the status
       // switch counts its differences, and the first rows are drawn when a data cell shows.
       await expect(statusTab(page, "Differences")).toBeVisible({ timeout: wait });
-      await page.getByRole("gridcell").first().waitFor({ state: "visible", timeout: wait });
+      await firstShown(page.getByRole("gridcell"), wait);
     },
     page: async (window) => activeWebview(window),
     cells: (page) => page.getByRole("gridcell"),
@@ -204,7 +214,7 @@ test.beforeAll(({}, testInfo) => {
   }
 });
 
-test("rival bench", async ({ window, app }) => {
+test("rival benchmark", async ({ window, app }) => {
   const { tool: name, task: named } = job!;
   const tool = TOOLS[name];
   const task = TASKS[named];
@@ -243,7 +253,7 @@ async function openAndScroll(
   watch: () => void,
 ): Promise<void> {
   const measures = new Measures(job.measures);
-  const wait = job.seconds * 1000;
+  const wait = limit(job);
   const file = await placed(window, job.left);
   watch();
   const page = await firstRows(job, tool, window, file, measures);
@@ -258,7 +268,7 @@ async function openAndScroll(
     element.scrollTop = 0;
   });
   await expect(last).toHaveCount(0, { timeout: wait });
-  await tool.cells(page).first().waitFor({ state: "visible", timeout: wait });
+  await firstShown(tool.cells(page), wait);
   await tool.focus(window, page);
   const end = async () => {
     const at = Date.now();
@@ -284,7 +294,7 @@ async function compareTwo(
   if (!tool.compare || !tool.differences) {
     throw new Error(`${job.tool} has no comparison in rival-bench.spec.ts.`);
   }
-  const wait = job.seconds * 1000;
+  const wait = limit(job);
   const left = await placed(window, job.left);
   const right = await placed(window, job.right);
   watch();
@@ -305,13 +315,10 @@ async function warmOpen(
   watch: () => void,
   root: number,
 ): Promise<void> {
-  const wait = job.seconds * 1000;
+  const wait = limit(job);
   const file = await placed(window, job.left);
   await tool.open(window, file);
-  await tool
-    .cells(await tool.page(window))
-    .first()
-    .waitFor({ state: "visible", timeout: wait });
+  await firstShown(tool.cells(await tool.page(window)), wait);
   await tool.close(window);
   // The first tab's process ends before the runner watches, so its memory is not counted.
   await expect
@@ -337,10 +344,7 @@ async function firstRows(
 ): Promise<FrameLocator> {
   const clicked = await tool.open(window, file);
   const page = await tool.page(window);
-  await tool
-    .cells(page)
-    .first()
-    .waitFor({ state: "visible", timeout: job.seconds * 1000 });
+  await firstShown(tool.cells(page), limit(job));
   measures.took("first_rows", clicked, Date.now());
   await window.waitForTimeout(IDLE_MS);
   mark(job, "idle");
@@ -489,7 +493,7 @@ async function wranglerGrid(window: Page): Promise<FrameLocator> {
         }
         return undefined;
       },
-      { timeout: job!.seconds * 1000, intervals: [50], message: "Data Wrangler's grid" },
+      { timeout: limit(job!), intervals: [50], message: "Data Wrangler's grid" },
     )
     .toBeTruthy();
   return window
@@ -508,7 +512,7 @@ const FIRST = "rival-first.csv";
  * then the venv's kernel are chosen, and the tab is closed. Its kernel ends with the tab.
  */
 async function chooseRuntime(job: RivalJob, window: Page, root: number): Promise<void> {
-  const wait = job.seconds * 1000;
+  const wait = limit(job);
   writeFileSync(join(WORKSPACE, FIRST), "id,name\n1,one\n2,two\n");
   await runCommand(window, "Refresh Explorer");
   await pickTimed(window, FIRST, "Open in Data Wrangler");
@@ -518,7 +522,7 @@ async function chooseRuntime(job: RivalJob, window: Page, root: number): Promise
   await pick.getByRole("option", { name: /Connect using local Python interpreter/ }).click();
   // Each kernel the Jupyter extension found, with its interpreter's path.
   await pick.getByRole("option").filter({ hasText: job.python! }).first().click({ timeout: wait });
-  await page.getByRole("gridcell").first().waitFor({ state: "visible", timeout: wait });
+  await firstShown(page.getByRole("gridcell"), wait);
   // Data Wrangler keeps the runtime once it has found pandas in it, which its status bar then
   // shows; a tab closed before then leaves nothing kept, and the next open asks again.
   await expect(window.locator(".statusbar-item").filter({ hasText: /^Pandas \d/ })).toBeVisible({

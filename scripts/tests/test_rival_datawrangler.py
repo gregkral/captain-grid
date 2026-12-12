@@ -25,7 +25,7 @@ def data_wrangler() -> list[rival_bench.Contender]:
 
 @pytest.fixture
 def vscode_here(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The bench's VS Code is found, as on the developer's Mac."""
+    """The rival benchmark's VS Code is found, as on the developer's Mac."""
     monkeypatch.setattr(rival_vscode, "missing", lambda host: None)
 
 
@@ -92,6 +92,8 @@ def test_the_versions_are_the_pins_and_what_the_venv_reports(
     assert found["Data Wrangler"] == "1.24.3"
     assert found["Data Wrangler's Python"] == ".".join(map(str, sys.version_info[:3]))
     assert found["pandas"] == pandas.__version__
+    # What the pins depend on is pinned in the same file, but a reader knows the three by name.
+    assert "ms-python.debugpy" not in found
 
 
 @pytest.fixture

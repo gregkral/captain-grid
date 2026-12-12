@@ -66,7 +66,7 @@ A first check takes minutes: `make rival-bench SIZES=100000 HOST=1`.
   never installs it. If it is not found, the runner records "skipped: Beyond Compare not
   found" and goes on.
 
-The first host run also builds the benchmark's own VS Code profile (it is not the UI
+The first host run also builds the rival benchmark's own VS Code profile (it is not the UI
 suite's profile) and Data Wrangler's Python environment. This takes some minutes and is not
 part of any time.
 
@@ -273,6 +273,23 @@ number can be old when a rival has a new version: read the date and the versions
 A run without `HOST=1` is not a host run. It runs the open table (Captain Grid and Data
 Wrangler) in the Docker VS Code that the UI suite uses (ADR-0079), which a reader can run
 with no setup. Beyond Compare is a desktop app: it cannot run there, so its row is
-"skipped". The JSON records that the run was not on the host, and the table says "not for
-the README". Docker numbers come from a Linux VM on a Mac, so they never go in the README and
-never mix with host numbers.
+"skipped". The JSON records `"place": "docker"` (and `"host": false`), and the table says
+"not for the README". Docker numbers come from a Linux VM on a Mac, so they never go in the
+README and never mix with host numbers.
+
+To run the Data Wrangler table in Docker (Docker Desktop must be installed; the script starts
+it):
+
+```sh
+make rival-bench RIVALS=datawrangler SIZES=100000
+```
+
+No window comes on the screen. The first run builds two images: the UI suite's image (VS
+Code and `node_modules`) and the rival image on top of it (the pinned extensions of
+`scripts/datawrangler/extensions.txt` and Data Wrangler's Python). It also builds the rival
+benchmark's managed environment. This takes some minutes and is not part of any time. A
+change to a file of `scripts/datawrangler/` builds the rival image again.
+
+The machine line of a Docker run is the Linux VM, not the Mac: the model and chip are
+`aarch64`, and the RAM is the RAM that Docker Desktop gives the VM. So the memory ceiling is
+80% of the VM's RAM.

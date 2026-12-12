@@ -1,9 +1,9 @@
 """Data Wrangler in the [[rival benchmark]] (ADR-0119): the rival of the *Open and scroll* table.
 
-Data Wrangler runs in the bench's VS Code (`rival_vscode.py`), on a Python of its own: a uv
-venv made from `scripts/datawrangler/` (Python and pandas pinned in its `uv.lock`), apart from
-the engine's. The spec (`e2e/rival-bench.spec.ts`, tool ``datawrangler``) installs the
-extensions pinned in `scripts/datawrangler/extensions.txt` into the profile, and points Data
+Data Wrangler runs in the rival benchmark's VS Code (`rival_vscode.py`), on a Python of its
+own: a uv venv made from `scripts/datawrangler/` (Python and pandas pinned in its `uv.lock`),
+apart from the engine's. The spec (`e2e/rival-bench.spec.ts`, tool ``datawrangler``) installs
+the extensions pinned in `scripts/datawrangler/extensions.txt` into the profile, and points Data
 Wrangler at the venv's Python. Its kernel is the process that the runner watches.
 
     setup(host)      # once: the VS Code setup, then the venv
@@ -26,8 +26,9 @@ PROJECT = ROOT / "scripts" / "datawrangler"
 """The uv project of Data Wrangler's Python: `pyproject.toml`, `.python-version`, `uv.lock`."""
 
 EXTENSIONS = PROJECT / "extensions.txt"
-"""The Marketplace extensions that the spec installs into the profile, each ``id@version``: the
-one file to change on purpose, so that a rerun does not quietly measure a newer version."""
+"""The Marketplace extensions that the spec installs into the profile, each ``id@version``, and
+what they depend on: the one file to change on purpose, so that a rerun does not quietly measure
+a newer version."""
 
 VENV = ROOT / "tmp" / "rival-bench" / "datawrangler-venv"
 """Where the venv is made, kept between runs: ``uv sync`` changes only what the lock changed."""
@@ -80,9 +81,9 @@ def user_extensions() -> Path:
 
 def missing(host: bool) -> str | None:
     """Why Data Wrangler cannot run here, or None. It runs only where the user installed it in
-    their own VS Code, so that the bench never puts a rival on a machine that did not have it,
-    or in the rival image, which downloaded it. The bench's profile gets the pinned version,
-    not the user's."""
+    their own VS Code, so that the rival benchmark never puts a rival on a machine that did not
+    have it, or in the rival image, which downloaded it. The rival benchmark's profile gets the
+    pinned version, not the user's."""
     if reason := rival_vscode.missing(host):
         return reason
     where = Path(found) if (found := vsix()) else user_extensions()
@@ -114,8 +115,10 @@ VERSIONS = (
 
 
 def versions() -> dict[str, str]:
-    """The pinned extensions, and the Python and pandas of the venv, as the venv reports them."""
-    found = {NAMES.get(extension, extension): version for extension, version in pinned().items()}
+    """The pinned extensions that a reader knows by name (``NAMES``; what they depend on is pinned
+    in the same file), and the Python and pandas of the venv, as the venv reports them."""
+    pins = pinned()
+    found = {name: pins[extension] for extension, name in NAMES.items() if extension in pins}
     ran = subprocess.run(  # noqa: S603
         [python(), "-c", VERSIONS], capture_output=True, text=True, check=True
     )

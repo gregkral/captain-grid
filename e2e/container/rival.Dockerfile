@@ -32,7 +32,7 @@ RUN UV_PROJECT_ENVIRONMENT=/opt/rival/venv UV_PYTHON_INSTALL_DIR=/opt/rival/pyth
  && rm -rf /tmp/uv-cache
 
 # RIVAL_IMAGE tells the runner that it is in this image (scripts/rival_vscode.py).
-# The bench's VS Code profile is on the Docker volume, so that its managed
+# The rival benchmark's VS Code profile is on the Docker volume, so that its managed
 # environment is kept between runs.
 ENV RIVAL_IMAGE=/opt/rival \
     RIVAL_PROFILE=/work/rival-profile
