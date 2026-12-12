@@ -103,9 +103,20 @@ bench-data: ## Write a benchmark pair a/b under tmp/bench (ROWS, COLUMNS, CHANGE
 # rows, comma-separated. HOST=1 runs on this machine: the open table's VS Code
 # contenders (e2e/rival-bench.spec.ts, through scripts/rival_vscode.py) then open
 # windows on this screen and take the focus, so run it only when the developer asks.
-rival-bench: ## Run the rival benchmark into a new folder under tmp/rival-bench: make rival-bench RIVALS=beyondcompare,datawrangler SIZES=100000 HOST=1
-	uv run python scripts/rival_bench.py \
-	  $(if $(RIVALS),--rivals $(RIVALS)) $(if $(SIZES),--sizes $(SIZES)) $(if $(HOST),--host)
+# Without HOST=1 the runner runs in the Docker VS Code of the UI suite (ADR-0079),
+# in the rival image (e2e/container/rival.Dockerfile), which installs the Data
+# Wrangler pinned in scripts/datawrangler/extensions.txt and its venv. No window
+# reaches this screen. Beyond Compare is skipped there, and the numbers are never
+# for the README (ADR-0119).
+RIVAL_ARGS = $(if $(RIVALS),--rivals $(RIVALS)) $(if $(SIZES),--sizes $(SIZES))
+
+rival-bench: ## Run the rival benchmark into a new folder under tmp/rival-bench, in Docker, or on this machine with HOST=1: make rival-bench RIVALS=beyondcompare,datawrangler SIZES=100000 HOST=1
+ifneq ($(HOST),)
+	uv run python scripts/rival_bench.py $(RIVAL_ARGS) --host
+else
+	$(MAKE) package
+	RIVAL=1 RIVAL_ARGS="$(RIVAL_ARGS)" VSIX=$(VSIX) WORKERS=1 scripts/e2e-container.sh
+endif
 
 # Copy a run's results.json to docs/benchmarks/<date>.json and write the two tables
 # in docs/benchmarks.md from it (ADR-0119). The prose around the markers stays.

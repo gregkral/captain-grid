@@ -10,6 +10,7 @@ Wrangler at the venv's Python. Its kernel is the process that the runner watches
     missing(host)    # why it cannot run here
     versions()       # {"Data Wrangler": "1.24.3", "pandas": "3.1.2", ...}
     python()         # the venv's Python, which the job file names
+    vsix()           # in the rival image, the .vsix files that the image downloaded
 """
 
 import functools
@@ -58,8 +59,18 @@ def extensions() -> str:
 
 
 def python() -> Path:
-    """The venv's Python, which Data Wrangler runs its kernel on."""
-    return VENV / "bin" / "python"
+    """The venv's Python, which Data Wrangler runs its kernel on. In the rival image, the venv
+    that the image made."""
+    image = rival_vscode.image()
+    return (image / "venv" if image else VENV) / "bin" / "python"
+
+
+def vsix() -> str | None:
+    """In the rival image, the folder of the pinned extensions' .vsix files, and of what they
+    depend on, that the image downloaded: the spec installs these, with no network. None off
+    the image, where the spec downloads the pins itself."""
+    image = rival_vscode.image()
+    return str(image / "vsix") if image else None
 
 
 def user_extensions() -> Path:
@@ -69,11 +80,13 @@ def user_extensions() -> Path:
 
 def missing(host: bool) -> str | None:
     """Why Data Wrangler cannot run here, or None. It runs only where the user installed it in
-    their own VS Code, so that the bench never puts a rival on a machine that did not have it.
-    The bench's profile gets the pinned version, not the user's."""
+    their own VS Code, so that the bench never puts a rival on a machine that did not have it,
+    or in the rival image, which downloaded it. The bench's profile gets the pinned version,
+    not the user's."""
     if reason := rival_vscode.missing(host):
         return reason
-    if not any(user_extensions().glob("ms-toolsai.datawrangler-*")):
+    where = Path(found) if (found := vsix()) else user_extensions()
+    if not any(where.glob("ms-toolsai.datawrangler-*")):
         return "Data Wrangler not found"
     return None
 
@@ -81,8 +94,11 @@ def missing(host: bool) -> str | None:
 @functools.cache
 def setup(host: bool) -> None:
     """The VS Code setup (`rival_vscode.setup`, once for each run), then the venv, made from the
-    lock as it is: a lock that is behind its ``pyproject.toml`` fails here."""
+    lock as it is: a lock that is behind its ``pyproject.toml`` fails here. The rival image made
+    its venv when it was built."""
     rival_vscode.setup(host)
+    if rival_vscode.image() is not None:
+        return
     subprocess.run(  # noqa: S603
         ["uv", "sync", "--locked", "--project", str(PROJECT)],  # noqa: S607
         env={**os.environ, "UV_PROJECT_ENVIRONMENT": str(VENV)},

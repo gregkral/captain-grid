@@ -92,3 +92,42 @@ def test_the_versions_are_the_pins_and_what_the_venv_reports(
     assert found["Data Wrangler"] == "1.24.3"
     assert found["Data Wrangler's Python"] == ".".join(map(str, sys.version_info[:3]))
     assert found["pandas"] == pandas.__version__
+
+
+@pytest.fixture
+def image(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """The rival image's folder (`e2e/container/rival.Dockerfile`), as the image sets it."""
+    folder = tmp_path / "rival"
+    (folder / "vsix").mkdir(parents=True)
+    monkeypatch.setenv("RIVAL_IMAGE", str(folder))
+    monkeypatch.setenv("VSCODE_EXTENSIONS", str(tmp_path / "none"))  # the image has no user
+    return folder
+
+
+def test_in_the_image_data_wrangler_runs_from_the_files_that_the_image_downloaded(
+    image: Path, vscode_here: None
+) -> None:
+    assert rival_datawrangler.missing(host=False) == "Data Wrangler not found"
+    (image / "vsix" / "ms-toolsai.datawrangler-1.24.3.vsix").write_text("")
+    assert rival_datawrangler.missing(host=False) is None
+
+
+def test_in_the_image_the_job_file_names_the_images_venv_and_vsix_files(
+    tmp_path: Path, image: Path
+) -> None:
+    (tmp_path / "a.csv").write_text("id,x\n1,2\n7,8\n")
+    job = Job(ROWS, "csv", tmp_path / "a.csv", tmp_path / "b.csv", tmp_path, tmp_path, 60, False)
+    data_wrangler()[0].command(job)
+    written = json.loads((tmp_path / "job.json").read_text())
+    assert written["python"] == str(image / "venv" / "bin" / "python")
+    assert written["vsix"] == str(image / "vsix")
+
+
+def test_in_the_image_the_setup_does_not_make_the_venv_again(
+    image: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(rival_vscode, "setup", lambda host: None)
+    ran: list[list[str]] = []
+    monkeypatch.setattr(rival_datawrangler.subprocess, "run", lambda argv, **_: ran.append(argv))
+    rival_datawrangler.setup.__wrapped__(False)
+    assert ran == []

@@ -215,13 +215,14 @@ def _headless_compare(job: Job) -> Command:
     )
 
 
-def _tab(tool: str, task: str, **more: Callable[[], str]) -> Callable[[Job], Command]:
+def _tab(tool: str, task: str, **more: Callable[[], str | None]) -> Callable[[Job], Command]:
     """A VS Code contender's command: one Playwright run of ``task`` by ``tool``, which gives the
     runner the pids of the tool's process to watch (`rival_vscode.py`). ``more`` are fields of
-    the job file, each read as the job starts, such as Data Wrangler's ``python``."""
+    the job file, each read as the job starts, such as Data Wrangler's ``python``. A field that
+    is None is not written."""
 
     def command(job: Job) -> Command:
-        fields = {name: value() for name, value in more.items()}
+        fields = {name: found for name, value in more.items() if (found := value()) is not None}
         argv, env = rival_vscode.command(job, tool, task, **fields)
         return Command(argv, env=env, watch="pids")
 
@@ -265,6 +266,9 @@ def beyond_compare(find: Callable[[], Path | None] = _find_bcompare) -> Contende
         return Command([*run, str(job.left), str(job.right), str(report), str(log)], watch="pids")
 
     def missing(host: bool) -> str | None:
+        # A desktop app, not in the Docker VS Code (ADR-0119).
+        if rival_vscode.image() is not None:
+            return "Beyond Compare runs only on the host: HOST=1"
         return None if find() else "Beyond Compare not found"
 
     def versions() -> dict[str, str]:
@@ -373,6 +377,7 @@ CONTENDERS: list[Contender] = [
                 task,
                 python=lambda: str(rival_datawrangler.python()),
                 extensions=rival_datawrangler.extensions,
+                vsix=rival_datawrangler.vsix,
             ),
             missing=rival_datawrangler.missing,
             versions=lambda: {**rival_vscode.versions(), **rival_datawrangler.versions()},
@@ -434,6 +439,7 @@ def main(argv: list[str] | None = None, contenders: list[Contender] | None = Non
         "run": {
             "date": datetime.now().astimezone().isoformat(timespec="seconds"),
             "host": args.host,
+            "place": _place(args.host),
             "machine": _machine(),
             "versions": versions,
             "limits": {"seconds": args.seconds, "ceiling_gb": args.ceiling_gb},
@@ -705,6 +711,14 @@ def _tail(path: Path, lines: int = 5) -> str:
         return "\n".join(path.read_text(errors="replace").splitlines()[-lines:])
     except OSError:
         return ""
+
+
+def _place(host: bool) -> str:
+    """Where the run was: ``docker`` in the rival image (`make rival-bench`), ``host`` with
+    ``HOST=1``, else ``local``: this machine with no VS Code contender."""
+    if rival_vscode.image() is not None:
+        return "docker"
+    return "host" if host else "local"
 
 
 def _machine() -> dict:

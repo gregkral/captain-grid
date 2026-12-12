@@ -35,15 +35,27 @@ VSIX = ROOT / f"captain-grid-{PACKAGE['version']}.vsix"
 SPEC = "e2e/rival-bench.spec.ts"
 CONFIG = "e2e/playwright.config.ts"
 
-PROFILE = Path(tempfile.gettempdir()) / f"cg-rival-{hashlib.sha256(bytes(ROOT)).hexdigest()[:8]}"
+PROFILE = Path(
+    os.environ.get("RIVAL_PROFILE")
+    or Path(tempfile.gettempdir()) / f"cg-rival-{hashlib.sha256(bytes(ROOT)).hexdigest()[:8]}"
+)
 """The rival benchmark's own VS Code profile (`E2E_PROFILE` of `e2e/vscode.ts`), apart from the
-UI suite's, so that neither run changes the other's. Short, as VS Code's socket path must be."""
+UI suite's, so that neither run changes the other's. Short, as VS Code's socket path must be.
+``RIVAL_PROFILE`` moves it: the rival image puts it on the Docker volume, so that it is kept."""
 
 ENVIRONMENT = (
     PROFILE / "data" / "User" / "globalStorage"
     / f"{PACKAGE['publisher']}.{PACKAGE['name']}".lower() / "environment"
 )  # fmt: skip
 """The managed environment (ADR-0034) that the UI suite's setup test builds in the profile."""
+
+
+def image() -> Path | None:
+    """The rival image's own folder (``RIVAL_IMAGE``, `e2e/container/rival.Dockerfile`) when this
+    runs in the Docker VS Code, else None. It holds what the image installed: Data Wrangler's
+    .vsix files and its venv."""
+    folder = os.environ.get("RIVAL_IMAGE")
+    return Path(folder) if folder else None
 
 
 def code() -> Path:
@@ -57,9 +69,8 @@ def code() -> Path:
 
 def missing(host: bool) -> str | None:
     """Why the VS Code contenders cannot run here, or None when they can."""
-    if not host:
-        # The Docker run of the open table is ticket 07 of the rival benchmark.
-        return "VS Code runs only with HOST=1 until the Docker run is built"
+    if not host and image() is None:
+        return "VS Code runs only with HOST=1, or in Docker: make rival-bench"
     if not code().exists():
         return "VS Code not found"
     if shutil.which("npx") is None or not (ROOT / "node_modules" / "@playwright").exists():
@@ -92,8 +103,11 @@ def setup(host: bool) -> None:
     """Package the extension, and build the profile's managed environment when it has none.
 
     Once for each run, however many VS Code contenders it has, before the first job, so that
-    no job's time holds either. The build is the UI suite's setup test, which opens one window."""
-    subprocess.run(["make", "package"], cwd=ROOT, check=True)  # noqa: S607
+    no job's time holds either. The build is the UI suite's setup test, which opens one window.
+    In the image, `make rival-bench` packaged the extension on the host before the container
+    started, and the image has no make."""
+    if image() is None:
+        subprocess.run(["make", "package"], cwd=ROOT, check=True)  # noqa: S607
     if ENVIRONMENT.exists():
         return
     print(f"rival benchmark: building the managed environment in {PROFILE}", flush=True)

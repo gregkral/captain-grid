@@ -9,11 +9,13 @@
 # Marketplace cache), uv's cache and its Pythons. /out is the Mac's tmp/e2e/.
 # VSIX, GREP, REUSE, WORKERS, KEEP and SLOW come from the Makefile; LOOK,
 # FILE, LEFT, RIGHT, STEPS and LOOK_SHOT from scripts/e2e-container.sh.
+# With RIVAL set, it runs the rival benchmark's runner (ADR-0119) in place of
+# the suite, with RIVAL_ARGS, into /rival, the Mac's tmp/rival-bench/.
 set -euo pipefail
 
 # The last run's report goes first, so that a run that stops before
 # Playwright leaves no report to take for its own.
-if [ -z "${LOOK:-}" ]; then
+if [ -z "${LOOK:-}${RIVAL:-}" ]; then
   rm -rf /out/report /out/results
 fi
 
@@ -56,6 +58,14 @@ for ((i = 0; i < displays; i++)); do
   fi
 done
 export E2E_DISPLAYS=$displays DISPLAY=:100
+
+if [ -n "${RIVAL:-}" ]; then
+  # The runner starts one VS Code at a time, on the first display. It watches
+  # the tools' pids here, as macOS cannot see the container's.
+  cd "$repo"
+  read -ra rival_args <<<"${RIVAL_ARGS:-}"
+  exec uv run python scripts/rival_bench.py --out /rival ${rival_args[@]+"${rival_args[@]}"}
+fi
 
 args=(-c e2e/playwright.config.ts)
 if [ -n "${LOOK:-}" ]; then

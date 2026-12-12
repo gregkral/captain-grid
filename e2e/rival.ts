@@ -36,6 +36,9 @@ export type RivalJob = {
   python?: string;
   /** Data Wrangler's Marketplace extensions, each `id@version`, between commas. */
   extensions?: string;
+  /** In the rival image, the folder of the .vsix files of those extensions and of what they
+   * depend on, which the image downloaded. The spec installs these in place of the pins. */
+  vsix?: string;
 };
 
 /** The job the runner gave, or nothing when the spec runs in the UI suite. */

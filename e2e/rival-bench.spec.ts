@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import type { FrameLocator, Locator, Page } from "@playwright/test";
 import { Measures, mark, processes, rivalJob, shownAs, watchPids, type RivalJob } from "./rival.ts";
@@ -8,6 +8,7 @@ import {
   expect,
   explorerMenu,
   installExtension,
+  installFiles,
   openExplorerMenu,
   runCommand,
   SELECT_FOR_COMPARE,
@@ -147,8 +148,13 @@ const TOOLS: Record<string, Tool> = {
     },
     close: (window) => runCommand(window, "View: Close Editor"),
     before: (job) => {
-      for (const extension of job.extensions!.split(",")) {
-        installExtension(extension);
+      if (job.vsix) {
+        const files = readdirSync(job.vsix).filter((name) => name.endsWith(".vsix"));
+        installFiles(job.extensions!, files.map((name) => join(job.vsix!, name)));
+      } else {
+        for (const extension of job.extensions!.split(",")) {
+          installExtension(extension);
+        }
       }
       // The venv is the interpreter that the Python extension offers first.
       mkdirSync(join(WORKSPACE, ".vscode"), { recursive: true });

@@ -165,6 +165,25 @@ def test_the_json_holds_the_run_and_the_files(out: Path) -> None:
     }
 
 
+@pytest.mark.parametrize(
+    ("image", "argv", "place"),
+    [(True, [], "docker"), (False, ["--host"], "host"), (False, [], "local")],
+)
+def test_the_json_says_where_the_run_was(
+    out: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    image: bool,
+    argv: list[str],
+    place: str,
+) -> None:
+    if image:
+        monkeypatch.setenv("RIVAL_IMAGE", str(tmp_path))
+    else:
+        monkeypatch.delenv("RIVAL_IMAGE", raising=False)
+    assert bench(out, [fake("quick", "pass")], *argv)["run"]["place"] == place
+
+
 def test_the_files_are_kept_until_the_seed_changes(out: Path) -> None:
     def written(*argv: str) -> float:
         bench(out, [fake("quick", "pass")], *argv)
@@ -300,6 +319,18 @@ def test_beyond_compare_that_is_not_installed_is_skipped(out: Path) -> None:
         "Beyond Compare",
         "skipped",
         "skipped: Beyond Compare not found",
+    )
+
+
+def test_beyond_compare_in_the_docker_run_is_skipped(
+    out: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("RIVAL_IMAGE", str(tmp_path))
+    in_docker = rival_bench.beyond_compare(find=lambda: None)
+    (record,) = bench(out, [in_docker])["results"]
+    assert (record["outcome"], record["note"]) == (
+        "skipped",
+        "skipped: Beyond Compare runs only on the host: HOST=1",
     )
 
 
