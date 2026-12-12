@@ -101,11 +101,14 @@ def generate(kind: str, n: int, rng: np.random.Generator) -> pl.Series:
 
 
 def changed(kind: str, name: str) -> pl.Expr:
-    """What a changed cell holds in `b`: never what it held in `a`, a null included."""
+    """What a changed cell holds in `b`: never what it held in `a`, a null included.
+
+    A number changes in its first digits, because a comparison reads it to fifteen
+    significant digits (ADR-0006): `+ 1` on an eighteen-digit int is not a change there."""
     col = pl.col(name)
     match kind:
         case "int":
-            return (col + 1).fill_null(1)
+            return pl.when(col == 0).then(1).otherwise(-col).fill_null(1)
         case "float":
             return pl.when(col == 0).then(1.5).otherwise(col * 2).fill_null(1.5)
         case "text":

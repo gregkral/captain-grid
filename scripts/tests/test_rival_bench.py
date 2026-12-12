@@ -7,6 +7,9 @@ writes. The files are real: `bench_data.py` writes them, at a small size.
 """
 
 import json
+import os
+import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -192,6 +195,20 @@ def test_the_files_are_kept_until_the_seed_changes(out: Path) -> None:
     first = written()
     assert written() == first
     assert written("--seed", "1") != first
+
+
+def test_the_headless_compare_finds_each_changed_row(out: Path, tmp_path: Path) -> None:
+    # The engine reads a number to 15 significant digits (ADR-0006), so a change must show at
+    # that precision: one that does not is a task the rivals do and Captain Grid does not.
+    bench(out, [fake("quick", "pass")])
+    folder = out / "files" / str(ROWS)
+    job = Job(ROWS, "csv", folder / "a.csv", folder / "b.csv", tmp_path, tmp_path, 60.0, False)
+    (headless,) = (c for c in rival_bench.CONTENDERS if c.name == "captain-grid-headless-compare")
+    command = headless.command(job)
+    summary = subprocess.run(
+        command.argv, env={**os.environ, **command.env}, capture_output=True, text=True, check=True
+    ).stdout
+    assert re.search(rf"^changed +{rival_bench.CHANGES}$", summary, re.MULTILINE), summary
 
 
 def test_the_contender_adds_its_measures_and_marks(out: Path) -> None:
