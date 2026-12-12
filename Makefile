@@ -108,6 +108,27 @@ bench-data: ## Write a benchmark pair a/b under tmp/bench (ROWS, COLUMNS, CHANGE
 # Data Wrangler pinned in scripts/datawrangler/extensions.txt and its venv. No window
 # reaches this screen. Beyond Compare is skipped there, and the numbers are never
 # for the README (ADR-0119).
+#
+# What `make rival-bench` runs, one run at a time, in this order. For each of
+# 100,000, 1,000,000, 5,000,000 and 10,000,000 rows (4 x 11 = 44 runs):
+#    1. Captain Grid, engine headless, compares the CSV pair         (compare table)
+#    2. Captain Grid tab compares the CSV pair (to first differences) (compare)
+#    3. Captain Grid opens the CSV                                    (open table)
+#    4. Captain Grid opens the Parquet                                (open)
+#    5. Captain Grid opens the CSV again (warm: in the disk cache)    (open)
+#    6. Captain Grid opens the Parquet again (warm)                   (open)
+#    7. Beyond Compare compares the CSV pair                          (compare)
+#    8. Data Wrangler opens the CSV                                   (open)
+#    9. Data Wrangler opens the Parquet                               (open)
+#   10. Data Wrangler opens the CSV again (warm)                      (open)
+#   11. Data Wrangler opens the Parquet again (warm)                  (open)
+# Runs 1, 2 and 7 measure the time and the peak memory. Runs 3, 4, 8 and 9 measure
+# the first rows, the peak memory, the memory 10 s after, a drag to the last row
+# and the end key to the last row. The warm runs measure the first rows and the
+# peak memory. Each run stops at 10 minutes or at 80% of the RAM ("gave up"), and
+# the run goes on. Before the first run, it makes the files once.
+# RIVALS=datawrangler runs only the open table (3-6, 8-11). RIVALS=beyondcompare
+# runs only the compare table (1, 2, 7). SIZES=100000 runs only that size.
 RIVAL_ARGS = $(if $(RIVALS),--rivals $(RIVALS)) $(if $(SIZES),--sizes $(SIZES))
 
 rival-bench: ## Run the rival benchmark on this Mac (windows take the focus), or in Docker with DOCKER=1: make rival-bench SIZES=100000 RIVALS=datawrangler

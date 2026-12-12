@@ -49,7 +49,7 @@ Choose what to run:
 
 | Option | Meaning |
 |---|---|
-| `SIZES=100000,1000000` | The row counts to run. The default is 100,000, 1,000,000, 5,000,000, 10,000,000 and 20,000,000. The open table stops at 10,000,000. |
+| `SIZES=100000,1000000` | The row counts to run. The default is 100,000, 1,000,000, 5,000,000 and 10,000,000. A larger size runs only the compare table. |
 | `RIVALS=datawrangler` | The rivals to run: `datawrangler`, `beyondcompare`, or both (the default). A table runs when one of its rivals is named. Captain Grid's rows of that table run each time. |
 | `DOCKER=1` | Run in the Docker VS Code, off your screen. The run is then not a host run (see [Docker](#docker)). |
 
@@ -80,8 +80,7 @@ part of any time.
 same bytes. The run keeps the files in `tmp/rival-bench/files/<rows>/` and writes them again
 only when the seed, the size, the formats or `bench_data.py` change.
 
-- **Size.** 100,000, 1,000,000, 5,000,000, 10,000,000 rows, and 20,000,000 rows for the
-  compare table. Each file has 50 columns.
+- **Size.** 100,000, 1,000,000, 5,000,000 and 10,000,000 rows. Each file has 50 columns.
 - **Columns.** The first column is `id`, a key. The other 49 are, in turn, integer, float,
   text, date and boolean columns. About 1% of the cells are null.
 - **Formats.** The open table uses CSV and Parquet. The compare table uses CSV only: Beyond

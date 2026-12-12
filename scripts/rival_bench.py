@@ -67,7 +67,7 @@ its changed cells.
 Few changes, and the same columns in `b` (the pair is made with ``--dropped 0 --added 0``), so
 that a rival's report stays small even when it lists each difference."""
 
-SIZES = (100_000, 1_000_000, 5_000_000, 10_000_000, 20_000_000)
+SIZES = (100_000, 1_000_000, 5_000_000, 10_000_000)
 """The rows of each size that ``--sizes`` runs when it is not given."""
 
 SECONDS = 600.0
