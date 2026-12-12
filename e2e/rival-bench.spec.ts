@@ -2,7 +2,18 @@ import { rmSync, symlinkSync } from "node:fs";
 import { basename, join } from "node:path";
 import type { FrameLocator, Locator, Page } from "@playwright/test";
 import { Measures, mark, processes, rivalJob, shownAs, watchPids, type RivalJob } from "./rival.ts";
-import { activeWebview, expect, openExplorerMenu, runCommand, test, WORKSPACE } from "./vscode.ts";
+import {
+  activeWebview,
+  COMPARE_WITH_SELECTED,
+  expect,
+  explorerMenu,
+  openExplorerMenu,
+  runCommand,
+  SELECT_FOR_COMPARE,
+  statusTab,
+  test,
+  WORKSPACE,
+} from "./vscode.ts";
 
 /**
  * The VS Code contenders of the [[rival benchmark]] (ADR-0119): one tool in the real VS Code,
@@ -22,6 +33,13 @@ type Tool = {
   watched: RegExp;
   /** Open `file`, which the explorer shows, as a user does. Resolve with the moment of the click. */
   open(window: Page, file: string): Promise<number>;
+  /**
+   * Compare `right` against `left`, which the explorer shows, as a user does. Resolve with the
+   * moment of the click that starts the comparison. A tool with no comparison has none.
+   */
+  compare?(window: Page, left: string, right: string): Promise<number>;
+  /** Resolve when the comparison in `page` has drawn its first differences. */
+  differences?(page: FrameLocator, wait: number): Promise<void>;
   /** The page of the tab in front. */
   page(window: Page): FrameLocator;
   /** The drawn cells of the data, which show once the first rows are drawn. */
@@ -42,6 +60,17 @@ const TOOLS: Record<string, Tool> = {
   "captain-grid": {
     watched: /-m captain_grid_engine$/,
     open: (window, file) => pickTimed(window, file, "Open with Captain Grid"),
+    compare: async (window, left, right) => {
+      // The two-step route: the left file is selected first, as it is not timed.
+      await explorerMenu(window, left, SELECT_FOR_COMPARE);
+      return pickTimed(window, right, COMPARE_WITH_SELECTED);
+    },
+    differences: async (page, wait) => {
+      // The tab opens on the whole file (ADR-0074). The comparison is done when the status
+      // switch counts its differences, and the first rows are drawn when a data cell shows.
+      await expect(statusTab(page, "Differences")).toBeVisible({ timeout: wait });
+      await page.getByRole("gridcell").first().waitFor({ state: "visible", timeout: wait });
+    },
     page: activeWebview,
     cells: (page) => page.getByRole("gridcell"),
     idCells: async (page) => {
@@ -78,6 +107,7 @@ type Task = (
 const TASKS: Record<string, Task> = {
   open: openAndScroll,
   warm: warmOpen,
+  compare: compareTwo,
 };
 
 /** How long the memory is left with no input after the first rows, before it is read. */
@@ -147,6 +177,30 @@ async function openAndScroll(
   await window.keyboard.press("Control+End");
   await last.first().waitFor({ state: "visible", timeout: wait });
   measures.took("last_row_end", pressed, Date.now());
+}
+
+/**
+ * *Compare two files*: `a` and `b` compared in the tab, timed from the click that starts the
+ * comparison to the first differences drawn (`first_differences`, which the table reads).
+ * The window is new, so its cache of [[normalised parquet]]s is empty: the comparison is cold.
+ * The engine's process tree is watched from before the click.
+ */
+async function compareTwo(
+  job: RivalJob,
+  tool: Tool,
+  window: Page,
+  watch: () => void,
+): Promise<void> {
+  if (!tool.compare || !tool.differences) {
+    throw new Error(`${job.tool} has no comparison in rival-bench.spec.ts.`);
+  }
+  const wait = job.seconds * 1000;
+  const left = await placed(window, job.left);
+  const right = await placed(window, job.right);
+  watch();
+  const clicked = await tool.compare(window, left, right);
+  await tool.differences(tool.page(window), wait);
+  new Measures(job.measures).took("first_differences", clicked, Date.now());
 }
 
 /**

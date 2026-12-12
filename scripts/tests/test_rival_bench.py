@@ -323,3 +323,40 @@ def test_beyond_compare_runs_the_table_report_and_names_its_process(
     job = folder / "jobs" / f"beyondcompare-compare-csv-{ROWS}"
     assert (job / "report.txt").read_text() == "100 rows differ"
     assert len((job / "pids").read_text().split()) == 1  # the work process, found
+
+
+def test_the_tab_compare_is_the_second_captain_grid_row_of_the_compare_table(
+    tmp_path: Path,
+) -> None:
+    """The real tab opened on the csv pair, beside the headless row, up to 20M rows (spec story 30)."""
+    names = [c.name for c in rival_bench.CONTENDERS if c.table == "compare"]
+    assert names == [
+        "captain-grid-headless-compare",
+        "beyondcompare-compare",
+        "captain-grid-tab-compare",
+    ]
+    tab = next(c for c in rival_bench.CONTENDERS if c.name == "captain-grid-tab-compare")
+    assert (tab.tool, tab.rival, tab.formats, tab.largest, tab.windows) == (
+        "Captain Grid",
+        None,
+        ("csv",),
+        None,
+        True,
+    )
+
+    # The command is one Playwright run of the spec's compare task, watched by pid.
+    a, b = tmp_path / "a.csv", tmp_path / "b.csv"
+    a.write_text("id,x\n1,2\n")
+    b.write_text("id,x\n1,3\n")
+    folder = tmp_path / "job"
+    folder.mkdir()
+    job = Job(ROWS, "csv", a, b, folder, tmp_path / "cache", 60.0, True)
+    command = tab.command(job)
+    assert command.watch == "pids"
+    shown = json.loads((folder / "job.json").read_text())
+    assert (shown["tool"], shown["task"], shown["left"], shown["right"]) == (
+        "captain-grid",
+        "compare",
+        str(a),
+        str(b),
+    )
