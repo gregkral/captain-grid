@@ -114,11 +114,17 @@ test("rival bench", async ({ window, app }) => {
 /**
  * *Open and scroll*: a cold open of `a` to its first rows, the memory after 10 s of no input,
  * a drag of the scroll bar thumb to the bottom until the last row's `id` is drawn, then
- * Ctrl+End from the top until the same.
+ * the key to the end from the top until the same (`TO_END`).
  *
  * The open is cold: the window is new, and so is its cache of [[normalised parquet]]s
  * (`cache.ts`, one folder for each window, ADR-0044).
  */
+/**
+ * The key that scrolls a page to its end: Ctrl+End on Linux and Windows. On macOS,
+ * Chromium does not scroll on Ctrl+End, so the key is End, as a Mac keyboard does it.
+ */
+const TO_END = process.platform === "darwin" ? "End" : "Control+End";
+
 async function openAndScroll(
   job: RivalJob,
   tool: Tool,
@@ -144,7 +150,7 @@ async function openAndScroll(
   await ids.first().waitFor({ state: "visible", timeout: wait });
   await tool.focus(window, page);
   const pressed = Date.now();
-  await window.keyboard.press("Control+End");
+  await window.keyboard.press(TO_END);
   await last.first().waitFor({ state: "visible", timeout: wait });
   measures.took("last_row_end", pressed, Date.now());
 }
