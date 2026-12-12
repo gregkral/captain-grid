@@ -257,3 +257,69 @@ def test_a_failed_setup_skips_that_contender_only(out: Path) -> None:
         ("unready", "skipped", "skipped: setup failed: no VS Code here"),
         ("quick", "done", None),
     ]
+
+
+def test_the_benchmark_pair_has_the_same_columns_and_few_changes(out: Path) -> None:
+    """Only the changed cells differ (spec story 31): a rival's report stays small."""
+    headless = next(c for c in rival_bench.CONTENDERS if c.name == "captain-grid-headless-compare")
+    folder = rival_bench.main(
+        ["--out", str(out), "--sizes", str(ROWS), "--seconds", "60"], contenders=[headless]
+    )
+    shown = (folder / "jobs" / f"{headless.name}-csv-{ROWS}" / "stdout.log").read_text()
+    assert "columns    0 added, 0 removed" in shown
+    changed = next(line for line in shown.splitlines() if line.startswith("changed"))
+    assert 0 < int(changed.split()[1]) <= rival_bench.CHANGES
+
+
+@pytest.fixture
+def fake_bcomp(tmp_path: Path) -> Path:
+    """A `bcomp` that writes the report and the log as Beyond Compare does, with the trial
+    banner on the first line of the log, and starts a `BCompare` process that is not its child."""
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    (bin_ / "BCompare").symlink_to("/bin/sleep")
+    bcomp = bin_ / "bcomp"
+    bcomp.write_text(
+        f"#!{sys.executable}\n"
+        "import subprocess, sys, time\n"
+        "log = sys.argv[-1]\n"
+        "open(log, 'w').write('*** Evaluation of Beyond Compare 5 -- 30 days left ***\\n')\n"
+        f"worker = subprocess.Popen(['{bin_ / 'BCompare'}', '30'], start_new_session=True)\n"
+        "time.sleep(1)\n"
+        "if len(sys.argv) == 7: open(sys.argv[5], 'w').write('100 rows differ')\n"
+        "worker.terminate()\n"
+    )
+    bcomp.chmod(0o755)
+    return bcomp
+
+
+def test_beyond_compare_that_is_not_installed_is_skipped(out: Path) -> None:
+    absent = rival_bench.beyond_compare(find=lambda: None)
+    (record,) = bench(out, [absent])["results"]
+    assert (record["tool"], record["outcome"], record["note"]) == (
+        "Beyond Compare",
+        "skipped",
+        "skipped: Beyond Compare not found",
+    )
+
+
+def test_beyond_compare_runs_the_table_report_and_names_its_process(
+    out: Path, fake_bcomp: Path
+) -> None:
+    present = rival_bench.beyond_compare(find=lambda: fake_bcomp)
+    folder = rival_bench.main(
+        ["--out", str(out), "--sizes", str(ROWS), "--seconds", "30"], contenders=[present]
+    )
+    results = json.loads((folder / rival_bench.RESULTS).read_text())
+    (record,) = results["results"]
+    assert (record["contender"], record["table"], record["format"]) == (
+        "beyondcompare-compare",
+        "compare",
+        "csv",
+    )
+    assert record["outcome"] == "done"
+    assert set(results["run"]["versions"]) == {"Beyond Compare", "Beyond Compare licence"}
+    assert results["run"]["versions"]["Beyond Compare licence"] == "trial"
+    job = folder / "jobs" / f"beyondcompare-compare-csv-{ROWS}"
+    assert (job / "report.txt").read_text() == "100 rows differ"
+    assert len((job / "pids").read_text().split()) == 1  # the work process, found

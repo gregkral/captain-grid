@@ -36,10 +36,13 @@ import hashlib
 import json
 import os
 import platform
+import plistlib
+import re
 import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from collections.abc import Callable, Iterable
@@ -59,7 +62,8 @@ ROOT = Path(__file__).resolve().parent.parent
 SEED, COLUMNS, CHANGES = 0, 50, 100
 """The benchmark pair: `bench_data.py`'s seed, its columns (the id included) and its changed cells.
 
-Few changes, so that a rival's report stays small even when it lists each difference."""
+Few changes, and the same columns in `b` (the pair is made with ``--dropped 0 --added 0``), so
+that a rival's report stays small even when it lists each difference."""
 
 SIZES = (100_000, 1_000_000, 5_000_000, 10_000_000, 20_000_000)
 """The rows of each size that ``--sizes`` runs when it is not given."""
@@ -221,6 +225,93 @@ def _tab(tool: str, task: str) -> Callable[[Job], Command]:
     return command
 
 
+BCOMPARE_APP = Path("/Applications/Beyond Compare.app/Contents/MacOS/bcomp")
+"""Where a standard macOS install puts its command, which is not on the PATH."""
+
+BCOMPARE_SCRIPT = ROOT / "scripts" / "bcompare_table_report.txt"
+"""Beyond Compare's script: a Table Compare of the pair that writes the smallest report. The
+docs show it as it is."""
+
+BCOMPARE_RUN = ROOT / "scripts" / "bcompare_run.py"
+"""The command that runs ``bcomp`` and names the process that does its work."""
+
+
+def _find_bcompare() -> Path | None:
+    """The ``bcomp`` command: on the PATH, or in ``/Applications``. The runner never installs it."""
+    for name in ("bcomp", "bcompare"):
+        if found := shutil.which(name):
+            return Path(found)
+    return BCOMPARE_APP if BCOMPARE_APP.exists() else None
+
+
+def beyond_compare(find: Callable[[], Path | None] = _find_bcompare) -> Contender:
+    """The Beyond Compare contender. ``find`` is for tests."""
+
+    def found() -> Path:
+        # `missing` skips the contender when it is not found: this is for a command or versions
+        # asked of a contender that cannot run.
+        if (bcomp := find()) is None:
+            raise FileNotFoundError("Beyond Compare not found")
+        return bcomp
+
+    def command(job: Job) -> Command:
+        bcomp = found()
+        report, log = job.folder / "report.txt", job.folder / "bcompare.log"
+        run = [sys.executable, str(BCOMPARE_RUN), str(bcomp), str(job.pids), str(BCOMPARE_SCRIPT)]
+        # `bcomp` starts the work in a process that is not its child: watch that one.
+        return Command([*run, str(job.left), str(job.right), str(report), str(log)], watch="pids")
+
+    def missing(host: bool) -> str | None:
+        return None if find() else "Beyond Compare not found"
+
+    def versions() -> dict[str, str]:
+        bcomp = found()
+        return {
+            "Beyond Compare": _bcompare_version(bcomp),
+            "Beyond Compare licence": _licence(bcomp),
+        }
+
+    return Contender(
+        name="beyondcompare-compare",
+        tool="Beyond Compare",
+        table="compare",
+        formats=("csv",),
+        command=command,
+        missing=missing,
+        versions=versions,
+        rival="beyondcompare",
+    )
+
+
+def _bcompare_version(bcomp: Path) -> str:
+    """The app's version, from the ``Info.plist`` of the ``.app`` that ``bcomp`` is in."""
+    plist = bcomp.resolve().parents[1] / "Info.plist"
+    try:
+        return plistlib.loads(plist.read_bytes())["CFBundleShortVersionString"]
+    except OSError, ValueError, KeyError:
+        return "unknown"
+
+
+def _licence(bcomp: Path) -> str:
+    """``trial`` when Beyond Compare logs its evaluation banner (``*** ... ***``, first line of
+    each log, in the language of the app), else ``licensed``; ``unknown`` when it does not run.
+
+    shortcut: the banner of a full licence is not checked here (only a trial is installed on the
+    developer's Mac); upgrade when a licensed run is published."""
+    with tempfile.TemporaryDirectory() as folder:
+        log = Path(folder) / "probe.log"
+        script = Path(folder) / "probe.txt"
+        script.write_text('log normal "%1"\n')
+        try:
+            subprocess.run(  # noqa: S603 - the command found above
+                [bcomp, "-silent", f"@{script}", log], check=True, timeout=60, capture_output=True
+            )
+            first = log.read_text(errors="replace").splitlines()[0]
+        except OSError, subprocess.SubprocessError, IndexError:
+            return "unknown"
+    return "trial" if re.search(r"\*\*\*.*\*\*\*", first) else "licensed"
+
+
 CONTENDERS: list[Contender] = [
     Contender(
         name="captain-grid-headless-compare",
@@ -230,6 +321,7 @@ CONTENDERS: list[Contender] = [
         command=_headless_compare,
         versions=_captain_grid_versions,
     ),
+    beyond_compare(),
     Contender(
         name="captain-grid-tab-open",
         tool="Captain Grid",
@@ -418,6 +510,7 @@ def _files(under: Path, rows: int, seed: int, formats: list[str]) -> dict[str, t
     pair = [
         *("--rows", str(rows), "--columns", str(COLUMNS), "--changes", str(CHANGES)),
         *("--seed", str(seed)),
+        *("--dropped", "0", "--added", "0"),
     ]
     generator = hashlib.sha256(Path(bench_data.__file__).read_bytes()).hexdigest()
     try:
