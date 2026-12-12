@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
-.PHONY: help check lock lock-check lint lint-ts test test-streaming test-ts contrast characters-cost scaling budget bench-data rival-bench typecheck build watch \
+.PHONY: help check lock lock-check lint lint-ts test test-streaming test-ts contrast characters-cost scaling budget bench-data rival-bench rival-bench-publish typecheck build watch \
         specimen specimen-approve libreoffice-specimens vendored-specimens fuzz ci ci-e2e \
         package publish install install-vsix leak-check test-e2e test-e2e-mac scroll-cost test-e2e-slow test-e2e-report ui-look prototype logo ui-reload ui-compare ui-palette ui-view ui-shot ui-click ui-scroll features features2 features-resume features-stop features-clean
 
@@ -104,6 +104,12 @@ bench-data: ## Write a benchmark pair a/b under tmp/bench (ROWS, COLUMNS, CHANGE
 rival-bench: ## Run the rival benchmark into a new folder under tmp/rival-bench: make rival-bench RIVALS=beyondcompare,datawrangler SIZES=100000 HOST=1
 	uv run python scripts/rival_bench.py \
 	  $(if $(RIVALS),--rivals $(RIVALS)) $(if $(SIZES),--sizes $(SIZES)) $(if $(HOST),--host)
+
+# Copy a run's results.json to docs/benchmarks/<date>.json and write the two tables
+# in docs/benchmarks.md from it (ADR-0119). The prose around the markers stays.
+rival-bench-publish: ## Publish a rival benchmark run to docs/benchmarks: make rival-bench-publish RUN=tmp/rival-bench/<folder>
+	@test -n "$(RUN)" || { echo "give the run folder: make rival-bench-publish RUN=tmp/rival-bench/<folder>"; exit 1; }
+	uv run python scripts/rival_bench_publish.py "$(RUN)"
 
 # A specimen is a committed file held to the reading approved for it
 # (engine/tests/specimen.py). Adding one approves its first reading and leaves its
