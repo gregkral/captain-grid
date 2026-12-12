@@ -52,7 +52,8 @@ def pinned(text: str | None = None) -> dict[str, str]:
 
 
 def extensions() -> str:
-    """The pinned extensions as the job file gives them to the spec: ``id@version``, between commas."""
+    """The pinned extensions as the job file gives them to the spec: each ``id@version``,
+    between commas."""
     return ",".join(f"{extension}@{version}" for extension, version in pinned().items())
 
 
@@ -89,7 +90,11 @@ def setup(host: bool) -> None:
     )
 
 
-VERSIONS = "import json, platform, pandas; print(json.dumps([platform.python_version(), pandas.__version__]))"
+VERSIONS = (
+    "import json, platform, pandas;"
+    " print(json.dumps([platform.python_version(), pandas.__version__]))"
+)
+"""What the venv's Python runs to report its own version and its pandas's."""
 
 
 def versions() -> dict[str, str]:

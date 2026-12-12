@@ -243,7 +243,10 @@ async function warmOpen(
   const wait = job.seconds * 1000;
   const file = await placed(window, job.left);
   await tool.open(window, file);
-  await tool.cells(await tool.page(window)).first().waitFor({ state: "visible", timeout: wait });
+  await tool
+    .cells(await tool.page(window))
+    .first()
+    .waitFor({ state: "visible", timeout: wait });
   await tool.close(window);
   // The first tab's process ends before the runner watches, so its memory is not counted.
   await expect
