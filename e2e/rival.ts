@@ -95,6 +95,12 @@ export function descendants(listing: string, root: number, command: RegExp): num
   return found.sort((one, other) => one - other);
 }
 
+/** The processes under `root` now whose command matches `command` (`descendants`). */
+export function processes(root: number, command: RegExp): number[] {
+  const listed = spawnSync("ps", ["-A", "-o", "pid=,ppid=,command="], { encoding: "utf8" });
+  return descendants(listed.stdout ?? "", root, command);
+}
+
 /** How often `watchPids` looks for a new process. */
 const LOOK_MS = 100;
 
@@ -106,8 +112,7 @@ const LOOK_MS = 100;
 export function watchPids(job: RivalJob, root: number, command: RegExp): { stop: () => void } {
   const given = new Set<number>();
   const look = () => {
-    const listed = spawnSync("ps", ["-A", "-o", "pid=,ppid=,command="], { encoding: "utf8" });
-    for (const pid of descendants(listed.stdout ?? "", root, command)) {
+    for (const pid of processes(root, command)) {
       if (!given.has(pid)) {
         given.add(pid);
         appendFileSync(job.pids, `${pid}\n`);

@@ -5,7 +5,7 @@ job, in one window, on a profile of its own. The spec drives the tool, writes th
 measured, and gives the runner the pids of the tool's process (Captain Grid's engine, a
 Data Wrangler kernel), so the runner watches that tree and not the whole of VS Code.
 
-    command(job, tool="captain-grid", task="open")   # the job's argv and environment
+    command(job, tool="captain-grid", task="open")   # the argv and env of one job; task "warm" too
     setup(host)      # once: the .vsix packaged, the profile's managed environment built
     missing(host)    # why it cannot run here
     versions()       # {"VS Code": "1.107.0"}

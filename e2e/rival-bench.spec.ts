@@ -1,16 +1,8 @@
 import { rmSync, symlinkSync } from "node:fs";
 import { basename, join } from "node:path";
-import type { ElectronApplication, FrameLocator, Locator, Page } from "@playwright/test";
-import { Measures, mark, rivalJob, shownAs, watchPids, type RivalJob } from "./rival.ts";
-import {
-  activeWebview,
-  expect,
-  explorerItem,
-  openExplorerMenu,
-  runCommand,
-  test,
-  WORKSPACE,
-} from "./vscode.ts";
+import type { FrameLocator, Locator, Page } from "@playwright/test";
+import { Measures, mark, processes, rivalJob, shownAs, watchPids, type RivalJob } from "./rival.ts";
+import { activeWebview, expect, openExplorerMenu, runCommand, test, WORKSPACE } from "./vscode.ts";
 
 /**
  * The VS Code contenders of the [[rival benchmark]] (ADR-0119): one tool in the real VS Code,
@@ -70,12 +62,22 @@ const TOOLS: Record<string, Tool> = {
   },
 };
 
-/** What the tool is timed doing. Each writes its measures as it goes. */
-const TASKS: Record<
-  string,
-  (job: RivalJob, tool: Tool, window: Page, app: ElectronApplication) => Promise<void>
-> = {
+/**
+ * What the tool is timed doing. Each writes its measures as it goes, and calls `watch` when
+ * the runner is to start watching the tool's processes: what ended before is not counted.
+ * `root` is VS Code's main process, which the tool's processes run under.
+ */
+type Task = (
+  job: RivalJob,
+  tool: Tool,
+  window: Page,
+  watch: () => void,
+  root: number,
+) => Promise<void>;
+
+const TASKS: Record<string, Task> = {
   open: openAndScroll,
+  warm: warmOpen,
 };
 
 /** How long the memory is left with no input after the first rows, before it is read. */
@@ -85,7 +87,7 @@ const job = rivalJob();
 
 // Before any window opens, so the UI suite pays nothing for it.
 test.skip(job === undefined, "make rival-bench HOST=1 runs it");
-// A second try would be a warm open, and measure what the first try did not reach.
+// A second try would open warm, and measure what the first try did not reach.
 test.describe.configure({ retries: 0 });
 
 test("rival bench", async ({ window, app }) => {
@@ -97,37 +99,37 @@ test("rival bench", async ({ window, app }) => {
   }
   // The runner stops the job at its limit: four waits of it is room to spare.
   test.setTimeout((4 * job!.seconds + 120) * 1000);
-  const pids = watchPids(job!, app.process().pid!, tool.watched);
+  const root = app.process().pid!;
+  let pids: { stop: () => void } | undefined;
   try {
-    await task(job!, tool, window, app);
+    const watch = () => {
+      pids ??= watchPids(job!, root, tool.watched);
+    };
+    await task(job!, tool, window, watch, root);
   } finally {
-    pids.stop();
+    pids?.stop();
   }
 });
 
 /**
  * *Open and scroll*: a cold open of `a` to its first rows, the memory after 10 s of no input,
  * a drag of the scroll bar thumb to the bottom until the last row's `id` is drawn, then
- * Ctrl+End from the top until the same, then a warm open in a new tab to its first rows.
+ * Ctrl+End from the top until the same.
  *
  * The open is cold: the window is new, and so is its cache of [[normalised parquet]]s
  * (`cache.ts`, one folder for each window, ADR-0044).
  */
-async function openAndScroll(job: RivalJob, tool: Tool, window: Page): Promise<void> {
+async function openAndScroll(
+  job: RivalJob,
+  tool: Tool,
+  window: Page,
+  watch: () => void,
+): Promise<void> {
   const measures = new Measures(job.measures);
   const wait = job.seconds * 1000;
   const file = await placed(window, job.left);
-  await explorerItem(window, file);
-
-  const clicked = await tool.open(window, file);
-  const page = tool.page(window);
-  await tool.cells(page).first().waitFor({ state: "visible", timeout: wait });
-  measures.took("first_rows", clicked, Date.now());
-
-  await window.waitForTimeout(IDLE_MS);
-  mark(job, "idle");
-  // The runner reads the memory at its next sample, a tenth of a second from now.
-  await window.waitForTimeout(500);
+  watch();
+  const page = await firstRows(job, tool, window, file, measures);
 
   const ids = await tool.idCells(page);
   const last = ids.filter({ hasText: shownAs(job.last_id) });
@@ -144,12 +146,60 @@ async function openAndScroll(job: RivalJob, tool: Tool, window: Page): Promise<v
   const pressed = Date.now();
   await window.keyboard.press("Control+End");
   await last.first().waitFor({ state: "visible", timeout: wait });
-  measures.took("last_row_ctrl_end", pressed, Date.now());
+  measures.took("last_row_end", pressed, Date.now());
+}
 
-  await tool.close(window);
-  const again = await tool.open(window, file);
+/**
+ * The warm open, a contender of its own (`<name>-warm`): `a` is opened once and closed, not
+ * timed and not watched, and then opened again in a new tab of the same window, whose cache
+ * now holds it. Timed to the first rows, with the memory 10 s after them.
+ */
+async function warmOpen(
+  job: RivalJob,
+  tool: Tool,
+  window: Page,
+  watch: () => void,
+  root: number,
+): Promise<void> {
+  const wait = job.seconds * 1000;
+  const file = await placed(window, job.left);
+  await tool.open(window, file);
   await tool.cells(tool.page(window)).first().waitFor({ state: "visible", timeout: wait });
-  measures.took("warm_first_rows", again, Date.now());
+  await tool.close(window);
+  // The first tab's process ends before the runner watches, so its memory is not counted.
+  await expect
+    .poll(() => processes(root, tool.watched), {
+      timeout: wait,
+      message: "the first tab's process ends",
+    })
+    .toEqual([]);
+  watch();
+  await firstRows(job, tool, window, file, new Measures(job.measures));
+}
+
+/**
+ * Open `file` and time it to the first rows (`first_rows`), then leave it 10 s with no input
+ * and mark the memory (`idle`). Resolve with the tab's page.
+ */
+async function firstRows(
+  job: RivalJob,
+  tool: Tool,
+  window: Page,
+  file: string,
+  measures: Measures,
+): Promise<FrameLocator> {
+  const clicked = await tool.open(window, file);
+  const page = tool.page(window);
+  await tool
+    .cells(page)
+    .first()
+    .waitFor({ state: "visible", timeout: job.seconds * 1000 });
+  measures.took("first_rows", clicked, Date.now());
+  await window.waitForTimeout(IDLE_MS);
+  mark(job, "idle");
+  // The runner reads the memory at its next sample, a tenth of a second from now.
+  await window.waitForTimeout(500);
+  return page;
 }
 
 /**

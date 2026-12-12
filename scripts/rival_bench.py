@@ -242,6 +242,18 @@ CONTENDERS: list[Contender] = [
         windows=True,
         setup=rival_vscode.setup,
     ),
+    Contender(
+        name="captain-grid-tab-open-warm",
+        tool="Captain Grid",
+        table="open",
+        formats=("csv", "parquet"),
+        command=_tab("captain-grid", "warm"),
+        missing=rival_vscode.missing,
+        versions=lambda: {**_captain_grid_versions(), **rival_vscode.versions()},
+        largest=10_000_000,
+        windows=True,
+        setup=rival_vscode.setup,
+    ),
 ]
 
 
