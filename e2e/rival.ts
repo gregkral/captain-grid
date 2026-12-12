@@ -12,7 +12,7 @@ import { appendFileSync, readFileSync, renameSync, writeFileSync } from "node:fs
 
 /** One job, as `rival_vscode.py` writes it. */
 export type RivalJob = {
-  /** The tool that the spec drives: `captain-grid`, and later `datawrangler`. */
+  /** The tool that the spec drives: `captain-grid` or `datawrangler`. */
   tool: string;
   /** What the tool does: `open` (open and scroll), and later `compare`. */
   task: string;
@@ -32,6 +32,10 @@ export type RivalJob = {
   pids: string;
   /** Where a mark goes, one name on each line (`Job.marks`). */
   marks: string;
+  /** Data Wrangler's Python: the venv's interpreter, which its kernel runs on. */
+  python?: string;
+  /** Data Wrangler's Marketplace extensions, each `id@version`, between commas. */
+  extensions?: string;
 };
 
 /** The job the runner gave, or nothing when the spec runs in the UI suite. */

@@ -1,0 +1,6 @@
+# The Marketplace extensions that the rival benchmark installs into its VS Code profile for
+# Data Wrangler, each id@version (scripts/rival_datawrangler.py). Change a version on purpose,
+# then run the bench again: the results JSON records these versions.
+ms-toolsai.datawrangler@1.24.3
+ms-toolsai.jupyter@2025.9.1
+ms-python.python@2026.14.0

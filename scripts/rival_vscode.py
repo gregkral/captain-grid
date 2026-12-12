@@ -111,9 +111,10 @@ def last_id(file: Path) -> int:
     return int(scan.select(pl.col("id").last()).collect().item())
 
 
-def command(job: Any, tool: str, task: str) -> tuple[list[str], dict[str, str]]:
+def command(job: Any, tool: str, task: str, **more: str) -> tuple[list[str], dict[str, str]]:
     """The argv and the environment of one Playwright run of ``task`` by ``tool`` on ``job``
-    (a `rival_bench.Job`). It writes the job file that the spec reads (`e2e/rival.ts`)."""
+    (a `rival_bench.Job`). It writes the job file that the spec reads (`e2e/rival.ts`), with
+    ``more`` in it: what one tool needs, such as Data Wrangler's ``python``."""
     job_file = job.folder / "job.json"
     job_file.write_text(
         json.dumps(
@@ -129,6 +130,7 @@ def command(job: Any, tool: str, task: str) -> tuple[list[str], dict[str, str]]:
                 "measures": str(job.measures),
                 "pids": str(job.pids),
                 "marks": str(job.marks),
+                **more,
             },
             indent=2,
         )

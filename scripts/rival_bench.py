@@ -54,6 +54,7 @@ from typing import Literal
 import polars as pl
 
 import bench_data
+import rival_datawrangler
 import rival_vscode
 from captain_grid_engine.memory import engine_memory, engine_peak
 
@@ -214,12 +215,14 @@ def _headless_compare(job: Job) -> Command:
     )
 
 
-def _tab(tool: str, task: str) -> Callable[[Job], Command]:
+def _tab(tool: str, task: str, **more: Callable[[], str]) -> Callable[[Job], Command]:
     """A VS Code contender's command: one Playwright run of ``task`` by ``tool``, which gives the
-    runner the pids of the tool's process to watch (`rival_vscode.py`)."""
+    runner the pids of the tool's process to watch (`rival_vscode.py`). ``more`` are fields of
+    the job file, each read as the job starts, such as Data Wrangler's ``python``."""
 
     def command(job: Job) -> Command:
-        argv, env = rival_vscode.command(job, tool, task)
+        fields = {name: value() for name, value in more.items()}
+        argv, env = rival_vscode.command(job, tool, task, **fields)
         return Command(argv, env=env, watch="pids")
 
     return command
@@ -345,6 +348,27 @@ CONTENDERS: list[Contender] = [
         largest=10_000_000,
         windows=True,
         setup=rival_vscode.setup,
+    ),
+    *(
+        Contender(
+            name=name,
+            tool="Data Wrangler",
+            table="open",
+            formats=("csv", "parquet"),
+            command=_tab(
+                "datawrangler",
+                task,
+                python=lambda: str(rival_datawrangler.python()),
+                extensions=rival_datawrangler.extensions,
+            ),
+            missing=rival_datawrangler.missing,
+            versions=lambda: {**rival_vscode.versions(), **rival_datawrangler.versions()},
+            rival="datawrangler",
+            largest=10_000_000,
+            windows=True,
+            setup=rival_datawrangler.setup,
+        )
+        for name, task in (("datawrangler-open", "open"), ("datawrangler-open-warm", "warm"))
     ),
 ]
 
