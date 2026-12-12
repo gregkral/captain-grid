@@ -158,7 +158,7 @@ class Command:
     VS Code, and not VS Code itself."""
 
 
-def _found(host: bool) -> str | None:
+def _never_missing(host: bool) -> str | None:
     return None
 
 
@@ -174,7 +174,10 @@ class Contender:
     formats: tuple[str, ...]
     """The `bench_data.py` formats it runs on, each its own record."""
     command: Callable[[Job], Command]
-    missing: Callable[[bool], str | None] = _found
+    label: str = ""
+    """Its row's name in the published table, such as ``Beyond Compare, script``; the
+    ``tool`` when empty. The rows of a table are in the order of ``CONTENDERS``."""
+    missing: Callable[[bool], str | None] = _never_missing
     """Why it cannot run here (``"Beyond Compare not found"``), given ``host``; None when it can.
     A contender that cannot run is recorded as ``skipped`` at each size."""
     versions: Callable[[], dict[str, str]] = dict
@@ -281,6 +284,7 @@ def beyond_compare(find: Callable[[], Path | None] = _find_bcompare) -> Contende
     return Contender(
         name="beyondcompare-compare",
         tool="Beyond Compare",
+        label="Beyond Compare, script",
         table="compare",
         formats=("csv",),
         command=command,
@@ -319,59 +323,54 @@ def _licence(bcomp: Path) -> str:
     return "trial" if re.search(r"\*\*\*.*\*\*\*", first) else "licensed"
 
 
+OPEN_FORMATS = ("csv", "parquet")
+"""The formats of the open table."""
+
 CONTENDERS: list[Contender] = [
     Contender(
         name="captain-grid-headless-compare",
         tool="Captain Grid",
+        label="Captain Grid, engine headless",
         table="compare",
         formats=("csv",),
         command=_headless_compare,
         versions=_captain_grid_versions,
     ),
+    *(
+        # The compare is the real comparison tab, opened cold on the pair and timed until
+        # the first differences are drawn: what a user waits for, beside the headless row.
+        Contender(
+            name=name,
+            tool="Captain Grid",
+            label=label,
+            table=table,
+            formats=("csv",) if table == "compare" else OPEN_FORMATS,
+            command=_tab("captain-grid", task),
+            missing=rival_vscode.missing,
+            versions=lambda: {**_captain_grid_versions(), **rival_vscode.versions()},
+            largest=None if table == "compare" else 10_000_000,
+            windows=True,
+            setup=rival_vscode.setup,
+        )
+        for name, task, table, label in (
+            (
+                "captain-grid-tab-compare",
+                "compare",
+                "compare",
+                "Captain Grid, tab until the first differences",
+            ),
+            ("captain-grid-tab-open", "open", "open", "Captain Grid"),
+            ("captain-grid-tab-open-warm", "warm", "open", "Captain Grid (warm open)"),
+        )
+    ),
     beyond_compare(),
-    Contender(
-        # The real comparison tab, opened cold on the pair and timed until the first
-        # differences are drawn: what a user waits for, beside the headless row above.
-        name="captain-grid-tab-compare",
-        tool="Captain Grid",
-        table="compare",
-        formats=("csv",),
-        command=_tab("captain-grid", "compare"),
-        missing=rival_vscode.missing,
-        versions=lambda: {**_captain_grid_versions(), **rival_vscode.versions()},
-        windows=True,
-        setup=rival_vscode.setup,
-    ),
-    Contender(
-        name="captain-grid-tab-open",
-        tool="Captain Grid",
-        table="open",
-        formats=("csv", "parquet"),
-        command=_tab("captain-grid", "open"),
-        missing=rival_vscode.missing,
-        versions=lambda: {**_captain_grid_versions(), **rival_vscode.versions()},
-        largest=10_000_000,
-        windows=True,
-        setup=rival_vscode.setup,
-    ),
-    Contender(
-        name="captain-grid-tab-open-warm",
-        tool="Captain Grid",
-        table="open",
-        formats=("csv", "parquet"),
-        command=_tab("captain-grid", "warm"),
-        missing=rival_vscode.missing,
-        versions=lambda: {**_captain_grid_versions(), **rival_vscode.versions()},
-        largest=10_000_000,
-        windows=True,
-        setup=rival_vscode.setup,
-    ),
     *(
         Contender(
             name=name,
             tool="Data Wrangler",
+            label=label,
             table="open",
-            formats=("csv", "parquet"),
+            formats=OPEN_FORMATS,
             command=_tab(
                 "datawrangler",
                 task,
@@ -386,9 +385,30 @@ CONTENDERS: list[Contender] = [
             windows=True,
             setup=rival_datawrangler.setup,
         )
-        for name, task in (("datawrangler-open", "open"), ("datawrangler-open-warm", "warm"))
+        for name, task, label in (
+            ("datawrangler-open", "open", "Data Wrangler"),
+            ("datawrangler-open-warm", "warm", "Data Wrangler (warm open)"),
+        )
     ),
 ]
+"""Each contender, in the order of the rows of its table."""
+
+
+FIRST = {"open": "first_rows", "compare": "first_differences"}
+"""The measure that a table's first time column shows."""
+
+SCROLLS = ("last_row_drag", "last_row_end")
+"""The measures of the scroll columns of the open table: the drag of the scroll bar, and the
+end key of the tool to the last row (docs/benchmarks.md names each tool's key)."""
+
+
+def first(record: dict) -> float | None:
+    """The time in a record's first time column: its ``FIRST`` measure. A compare that is done
+    and has no such measure shows the runner's ``total`` (the time of a stopped tool is its
+    limit, not a time it took)."""
+    seconds = record["seconds"]
+    done = record["table"] == "compare" and record["outcome"] == "done"
+    return seconds.get(FIRST[record["table"]], seconds.get("total") if done else None)
 
 
 @dataclass
@@ -533,6 +553,7 @@ def _record(contender: Contender, rows: int, form: str) -> dict:
     return {
         "contender": contender.name,
         "tool": contender.tool,
+        "label": contender.label or contender.tool,
         "table": contender.table,
         "format": form,
         "rows": rows,
@@ -767,7 +788,12 @@ def _write(path: Path, data: dict) -> None:
 
 
 def _line(record: dict) -> str:
-    seconds = record["seconds"].get("total")
+    """One result, as it lands: the tool, the task, the size, the outcome, the times that its
+    table shows and the peak memory."""
+    seconds = record["seconds"]
+    shown = [(FIRST[record["table"]], first(record))]
+    shown += [(name, seconds.get(name)) for name in SCROLLS if record["table"] == "open"]
+    times = "  ".join(f"{name} {value:.2f} s" for name, value in shown if value is not None)
     return "  ".join(
         [
             f"{record['tool']:<14}",
@@ -775,7 +801,7 @@ def _line(record: dict) -> str:
             f"{record['format']:<7}",
             f"{record['rows']:>12,}",
             f"{record['outcome']:<14}",
-            f"{seconds:>8.2f} s" if seconds is not None else f"{'':>10}",
+            times,
             f"{record['peak_gb']:>6.2f} GB" if record["peak_gb"] is not None else "",
             record["note"] or "" if record["outcome"] != "done" else "",
         ]

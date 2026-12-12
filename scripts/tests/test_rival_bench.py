@@ -203,7 +203,7 @@ def test_the_headless_compare_finds_each_changed_row(out: Path, tmp_path: Path) 
     bench(out, [fake("quick", "pass")])
     folder = out / "files" / str(ROWS)
     job = Job(ROWS, "csv", folder / "a.csv", folder / "b.csv", tmp_path, tmp_path, 60.0, False)
-    (headless,) = (c for c in rival_bench.CONTENDERS if c.name == "captain-grid-headless-compare")
+    headless = next(c for c in rival_bench.CONTENDERS if c.name == "captain-grid-headless-compare")
     command = headless.command(job)
     summary = subprocess.run(
         command.argv, env={**os.environ, **command.env}, capture_output=True, text=True, check=True
@@ -254,6 +254,24 @@ def test_rivals_choose_the_tables(out: Path) -> None:
     assert [r["contender"] for r in chosen] == ["open", "wrangler"]
     every = bench(out, contenders)["results"]
     assert [r["contender"] for r in every] == ["compare", "open", "wrangler"]
+
+
+def test_a_record_has_the_label_of_its_contender_or_its_tool(out: Path) -> None:
+    every = bench(out, [fake("named", "pass", label="Captain Grid, named"), fake("plain", "pass")])
+    assert [r["label"] for r in every["results"]] == ["Captain Grid, named", "Captain Grid"]
+
+
+def test_each_result_prints_the_measures_the_table_shows(
+    out: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def measuring(job: Job) -> Command:
+        measures = {"first_rows": 1.25, "last_row_drag": 0.5, "last_row_end": 0.75}
+        written = json.dumps({"seconds": measures})
+        return Command(python(f"open({str(job.measures)!r}, 'w').write({written!r})"))
+
+    bench(out, [fake("measuring", "", table="open", command=measuring)])
+    (line,) = [said for said in capsys.readouterr().out.splitlines() if "measuring" in said]
+    assert "first_rows 1.25 s  last_row_drag 0.50 s  last_row_end 0.75 s" in line
 
 
 def test_a_host_run_warns_before_the_first_window_opens(
@@ -380,8 +398,8 @@ def test_the_tab_compare_is_the_second_captain_grid_row_of_the_compare_table(
     names = [c.name for c in rival_bench.CONTENDERS if c.table == "compare"]
     assert names == [
         "captain-grid-headless-compare",
-        "beyondcompare-compare",
         "captain-grid-tab-compare",
+        "beyondcompare-compare",
     ]
     tab = next(c for c in rival_bench.CONTENDERS if c.name == "captain-grid-tab-compare")
     assert (tab.tool, tab.rival, tab.formats, tab.largest, tab.windows) == (

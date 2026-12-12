@@ -35,10 +35,21 @@ MACHINE = {
 }
 
 
+LABELS = {
+    "captain-grid-headless-compare": "Captain Grid, engine headless",
+    "captain-grid-tab-compare": "Captain Grid, tab until the first differences",
+    "beyondcompare-compare": "Beyond Compare, script",
+    "captain-grid-tab-open-warm": "Captain Grid (warm open)",
+}
+"""The labels that the runner writes in the records (`Contender.label`)."""
+
+
 def record(contender: str, outcome: str = "done", **fields: object) -> dict:
+    tool = str(fields.get("tool", "Captain Grid"))
     base: dict = {
         "contender": contender,
         "tool": "Captain Grid",
+        "label": LABELS.get(contender, tool),
         "table": "compare" if "compare" in contender else "open",
         "format": "csv",
         "rows": 100_000,
@@ -53,12 +64,13 @@ def record(contender: str, outcome: str = "done", **fields: object) -> dict:
     return base
 
 
-def results(*records: dict, host: bool = True) -> dict:
+def results(*records: dict, place: str = "host") -> dict:
     return {
         "schema": 1,
         "run": {
             "date": "2026-12-12T12:09:58+08:00",
-            "host": host,
+            "host": place == "host",
+            "place": place,
             "machine": MACHINE,
             "versions": {"Captain Grid": "1.0.3 (7cbedde)", "Beyond Compare": "5.1.2"},
             "limits": {"seconds": 600.0, "ceiling_gb": 12.8},
@@ -176,10 +188,19 @@ def test_the_tables_state_the_date_the_machine_and_the_versions(tmp_path: Path, 
     assert "not for the README" not in text
 
 
-def test_a_docker_run_says_so(tmp_path: Path, docs: Path) -> None:
-    data = results(record("captain-grid-headless-compare", peak_gb=1.0), host=False)
+@pytest.mark.parametrize(
+    ("place", "said"),
+    [
+        ("docker", "in the Docker VS Code, without HOST=1 (not for the README)"),
+        ("local", "off the host, without HOST=1 or Docker (not for the README)"),
+    ],
+)
+def test_a_run_off_the_host_says_where_it_was(
+    tmp_path: Path, docs: Path, place: str, said: str
+) -> None:
+    data = results(record("captain-grid-headless-compare", peak_gb=1.0), place=place)
     publish(run_of(tmp_path, data), docs)
-    assert "without HOST=1, in the Docker VS Code (not for the README)" in page(docs)
+    assert f"Run {said} on 2026-12-12" in page(docs)
 
 
 def test_the_open_table_has_a_cell_for_each_measure(tmp_path: Path, docs: Path) -> None:
@@ -194,6 +215,7 @@ def test_the_open_table_has_a_cell_for_each_measure(tmp_path: Path, docs: Path) 
         "| csv | 100,000 | Captain Grid | 1.5 s | 0.90 GB | 0.40 GB | 0.2 s | 2 s |"
     ]
     assert "| Format | Rows | Tool | First rows | Peak memory | Memory 10 s after |" in page(docs)
+    assert "| Drag to the last row | The end key to the last row |" in page(docs)
 
 
 def test_a_scroll_that_did_not_end_is_not_reached(tmp_path: Path, docs: Path) -> None:
@@ -258,14 +280,14 @@ def test_a_skipped_rival_shows_why_in_the_open_table(tmp_path: Path, docs: Path)
     ]
 
 
-def test_a_warm_open_is_a_row_of_its_own_with_that_label(tmp_path: Path, docs: Path) -> None:
-    def tab(name: str, first: float) -> dict:
-        return record(name, seconds={"first_rows": first, "last_row_drag": 1.0}, peak_gb=0.5)
+def test_each_row_has_its_records_label_in_the_order_of_the_run(tmp_path: Path, docs: Path) -> None:
+    def tab(name: str, label: str) -> dict:
+        return record(name, label=label, seconds={"first_rows": 1.0}, peak_gb=0.5)
 
     data = results(
-        tab("captain-grid-tab-open-warm", 0.4),
-        tab("datawrangler-open", 9.0),
-        tab("captain-grid-tab-open", 1.5),
+        tab("captain-grid-tab-open", "Captain Grid"),
+        tab("captain-grid-tab-open-warm", "Captain Grid (warm open)"),
+        tab("datawrangler-open", "Data Wrangler"),
     )
     publish(run_of(tmp_path, data), docs)
     assert [row.split(" | ")[2] for row in open_rows(docs)] == [
@@ -273,6 +295,13 @@ def test_a_warm_open_is_a_row_of_its_own_with_that_label(tmp_path: Path, docs: P
         "Captain Grid (warm open)",
         "Data Wrangler",
     ]
+
+
+def test_a_record_without_a_label_shows_its_tool(tmp_path: Path, docs: Path) -> None:
+    plain = record("datawrangler-open", tool="Data Wrangler", seconds={"first_rows": 1.0})
+    del plain["label"]
+    publish(run_of(tmp_path, results(plain)), docs)
+    assert open_rows(docs)[0].split(" | ")[2] == "Data Wrangler"
 
 
 def test_rows_are_ordered_by_format_then_size(tmp_path: Path, docs: Path) -> None:

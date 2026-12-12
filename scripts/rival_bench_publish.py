@@ -21,34 +21,14 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from rival_bench import RESULTS, ROOT, SCHEMA
+from rival_bench import FIRST, RESULTS, ROOT, SCHEMA, SCROLLS, first
 
 DOCS = ROOT / "docs"
 PAGE = "benchmarks.md"
 COPIES = "benchmarks"
 """The folder in ``docs/`` that holds each published JSON."""
 
-LABELS = {
-    "captain-grid-tab-open": "Captain Grid",
-    "datawrangler-open": "Data Wrangler",
-    "captain-grid-headless-compare": "Captain Grid, engine headless",
-    "captain-grid-tab-compare": "Captain Grid, tab until the first differences",
-    "beyondcompare-compare": "Beyond Compare, script",
-}
-"""The name of each contender in a table, in the order of its rows. A contender that is not
-here shows its ``tool``."""
-
-WARM = "-warm"
-"""A contender whose name is another's with this ending is that one's warm open. It shows as
-a row of its own, with the label "warm open"."""
-
 DASH = "-"
-FIRST = {"open": "first_rows", "compare": "first_differences"}
-"""The measure that a table's first column shows. A compare record that is done and has no
-such measure shows the runner's ``total``."""
-SCROLLS = ("last_row_drag", "last_row_end")
-"""The measures of the scroll columns: the drag of the scroll bar, and the key to the end
-(Ctrl+End; End on macOS)."""
 IDLE = "idle"
 """The mark of the memory 10 s after the first rows, in ``memory_gb``."""
 
@@ -61,10 +41,16 @@ HEADS = {
         "Peak memory",
         "Memory 10 s after",
         "Drag to the last row",
-        "Ctrl+End (End on macOS) to the last row",
+        "The end key to the last row",
     ],
     "compare": ["Rows", "Tool", "Time", "Peak memory"],
 }
+PLACES = {
+    "host": "on the host",
+    "docker": "in the Docker VS Code, without HOST=1 (not for the README)",
+    "local": "off the host, without HOST=1 or Docker (not for the README)",
+}
+"""What a table says of the run's ``place`` (`rival_bench._place`)."""
 TITLES = {"open": "Open and scroll", "compare": "Compare two files"}
 
 
@@ -108,11 +94,7 @@ def _replace(text: str, table: str, block: str, page: Path) -> str:
 def _block(table: str, data: dict, records: list[dict]) -> str:
     run = data["run"]
     machine, files = run["machine"], data["files"]
-    where = (
-        "on the host"
-        if run["host"]
-        else "without HOST=1, in the Docker VS Code (not for the README)"
-    )
+    where = PLACES[run["place"]]
     versions = ", ".join(f"{tool} {version}" for tool, version in run["versions"].items())
     lines = [
         f"**{TITLES[table]}.** Run {where} on {datetime.fromisoformat(run['date']):%Y-%m-%d}, "
@@ -132,31 +114,17 @@ def _block(table: str, data: dict, records: list[dict]) -> str:
 
 
 def _order(table: str):
-    names = list(LABELS)
-
-    def key(record: dict) -> tuple:
-        base = record["contender"].removesuffix(WARM)
-        place = names.index(base) if base in names else len(names)
-        warm = record["contender"] != base
-        first = (record["format"],) if table == "open" else ()
-        return (*first, record["rows"], place, base, warm)
-
-    return key
+    """Rows by format (open table) and size; at one size, in the order of the run, which is
+    the order of ``rival_bench.CONTENDERS``."""
+    return lambda record: (record["format"], record["rows"]) if table == "open" else record["rows"]
 
 
 def _label(record: dict) -> str:
-    name = record["contender"]
-    base = name.removesuffix(WARM)
-    label = LABELS.get(base, record["tool"])
-    return f"{label} (warm open)" if base != name else label
+    return record.get("label") or record["tool"]
 
 
 def _compare_cells(record: dict) -> list[str]:
-    seconds = record["seconds"]
-    # The runner's total of a stopped tool is its limit, not a time it took.
-    total = seconds.get("total") if record["outcome"] == "done" else None
-    measure = seconds.get(FIRST["compare"], total)
-    return [f"{record['rows']:,}", _label(record), _time(record, measure), _peak(record)]
+    return [f"{record['rows']:,}", _label(record), _time(record, first(record)), _peak(record)]
 
 
 def _open_cells(record: dict, run: dict) -> list[str]:
@@ -171,7 +139,7 @@ def _open_cells(record: dict, run: dict) -> list[str]:
         record["format"],
         f"{record['rows']:,}",
         _label(record),
-        _time(record, seconds.get(FIRST["open"])),
+        _time(record, first(record)),
         _peak(record),
         DASH if idle is None else _gb(idle),
         *scrolls,
