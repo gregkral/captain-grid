@@ -32,6 +32,8 @@ export type RivalJob = {
   pids: string;
   /** Where a mark goes, one name on each line (`Job.marks`). */
   marks: string;
+  /** False when the open ends after the memory 10 s after the first rows (`Job.scroll`). */
+  scroll?: boolean;
   /** Data Wrangler's Python: the venv's interpreter, which its kernel runs on. */
   python?: string;
   /** Data Wrangler's Marketplace extensions, each `id@version`, between commas. */

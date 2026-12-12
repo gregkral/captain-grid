@@ -11,6 +11,7 @@ import os
 import re
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -155,7 +156,7 @@ def test_the_json_holds_the_run_and_the_files(out: Path) -> None:
     results = bench(out, [versioned], "--ceiling-gb", "3")
     run = results["run"]
     assert run["versions"] == {"Captain Grid": "1.0.3"}
-    assert run["limits"] == {"seconds": 5.0, "ceiling_gb": 3.0}
+    assert run["limits"] == {"seconds": 5.0, "ceiling_gb": 3.0, "rival_scroll_rows": 100_000}
     assert run["host"] is False
     assert set(run["machine"]) == {"model", "chip", "ram_gb", "os"}
     assert run["machine"]["ram_gb"] > 0
@@ -426,3 +427,33 @@ def test_the_tab_compare_is_the_second_captain_grid_row_of_the_compare_table(
         str(a),
         str(b),
     )
+
+
+def test_a_rival_does_not_scroll_above_the_scroll_rows(out: Path) -> None:
+    scrolls: dict[str, bool] = {}
+
+    def opening(name: str) -> Callable[[Job], Command]:
+        def command(job: Job) -> Command:
+            scrolls[name] = job.scroll
+            return Command(python("pass"))
+
+        return command
+
+    contenders = [
+        fake("grid", "", table="open", scrolls=True, command=opening("grid")),
+        fake(
+            "wrangler",
+            "",
+            table="open",
+            scrolls=True,
+            rival="datawrangler",
+            command=opening("wrangler"),
+        ),
+        fake("warm", "", table="open", rival="datawrangler", command=opening("warm")),
+    ]
+    run = bench(out, contenders, "--rival-scroll-rows", str(ROWS - 1))
+    assert scrolls == {"grid": True, "wrangler": False, "warm": True}
+    assert [r.get("scroll") for r in run["results"]] == [True, False, None]
+    assert run["run"]["limits"]["rival_scroll_rows"] == ROWS - 1
+    bench(out, contenders, "--rival-scroll-rows", str(ROWS))
+    assert scrolls == {"grid": True, "wrangler": True, "warm": True}

@@ -246,6 +246,8 @@ test("rival benchmark", async ({ window, app }) => {
  * dragged, or given the key, again each time it grows (`toTheEnd`), and its time holds each
  * drag. The key comes after the drag, so it finds the rows that the drag loaded.
  *
+ * A job with `scroll: false` ends after the memory (`RIVAL_SCROLL_ROWS` in `rival_bench.py`).
+ *
  * The open is cold: the window is new, and so is its cache of [[normalised parquet]]s
  * (`cache.ts`, one folder for each window, ADR-0044).
  */
@@ -260,6 +262,9 @@ async function openAndScroll(
   const file = await placed(window, job.left);
   watch();
   const page = await firstRows(job, tool, window, file, measures);
+  if (job.scroll === false) {
+    return;
+  }
 
   const last = await tool.lastRow(page, job);
   const scroller = tool.scroller(page);

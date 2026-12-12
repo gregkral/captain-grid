@@ -70,6 +70,12 @@ that a rival's report stays small even when it lists each difference."""
 SIZES = (100_000, 1_000_000, 5_000_000, 10_000_000)
 """The rows of each size that ``--sizes`` runs when it is not given."""
 
+RIVAL_SCROLL_ROWS = 100_000
+"""The most rows at which a rival of the open table scrolls (``--rival-scroll-rows``). Above
+them, it opens the file and its memory is read, but it does not scroll: a drag through a grid
+that loads its rows as it scrolls takes about 46 s at 100,000 rows, so at 1,000,000 rows and
+more it only runs out the time limit. Captain Grid scrolls at each size."""
+
 SECONDS = 600.0
 """The time limit of one contender at one size: 10 minutes."""
 
@@ -125,6 +131,9 @@ class Job:
     """The time limit, which the contender gives each of its own waits."""
     host: bool
     """True on the developer's machine (``make rival-bench``), False in the Docker VS Code."""
+    scroll: bool = True
+    """False when an open does not scroll (``RIVAL_SCROLL_ROWS``): the job ends after the
+    memory 10 s after the first rows."""
 
     @property
     def measures(self) -> Path:
@@ -187,6 +196,9 @@ class Contender:
     """Its key in ``RIVALS``, or None for Captain Grid."""
     largest: int | None = None
     """The most rows it runs at, or None for every size."""
+    scrolls: bool = False
+    """True for an open that scrolls to the last row (the open table's scroll columns). A warm
+    open and a compare do not."""
     windows: bool = False
     """True for a contender that opens VS Code windows (`rival_vscode.py`). On the host, the
     runner warns before the first one opens."""
@@ -350,6 +362,7 @@ CONTENDERS: list[Contender] = [
             missing=rival_vscode.missing,
             versions=lambda: {**_captain_grid_versions(), **rival_vscode.versions()},
             largest=None if table == "compare" else 10_000_000,
+            scrolls=task == "open",
             windows=True,
             setup=rival_vscode.setup,
         )
@@ -383,6 +396,7 @@ CONTENDERS: list[Contender] = [
             versions=lambda: {**rival_vscode.versions(), **rival_datawrangler.versions()},
             rival="datawrangler",
             largest=10_000_000,
+            scrolls=task == "open",
             windows=True,
             setup=rival_datawrangler.setup,
         )
@@ -463,7 +477,11 @@ def main(argv: list[str] | None = None, contenders: list[Contender] | None = Non
             "place": _place(args.host),
             "machine": _machine(),
             "versions": versions,
-            "limits": {"seconds": args.seconds, "ceiling_gb": args.ceiling_gb},
+            "limits": {
+                "seconds": args.seconds,
+                "ceiling_gb": args.ceiling_gb,
+                "rival_scroll_rows": args.rival_scroll_rows,
+            },
         },
         "files": {
             "seed": args.seed,
@@ -477,7 +495,7 @@ def main(argv: list[str] | None = None, contenders: list[Contender] | None = Non
     _write(folder / RESULTS, results)
 
     for rows, contender, form in jobs:
-        record = _record(contender, rows, form)
+        record = _record(contender, rows, form, args.rival_scroll_rows)
         if reason := missing[contender.name]:
             record.update(outcome="skipped", note=f"skipped: {reason}")
         else:
@@ -511,6 +529,12 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
         "--ceiling-gb", type=float, default=CEILING * _ram() / GB, help="the memory ceiling"
     )
     parser.add_argument("--seed", type=int, default=SEED)
+    parser.add_argument(
+        "--rival-scroll-rows",
+        type=int,
+        default=RIVAL_SCROLL_ROWS,
+        help="the most rows at which a rival of the open table scrolls",
+    )
     return parser.parse_args(argv)
 
 
@@ -550,8 +574,8 @@ def _new_folder(out: Path) -> Path:
     raise SystemExit(f"no new run folder under {out}")
 
 
-def _record(contender: Contender, rows: int, form: str) -> dict:
-    return {
+def _record(contender: Contender, rows: int, form: str, scroll_rows: int) -> dict:
+    record = {
         "contender": contender.name,
         "tool": contender.tool,
         "label": contender.label or contender.tool,
@@ -565,6 +589,9 @@ def _record(contender: Contender, rows: int, form: str) -> dict:
         "limit": None,
         "note": None,
     }
+    if contender.scrolls:
+        record["scroll"] = contender.rival is None or rows <= scroll_rows
+    return record
 
 
 def _files(under: Path, rows: int, seed: int, formats: list[str]) -> dict[str, tuple[Path, Path]]:
@@ -611,6 +638,7 @@ def _run(
         place / "cache",
         args.seconds,
         args.host,
+        record.get("scroll", True),
     )
     job.cache.mkdir(parents=True)
     try:

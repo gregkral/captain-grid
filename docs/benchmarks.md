@@ -52,6 +52,7 @@ Choose what to run:
 | `SIZES=100000,1000000` | The row counts to run. The default is 100,000, 1,000,000, 5,000,000 and 10,000,000. A larger size runs only the compare table. |
 | `RIVALS=datawrangler` | The rivals to run: `datawrangler`, `beyondcompare`, or both (the default). A table runs when one of its rivals is named. Captain Grid's rows of that table run each time. |
 | `DOCKER=1` | Run in the Docker VS Code, off your screen. The run is then not a host run (see [Docker](#docker)). |
+| `RIVAL_SCROLL=1000000` | The most rows at which Data Wrangler scrolls. The default is 100,000: above it, Data Wrangler opens the file but does not scroll, and its scroll cells say "not run over 100,000 rows". Captain Grid scrolls at each size. |
 
 A first check takes minutes: `make rival-bench SIZES=100000`.
 

@@ -144,6 +144,7 @@ def command(job: Any, tool: str, task: str, **more: str) -> tuple[list[str], dic
                 "measures": str(job.measures),
                 "pids": str(job.pids),
                 "marks": str(job.marks),
+                "scroll": job.scroll,
                 **more,
             },
             indent=2,

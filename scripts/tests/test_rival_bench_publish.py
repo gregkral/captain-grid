@@ -3,6 +3,7 @@ the copied JSON and the page's tables come out. The JSONs here are written by ha
 that each outcome's cell is checked against a literal."""
 
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -60,6 +61,8 @@ def record(contender: str, outcome: str = "done", **fields: object) -> dict:
         "limit": None,
         "note": None,
     }
+    if base["table"] == "open" and "warm" not in contender:
+        base["scroll"] = True  # the runner's mark of an open that scrolls
     base.update(fields)
     return base
 
@@ -352,8 +355,11 @@ def test_the_command_publishes_a_run(
 def test_without_a_run_the_command_publishes_the_newest_run(
     tmp_path: Path, docs: Path, capsys: pytest.CaptureFixture
 ) -> None:
-    runs = run_of(tmp_path, results(record("captain-grid-headless-compare"))).parent
-    newer = runs / "2026-12-13T08-00-00"
+    older = run_of(tmp_path, results(record("captain-grid-headless-compare")))
+    os.utime(older / "results.json", (1, 1))
+    runs = older.parent
+    # A Docker run names its folder in UTC, so the run written last can sort first.
+    newer = runs / "2026-12-11T08-00-00"
     newer.mkdir()
     data = results(record("captain-grid-headless-compare"))
     data["run"]["date"] = "2026-12-13T08:00:00+08:00"
@@ -368,3 +374,25 @@ def test_without_a_run_and_with_no_run_folder_the_command_says_what_to_do(
 ) -> None:
     with pytest.raises(SystemExit, match="make rival-bench"):
         rival_bench_publish.main(["--docs", str(docs), "--runs", str(tmp_path / "none")])
+
+
+def test_a_scroll_that_the_run_did_not_ask_for_says_so(tmp_path: Path, docs: Path) -> None:
+    data = results(
+        record(
+            "datawrangler-open",
+            tool="Data Wrangler",
+            rows=1_000_000,
+            scroll=False,
+            seconds={"first_rows": 9.5},
+        )
+    )
+    data["run"]["limits"]["rival_scroll_rows"] = 100_000
+    publish(run_of(tmp_path, data), docs)
+    assert "| not run over 100,000 rows | not run over 100,000 rows |" in page(docs)
+
+
+def test_a_warm_open_has_no_scroll_cells(tmp_path: Path, docs: Path) -> None:
+    warm = record("captain-grid-tab-open-warm", seconds={"first_rows": 1.4})
+    publish(run_of(tmp_path, results(warm)), docs)
+    assert "not reached" not in page(docs)
+    assert "| - | - |" in page(docs)

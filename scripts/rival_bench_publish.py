@@ -72,12 +72,13 @@ def main(argv: list[str] | None = None) -> None:
 
 
 def newest(runs: Path) -> Path:
-    """The newest run folder in ``runs``. A folder name is the run's start time, so the
-    newest sorts last. A folder without a results JSON (the files) is not a run."""
-    folders = sorted(path.parent for path in runs.glob(f"*/{RESULTS}"))
-    if not folders:
+    """The run folder in ``runs`` whose results JSON was written last. Not the newest name: a
+    Docker run names its folder in UTC and a host run in local time. A folder without a
+    results JSON (the files) is not a run."""
+    written = list(runs.glob(f"*/{RESULTS}"))
+    if not written:
         raise SystemExit(f"no run in {runs}: run make rival-bench first")
-    return folders[-1]
+    return max(written, key=lambda path: path.stat().st_mtime).parent
 
 
 def publish(run: Path, docs: Path = DOCS) -> Path:
@@ -149,10 +150,16 @@ def _open_cells(record: dict, run: dict) -> list[str]:
     seconds = record["seconds"]
     reached = seconds.get(FIRST["open"]) is not None
     idle = record["memory_gb"].get(IDLE)
-    scrolls = [
-        _time(record, seconds.get(name), missing=_unreached(record, run) if reached else DASH)
-        for name in SCROLLS
-    ]
+    scroll = record.get("scroll")
+    if scroll is None:  # a warm open, which does not scroll
+        scrolls = [DASH] * len(SCROLLS)
+    elif scroll is False:
+        scrolls = [f"not run over {run['limits']['rival_scroll_rows']:,} rows"] * len(SCROLLS)
+    else:
+        scrolls = [
+            _time(record, seconds.get(name), missing=_unreached(record, run) if reached else DASH)
+            for name in SCROLLS
+        ]
     return [
         record["format"],
         f"{record['rows']:,}",

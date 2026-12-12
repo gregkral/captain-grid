@@ -124,12 +124,14 @@ bench-data: ## Write a benchmark pair a/b under tmp/bench (ROWS, COLUMNS, CHANGE
 #   11. Data Wrangler opens the Parquet again (warm)                  (open)
 # Runs 1, 2 and 7 measure the time and the peak memory. Runs 3, 4, 8 and 9 measure
 # the first rows, the peak memory, the memory 10 s after, a drag to the last row
-# and the end key to the last row. The warm runs measure the first rows and the
-# peak memory. Each run stops at 10 minutes or at 80% of the RAM ("gave up"), and
+# and the end key to the last row. Above 100,000 rows, runs 8 and 9 do not scroll
+# (RIVAL_SCROLL=<rows> moves this limit). The warm runs measure the first rows and
+# the peak memory. Each run stops at 10 minutes or at 80% of the RAM ("gave up"), and
 # the run goes on. Before the first run, it makes the files once.
 # RIVALS=datawrangler runs only the open table (3-6, 8-11). RIVALS=beyondcompare
 # runs only the compare table (1, 2, 7). SIZES=100000 runs only that size.
-RIVAL_ARGS = $(if $(RIVALS),--rivals $(RIVALS)) $(if $(SIZES),--sizes $(SIZES))
+RIVAL_ARGS = $(if $(RIVALS),--rivals $(RIVALS)) $(if $(SIZES),--sizes $(SIZES)) \
+  $(if $(RIVAL_SCROLL),--rival-scroll-rows $(RIVAL_SCROLL))
 
 rival-bench: ## Run the rival benchmark on this Mac (windows take the focus), or in Docker with DOCKER=1: make rival-bench SIZES=100000 RIVALS=datawrangler
 ifeq ($(DOCKER),)
