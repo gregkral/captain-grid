@@ -1,0 +1,10 @@
+# Beyond Compare script for the rival benchmark (ADR-0119), run as
+#   bcomp -silent @bcompare_table_report.txt LEFT RIGHT REPORT LOG
+# %1 and %2 are the two CSV files, %3 the report, %4 the log.
+#
+# The files are given to the report command, which compares them as a Table Compare.
+# Its summary layout is the smallest report there is: the counts of identical rows,
+# orphan rows and changed rows, with no row listed. Beyond Compare matches the rows on
+# the first column, which is `id`, the key that Captain Grid's headless compare is given.
+log normal "%4"
+data-report layout:summary output-to:"%3" "%1" "%2"
