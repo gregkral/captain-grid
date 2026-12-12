@@ -160,7 +160,10 @@ const TOOLS: Record<string, Tool> = {
     before: (job) => {
       if (job.vsix) {
         const files = readdirSync(job.vsix).filter((name) => name.endsWith(".vsix"));
-        installFiles(job.extensions!, files.map((name) => join(job.vsix!, name)));
+        installFiles(
+          job.extensions!,
+          files.map((name) => join(job.vsix!, name)),
+        );
       } else {
         for (const extension of job.extensions!.split(",")) {
           installExtension(extension);
