@@ -55,8 +55,13 @@ def fake(tmp_path: Path) -> dict[str, Path]:
 
 
 def start(files: dict[str, Path], **env: str) -> subprocess.Popen:
-    argv = [sys.executable, bcompare_run.__file__, *map(str, files.values()), "--process=FakeBCompare"]
-    return subprocess.Popen(argv, env={**os.environ, **env})  # noqa: S603 - the helper under test
+    argv = [
+        sys.executable,
+        bcompare_run.__file__,
+        *map(str, files.values()),
+        "--process=FakeBCompare",
+    ]
+    return subprocess.Popen(argv, env={**os.environ, **env})
 
 
 def alive(pid: int) -> bool:

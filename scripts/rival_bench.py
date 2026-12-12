@@ -225,9 +225,15 @@ def _find_bcompare() -> Path | None:
 def beyond_compare(find: Callable[[], Path | None] = _find_bcompare) -> Contender:
     """The Beyond Compare contender. ``find`` is for tests."""
 
+    def found() -> Path:
+        # `missing` skips the contender when it is not found: this is for a command or versions
+        # asked of a contender that cannot run.
+        if (bcomp := find()) is None:
+            raise FileNotFoundError("Beyond Compare not found")
+        return bcomp
+
     def command(job: Job) -> Command:
-        bcomp = find()
-        assert bcomp is not None  # `missing` skips the contender when it is not found
+        bcomp = found()
         report, log = job.folder / "report.txt", job.folder / "bcompare.log"
         run = [sys.executable, str(BCOMPARE_RUN), str(bcomp), str(job.pids), str(BCOMPARE_SCRIPT)]
         # `bcomp` starts the work in a process that is not its child: watch that one.
@@ -237,9 +243,11 @@ def beyond_compare(find: Callable[[], Path | None] = _find_bcompare) -> Contende
         return None if find() else "Beyond Compare not found"
 
     def versions() -> dict[str, str]:
-        bcomp = find()
-        assert bcomp is not None
-        return {"Beyond Compare": _bcompare_version(bcomp), "Beyond Compare licence": _licence(bcomp)}
+        bcomp = found()
+        return {
+            "Beyond Compare": _bcompare_version(bcomp),
+            "Beyond Compare licence": _licence(bcomp),
+        }
 
     return Contender(
         name="beyondcompare-compare",
@@ -258,7 +266,7 @@ def _bcompare_version(bcomp: Path) -> str:
     plist = bcomp.resolve().parents[1] / "Info.plist"
     try:
         return plistlib.loads(plist.read_bytes())["CFBundleShortVersionString"]
-    except (OSError, ValueError, KeyError):
+    except OSError, ValueError, KeyError:
         return "unknown"
 
 
@@ -277,7 +285,7 @@ def _licence(bcomp: Path) -> str:
                 [bcomp, "-silent", f"@{script}", log], check=True, timeout=60, capture_output=True
             )
             first = log.read_text(errors="replace").splitlines()[0]
-        except (OSError, subprocess.SubprocessError, IndexError):
+        except OSError, subprocess.SubprocessError, IndexError:
             return "unknown"
     return "trial" if re.search(r"\*\*\*.*\*\*\*", first) else "licensed"
 

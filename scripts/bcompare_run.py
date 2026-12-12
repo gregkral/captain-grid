@@ -29,8 +29,11 @@ missed: the work of a table compare takes seconds, not milliseconds."""
 
 def processes(name: str) -> set[int]:
     """The pids of the processes called ``name``."""
-    listed = subprocess.run(  # noqa: S603 - fixed argv
-        ["ps", "-A", "-o", "pid=,comm="], capture_output=True, text=True, check=True
+    listed = subprocess.run(
+        ["ps", "-A", "-o", "pid=,comm="],  # noqa: S607 - the same `ps` on macOS and Linux
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout
     found = set()
     for line in listed.splitlines():
