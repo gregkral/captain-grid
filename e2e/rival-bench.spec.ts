@@ -205,7 +205,7 @@ const IDLE_MS = 10_000;
 const job = rivalJob();
 
 // Before any window opens, so the UI suite pays nothing for it.
-test.skip(job === undefined, "make rival-bench HOST=1 runs it");
+test.skip(job === undefined, "make rival-bench runs it");
 // A second try would open warm, and measure what the first try did not reach.
 test.describe.configure({ retries: 0 });
 

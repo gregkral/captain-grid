@@ -100,18 +100,18 @@ bench-data: ## Write a benchmark pair a/b under tmp/bench (ROWS, COLUMNS, CHANGE
 # The rival benchmark (ADR-0119): Captain Grid and each installed rival, on the same
 # fixed-seed files. Each run is a new folder under tmp/rival-bench/ with its
 # results.json. RIVALS= names the rivals (beyondcompare, datawrangler), SIZES= the
-# rows, comma-separated. HOST=1 runs on this machine: the open table's VS Code
+# rows, comma-separated. By default it runs on this machine: the open table's VS Code
 # contenders (e2e/rival-bench.spec.ts, through scripts/rival_vscode.py) then open
-# windows on this screen and take the focus, so run it only when the developer asks.
-# Without HOST=1 the runner runs in the Docker VS Code of the UI suite (ADR-0079),
-# in the rival image (e2e/container/rival.Dockerfile), which installs the Data
-# Wrangler pinned in scripts/datawrangler/extensions.txt and its venv. No window
+# windows on this screen and take the focus, so an agent runs it only when the
+# developer asks. With DOCKER=1 the runner runs in the Docker VS Code of the UI suite
+# (ADR-0079), in the rival image (e2e/container/rival.Dockerfile), which installs the
+# Data Wrangler pinned in scripts/datawrangler/extensions.txt and its venv. No window
 # reaches this screen. Beyond Compare is skipped there, and the numbers are never
 # for the README (ADR-0119).
 RIVAL_ARGS = $(if $(RIVALS),--rivals $(RIVALS)) $(if $(SIZES),--sizes $(SIZES))
 
-rival-bench: ## Run the rival benchmark into a new folder under tmp/rival-bench, in Docker, or on this machine with HOST=1: make rival-bench RIVALS=beyondcompare,datawrangler SIZES=100000 HOST=1
-ifneq ($(HOST),)
+rival-bench: ## Run the rival benchmark on this Mac (windows take the focus), or in Docker with DOCKER=1: make rival-bench SIZES=100000 RIVALS=datawrangler
+ifeq ($(DOCKER),)
 	uv run python scripts/rival_bench.py $(RIVAL_ARGS) --host
 else
 	$(MAKE) package
@@ -120,9 +120,9 @@ endif
 
 # Copy a run's results.json to docs/benchmarks/<date>.json and write the two tables
 # in docs/benchmarks.md from it (ADR-0119). The prose around the markers stays.
-rival-bench-publish: ## Publish a rival benchmark run to docs/benchmarks: make rival-bench-publish RUN=tmp/rival-bench/<folder>
-	@test -n "$(RUN)" || { echo "give the run folder: make rival-bench-publish RUN=tmp/rival-bench/<folder>"; exit 1; }
-	uv run python scripts/rival_bench_publish.py "$(RUN)"
+# Without RUN=, it publishes the newest run folder in tmp/rival-bench/.
+rival-bench-publish: ## Publish the newest rival benchmark run to docs/benchmarks, or one run: make rival-bench-publish RUN=tmp/rival-bench/<folder>
+	uv run python scripts/rival_bench_publish.py $(if $(RUN),"$(RUN)")
 
 # A specimen is a committed file held to the reading approved for it
 # (engine/tests/specimen.py). Adding one approves its first reading and leaves its

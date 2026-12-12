@@ -20,8 +20,8 @@ def test_the_page_keeps_the_markers_publish_writes_between() -> None:
 
 
 def test_the_page_names_the_rerun_command_and_the_end_keys() -> None:
-    assert "make rival-bench HOST=1" in PAGE_TEXT
-    assert "make rival-bench-publish RUN=" in PAGE_TEXT
+    assert "make rival-bench\n" in PAGE_TEXT
+    assert "make rival-bench-publish\n" in PAGE_TEXT
     # The keys that the spec presses (e2e/rival-bench.spec.ts: TO_END, and Data Wrangler's end).
     assert "End on macOS and Ctrl+End" in PAGE_TEXT
     assert "Ctrl+End on each system" in PAGE_TEXT

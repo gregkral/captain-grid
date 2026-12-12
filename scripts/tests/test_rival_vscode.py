@@ -21,7 +21,7 @@ def test_off_the_host_and_out_of_the_image_vscode_does_not_run(
 ) -> None:
     monkeypatch.delenv("RIVAL_IMAGE", raising=False)
     assert rival_vscode.missing(host=False) == (
-        "VS Code runs only with HOST=1, or in Docker: make rival-bench"
+        "VS Code runs only on the host (make rival-bench) or in Docker (DOCKER=1)"
     )
 
 

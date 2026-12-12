@@ -365,7 +365,7 @@ def test_beyond_compare_in_the_docker_run_is_skipped(
     (record,) = bench(out, [in_docker])["results"]
     assert (record["outcome"], record["note"]) == (
         "skipped",
-        "skipped: Beyond Compare runs only on the host: HOST=1",
+        "skipped: Beyond Compare runs only on the host, not with DOCKER=1",
     )
 
 

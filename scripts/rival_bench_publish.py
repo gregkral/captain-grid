@@ -1,8 +1,10 @@
 """Publish a [[rival benchmark]] run (ADR-0119): copy its results JSON to
 ``docs/benchmarks/<date>.json`` and write the two tables in ``docs/benchmarks.md`` from it.
 
-    uv run python scripts/rival_bench_publish.py tmp/rival-bench/2026-12-12T12-09-58
+    make rival-bench-publish
     make rival-bench-publish RUN=tmp/rival-bench/2026-12-12T12-09-58
+
+Without a run folder, publish takes the newest run in ``tmp/rival-bench/``.
 
 Each table sits between two markers, ``<!-- rival-bench:open -->`` and
 ``<!-- /rival-bench:open -->`` (and the same for ``compare``). Publish writes only what is
@@ -24,6 +26,8 @@ from pathlib import Path
 from rival_bench import FIRST, RESULTS, ROOT, SCHEMA, SCROLLS, first
 
 DOCS = ROOT / "docs"
+RUNS = ROOT / "tmp" / "rival-bench"
+"""The folder that ``make rival-bench`` writes each run folder into."""
 PAGE = "benchmarks.md"
 COPIES = "benchmarks"
 """The folder in ``docs/`` that holds each published JSON."""
@@ -47,8 +51,8 @@ HEADS = {
 }
 PLACES = {
     "host": "on the host",
-    "docker": "in the Docker VS Code, without HOST=1 (not for the README)",
-    "local": "off the host, without HOST=1 or Docker (not for the README)",
+    "docker": "in the Docker VS Code, with DOCKER=1 (not for the README)",
+    "local": "off the host and out of Docker (not for the README)",
 }
 """What a table says of the run's ``place`` (`rival_bench._place`)."""
 TITLES = {"open": "Open and scroll", "compare": "Compare two files"}
@@ -56,10 +60,24 @@ TITLES = {"open": "Open and scroll", "compare": "Compare two files"}
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("run", type=Path, help="a run folder, or its results.json")
+    parser.add_argument(
+        "run", type=Path, nargs="?", help="a run folder, or its results.json (default: the newest)"
+    )
     parser.add_argument("--docs", type=Path, default=DOCS, help="the folder of benchmarks.md")
+    parser.add_argument("--runs", type=Path, default=RUNS, help="the folder of the run folders")
     args = parser.parse_args(argv)
-    print(f"published: {publish(args.run, args.docs)}")
+    run = args.run or newest(args.runs)
+    print(f"run: {run}")
+    print(f"published: {publish(run, args.docs)}")
+
+
+def newest(runs: Path) -> Path:
+    """The newest run folder in ``runs``. A folder name is the run's start time, so the
+    newest sorts last. A folder without a results JSON (the files) is not a run."""
+    folders = sorted(path.parent for path in runs.glob(f"*/{RESULTS}"))
+    if not folders:
+        raise SystemExit(f"no run in {runs}: run make rival-bench first")
+    return folders[-1]
 
 
 def publish(run: Path, docs: Path = DOCS) -> Path:

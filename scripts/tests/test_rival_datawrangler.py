@@ -1,7 +1,7 @@
 """Data Wrangler in the [[rival benchmark]]: when it runs, what its job file says, and its versions.
 
 No VS Code opens here. The spec's part (`e2e/rival-bench.spec.ts`) runs only in a real
-window, under `make rival-bench RIVALS=datawrangler HOST=1`.
+window, under `make rival-bench RIVALS=datawrangler`.
 """
 
 import json

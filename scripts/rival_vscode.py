@@ -70,7 +70,7 @@ def code() -> Path:
 def missing(host: bool) -> str | None:
     """Why the VS Code contenders cannot run here, or None when they can."""
     if not host and image() is None:
-        return "VS Code runs only with HOST=1, or in Docker: make rival-bench"
+        return "VS Code runs only on the host (make rival-bench) or in Docker (DOCKER=1)"
     if not code().exists():
         return "VS Code not found"
     if shutil.which("npx") is None or not (ROOT / "node_modules" / "@playwright").exists():

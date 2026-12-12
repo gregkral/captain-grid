@@ -31,13 +31,15 @@ Not run yet.
 On a Mac, with the tools in [What you need](#what-you-need):
 
 ```sh
-make rival-bench HOST=1
-make rival-bench-publish RUN=tmp/rival-bench/<the new folder>
+make rival-bench
+make rival-bench-publish
 ```
 
 The first command prints the path of the run folder. Each result is added to
 `results.json` in that folder as soon as it is measured, so a run that you stop keeps what
-it measured. Publish then rewrites the two tables above and copies the JSON.
+it measured. Publish takes the newest run folder, rewrites the two tables above and copies
+the JSON. To publish an older run, give its folder:
+`make rival-bench-publish RUN=tmp/rival-bench/<folder>`.
 
 A host run opens VS Code windows on your screen, again and again, and takes the focus. It
 prints a warning and waits 10 s before the first window. Do not type or click until the
@@ -49,9 +51,9 @@ Choose what to run:
 |---|---|
 | `SIZES=100000,1000000` | The row counts to run. The default is 100,000, 1,000,000, 5,000,000, 10,000,000 and 20,000,000. The open table stops at 10,000,000. |
 | `RIVALS=datawrangler` | The rivals to run: `datawrangler`, `beyondcompare`, or both (the default). A table runs when one of its rivals is named. Captain Grid's rows of that table run each time. |
-| `HOST=1` | Run on this machine's VS Code. Without it, the run is not a host run (see [Docker](#docker)). |
+| `DOCKER=1` | Run in the Docker VS Code, off your screen. The run is then not a host run (see [Docker](#docker)). |
 
-A first check takes minutes: `make rival-bench SIZES=100000 HOST=1`.
+A first check takes minutes: `make rival-bench SIZES=100000`.
 
 ### What you need
 
@@ -270,7 +272,7 @@ number can be old when a rival has a new version: read the date and the versions
 
 ### Docker
 
-A run without `HOST=1` is not a host run. It runs the open table (Captain Grid and Data
+A run with `DOCKER=1` is not a host run. It runs the open table (Captain Grid and Data
 Wrangler) in the Docker VS Code that the UI suite uses (ADR-0079), which a reader can run
 with no setup. Beyond Compare is a desktop app: it cannot run there, so its row is
 "skipped". The JSON records `"place": "docker"` (and `"host": false`), and the table says
@@ -281,7 +283,7 @@ To run the Data Wrangler table in Docker (Docker Desktop must be installed; the 
 it):
 
 ```sh
-make rival-bench RIVALS=datawrangler SIZES=100000
+make rival-bench RIVALS=datawrangler SIZES=100000 DOCKER=1
 ```
 
 No window comes on the screen. The first run builds two images: the UI suite's image (VS

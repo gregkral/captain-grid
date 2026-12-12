@@ -9,7 +9,7 @@
 # which comes back through tmp/e2e/ and goes to SHOT. THEME and WIDTH, where
 # set, give the window its colour theme and its width first.
 #
-# With RIVAL set (make rival-bench without HOST=1), it runs the rival
+# With RIVAL set (make rival-bench DOCKER=1), it runs the rival
 # benchmark's runner in place of the suite (ADR-0119), in the rival image
 # (e2e/container/rival.Dockerfile), which it builds on the suite's image.
 # RIVAL_ARGS are the runner's arguments. The run folder comes back to

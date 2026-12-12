@@ -1,6 +1,6 @@
 # The rival benchmark's image (ADR-0119): the UI suite's image (Dockerfile here),
 # with Data Wrangler and its Python, for the Docker run of the Open and scroll
-# table (make rival-bench without HOST=1).
+# table (make rival-bench DOCKER=1).
 #
 # The build context is only scripts/datawrangler/ (scripts/e2e-container.sh
 # sends it as a tar). A change to a file there, or a new UI suite image, builds

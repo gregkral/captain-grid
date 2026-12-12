@@ -191,8 +191,8 @@ def test_the_tables_state_the_date_the_machine_and_the_versions(tmp_path: Path, 
 @pytest.mark.parametrize(
     ("place", "said"),
     [
-        ("docker", "in the Docker VS Code, without HOST=1 (not for the README)"),
-        ("local", "off the host, without HOST=1 or Docker (not for the README)"),
+        ("docker", "in the Docker VS Code, with DOCKER=1 (not for the README)"),
+        ("local", "off the host and out of Docker (not for the README)"),
     ],
 )
 def test_a_run_off_the_host_says_where_it_was(
@@ -347,3 +347,24 @@ def test_the_command_publishes_a_run(
     rival_bench_publish.main([str(run), "--docs", str(docs)])
     assert (docs / "benchmarks" / "2026-12-12.json").exists()
     assert "2026-12-12.json" in capsys.readouterr().out
+
+
+def test_without_a_run_the_command_publishes_the_newest_run(
+    tmp_path: Path, docs: Path, capsys: pytest.CaptureFixture
+) -> None:
+    runs = run_of(tmp_path, results(record("captain-grid-headless-compare"))).parent
+    newer = runs / "2026-12-13T08-00-00"
+    newer.mkdir()
+    data = results(record("captain-grid-headless-compare"))
+    data["run"]["date"] = "2026-12-13T08:00:00+08:00"
+    (newer / "results.json").write_text(json.dumps(data))
+    (runs / "files").mkdir()
+    rival_bench_publish.main(["--docs", str(docs), "--runs", str(runs)])
+    assert "2026-12-13.json" in capsys.readouterr().out
+
+
+def test_without_a_run_and_with_no_run_folder_the_command_says_what_to_do(
+    tmp_path: Path, docs: Path
+) -> None:
+    with pytest.raises(SystemExit, match="make rival-bench"):
+        rival_bench_publish.main(["--docs", str(docs), "--runs", str(tmp_path / "none")])

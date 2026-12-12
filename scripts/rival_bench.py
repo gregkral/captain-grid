@@ -1,7 +1,7 @@
 """Run a [[rival benchmark]] (ADR-0119): Captain Grid and each installed rival, on the same files.
 
     uv run python scripts/rival_bench.py --sizes 100000
-    make rival-bench SIZES=100000 RIVALS=beyondcompare HOST=1
+    make rival-bench SIZES=100000 RIVALS=beyondcompare
 
 **The files** come from `bench_data.py` with a fixed seed: a pair `a`/`b` of
 `COLUMNS` columns with `CHANGES` changed cells, one folder for each size under
@@ -124,7 +124,7 @@ class Job:
     seconds: float
     """The time limit, which the contender gives each of its own waits."""
     host: bool
-    """True on the developer's machine (``HOST=1``), False in the Docker VS Code."""
+    """True on the developer's machine (``make rival-bench``), False in the Docker VS Code."""
 
     @property
     def measures(self) -> Path:
@@ -272,7 +272,7 @@ def beyond_compare(find: Callable[[], Path | None] = _find_bcompare) -> Contende
     def missing(host: bool) -> str | None:
         # A desktop app, not in the Docker VS Code (ADR-0119).
         if rival_vscode.image() is not None:
-            return "Beyond Compare runs only on the host: HOST=1"
+            return "Beyond Compare runs only on the host, not with DOCKER=1"
         return None if find() else "Beyond Compare not found"
 
     def versions() -> dict[str, str]:
@@ -736,8 +736,8 @@ def _tail(path: Path, lines: int = 5) -> str:
 
 
 def _place(host: bool) -> str:
-    """Where the run was: ``docker`` in the rival image (`make rival-bench`), ``host`` with
-    ``HOST=1``, else ``local``: this machine with no VS Code contender."""
+    """Where the run was: ``docker`` in the rival image (``DOCKER=1``), ``host`` with
+    ``--host`` (`make rival-bench`), else ``local``: this machine with no VS Code contender."""
     if rival_vscode.image() is not None:
         return "docker"
     return "host" if host else "local"
