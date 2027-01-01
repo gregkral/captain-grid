@@ -45,8 +45,10 @@ dev = [
 # parquet's codecs and row groups back with it. A group of its own
 # because it publishes no win_arm64 wheel: it is left out there, and the test
 # that needs it skips, rather than the platform check below being weakened.
+# The floor is the first version whose bundled Brotli decoder is patched
+# (GHSA-9v8h-qqgm-4m35).
 pandas-parquet = [
-    "pyarrow>=21; sys_platform != 'win32' or platform_machine != 'ARM64'",
+    "pyarrow>=26.0.1; sys_platform != 'win32' or platform_machine != 'ARM64'",
 ]
 
 [tool.uv]
